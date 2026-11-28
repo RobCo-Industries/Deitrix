@@ -468,6 +468,8 @@ The volume sets every sound. Four sound levels set each kind of sound under it. 
 
 A step applies at once, to the sound that plays too. With UI sounds on and the radio off, the step plays a short tone at the new level, so you hear it. A level is steeper than the volume: 50 gives about a quarter of the sound, not a half. A tune on a device with the system sound off follows a change at its next note.
 
+A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
+
 Pip-OS keeps the levels. Deitrix asks it to store them on the card with the volume, as for a save. An older Pip-OS has no sound levels: SELECT on the Volume row does nothing and only the volume works.
 
 ## Saving

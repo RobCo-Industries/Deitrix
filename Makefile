@@ -26,8 +26,8 @@
 #                             in QEMU and write build/sfx_preview.wav
 #   make levels-preview       drive seven sessions at set sound levels in
 #                             QEMU and write build/levels_preview/levels-*.wav
-#   make levels-preview-<name>  one of them: before, default, radio-30,
-#                             radio-50, games-40, games-70 or sweep
+#   make levels-preview-<name>  one of them: before, default, radio-20,
+#                             radio-40, games-40, games-70 or sweep
 #   make sdimage              build/pipos/sd.img: the Pip-OS kernel, its sample
 #                             PIPOS.CFG, ROM1.ROM and the card tree
 #                             (CARD_NOTE=<file> adds PIPBOY/VERSIONS.TXT)
@@ -330,7 +330,7 @@ sfx-preview: sdimage venv
 LEVELS_PREVIEW_DIR   := $(BUILD)/levels_preview
 LEVELS_PREVIEW_WORK  := $(LEVELS_PREVIEW_DIR)/work
 LEVELS_PREVIEW_DUMPS := pcm weep sfx chunks
-LEVELS_PREVIEW_NAMES := before default radio-30 radio-50 games-40 games-70 sweep
+LEVELS_PREVIEW_NAMES := before default radio-20 radio-40 games-40 games-70 sweep
 LEVELS_PREVIEW_GOALS := $(addprefix levels-preview-,$(LEVELS_PREVIEW_NAMES))
 
 .PHONY: levels-preview levels-preview-dumps $(LEVELS_PREVIEW_GOALS)

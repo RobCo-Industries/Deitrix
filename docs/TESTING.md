@@ -140,7 +140,8 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_no_full_with_the_sound_off` | On the stock card a saved `Full` plays the tones and no 37500 Hz sample, and the row steps between 0 and 1 only |
 | `test_levels_tell_the_kinds_apart` | A card with `volume = 80`, `radio = 40`, `sfx = 100`, `recordings = 50` and `games = 30`. Every `op=tone` line of a tune carries `vol=12 ... gain=1280`, also after the tune starts again. A PCM station's `op=pcm` line carries `vol=20` and no `gain`. After each stop a key tone carries `vol=80` and no `gain`. Each value comes from the gain formula of the ABI |
 | `test_holotape_plays_as_games` | On the same card Culvert's tones carry `vol=7 ... gain=720`, and the first key tone after the tape carries `vol=80` again |
-| `test_full_level_prints_no_gain` | On the stock card, after a tune, a PCM station and key tones, no audio line has a `gain` field and none is `op=gain` |
+| `test_full_level_prints_no_gain` | On a card with `volume = 80` and the four levels at 100, after a tune, a PCM station and key tones, no audio line has a `gain` field and none is `op=gain` |
+| `test_stock_card_plays_the_built_in_levels` | The stock card as shipped, `volume = 80` and no level set, so the kernel's built-in levels: a tune's tones carry `vol=7 ... gain=720`, a PCM station's `op=pcm` line `vol=51 ... gain=5120`, a key tone `vol=80` and Culvert's tones `vol=20`, both with no `gain` |
 | `test_start_prints_no_gain_change` | With `system_sound = yes`, no `op=gain` line from power-on to 2 s after `deitrix: ready` |
 | `test_hum_after_the_weep_and_its_parts_alternate` | With the sound on and a saved `Full + hum`, the hum's part one starts after the weep, then `op=pcm_next` gives part two, then part one |
 | `test_a_row_move_plays_the_head_then_the_rest` | Over the hum a tab change plays the head of `mode`, and a row move on INV the head of `scroll`, then its rest as `op=pcm_next`, then part two |
@@ -272,19 +273,19 @@ The target saves the log in `build/sfx_preview/serial.log`. It dumps the kernel'
 
 ## The sound level previews
 
-`make levels-preview` writes seven WAV files into `build/levels_preview/`, to choose the default sound levels by ear. `make levels-preview-<name>` writes one of them. Each file is one session of `tests/test_levels_preview_log.py` in QEMU, on `raspi0` or on `BOARD`. The master is 80 in every file.
+`make levels-preview` writes seven WAV files into `build/levels_preview/`, to compare sound levels by ear. `make levels-preview-<name>` writes one of them. Each file is one session of `tests/test_levels_preview_log.py` in QEMU, on `raspi0` or on `BOARD`. The master is 80 in every file.
 
 | File | Radio tunes | Effects | Recordings | Games | Session |
 |---|---|---|---|---|---|
 | `levels-before.wav` | 100 | 100 | 100 | 100 | The level session |
-| `levels-default.wav` | 40 | 100 | 80 | 50 | The level session |
-| `levels-radio-30.wav` | 30 | 100 | 80 | 50 | The level session |
-| `levels-radio-50.wav` | 50 | 100 | 80 | 50 | The level session |
-| `levels-games-40.wav` | 40 | 100 | 80 | 40 | The level session |
-| `levels-games-70.wav` | 40 | 100 | 80 | 70 | The level session |
+| `levels-default.wav` | 30 | 100 | 80 | 50 | The level session |
+| `levels-radio-20.wav` | 20 | 100 | 80 | 50 | The level session |
+| `levels-radio-40.wav` | 40 | 100 | 80 | 50 | The level session |
+| `levels-games-40.wav` | 30 | 100 | 80 | 40 | The level session |
+| `levels-games-70.wav` | 30 | 100 | 80 | 70 | The level session |
 | `levels-sweep.wav` | 100, then down to 0 and back | 100 | 100 | 100 | The sweep session |
 
-The numbers of `levels-default.wav` are candidates. The kernel's defaults are still 100. Nobody has heard these files on a device. They come from QEMU's audio trace and the tool's model of the pin.
+`levels-default.wav` uses the kernel's built-in levels, the ones a card with no level set starts at. The other files move one level away from them. Nobody has heard these files on a device. They come from QEMU's audio trace and the tool's model of the pin.
 
 ### How each session sets its levels
 
