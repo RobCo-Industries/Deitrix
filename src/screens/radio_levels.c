@@ -133,7 +133,7 @@ static int32_t level_step(int32_t v, int up)
 }
 
 /* LEFT or RIGHT: one step of the row's level. Always handled, so it
- * never closes the view or changes the tab. A step that changed the
+ * never closes the view. A step that changed the
  * level plays the move tone as a play of the row's kind, after the set,
  * so the user hears the new level. */
 static unsigned step(const dx_ui_event_t *ev)

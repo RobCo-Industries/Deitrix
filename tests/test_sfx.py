@@ -151,9 +151,9 @@ def test_full_plays_mode_tab_and_highlight(board, kernel_image, card, tmp_path, 
         # LEFT back to the first category: tab again.
         at = step(vm, controls.page_prev, "cat=0", TAB)
         assert plays_after(vm, at) == [TAB], vm.serial[at:]
-        # LEFT on the first category changes the tab: mode.
+        # A tab change: mode.
         at = len(vm.serial)
-        controls.page_prev(vm)
+        controls.to_tab(vm, "STAT")
         assert wait_tabs(vm, 2)[-1] == "STAT", vm.serial
         wait_for(vm, "wanted the mode play", lambda: len(plays_after(vm, at)) >= 1)
         time.sleep(SETTLE_S)

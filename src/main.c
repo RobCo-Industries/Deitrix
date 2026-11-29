@@ -294,10 +294,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
                 /* The selector may have moved with no event. */
                 changed = follow_mode(app, DX_MODE_NONE);
             }
-        } else if (ev->type == DX_UI_PAGE_PREV) {
-            changed = change_tab(app, -1);
-        } else if (ev->type == DX_UI_PAGE_NEXT) {
-            changed = change_tab(app, 1);
         }
     }
     dx_latch_note(&app->latch, ev, result, changed);

@@ -111,7 +111,7 @@ TEST(no_file)
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: inv idle");
-    /* LEFT and RIGHT that change the tab log nothing here. */
+    /* LEFT and RIGHT that the screen ignores log nothing here. */
     fake.log[0] = '\0';
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
@@ -376,9 +376,11 @@ TEST(shell_routing_and_leave)
     CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
     CHECK(fake_find_text("999 m") != NULL);
     CHECK_INT(fake_find_text("Rope")->bg, fake.theme.fg);
-    /* LEFT at the first category changes the tab. */
+    /* LEFT at the first category does nothing. */
+    fake.log[0] = '\0';
     steps(&app, fake_tap(FAKE_PAGE_PREV));
-    CHECK_INT(app.tab, 0);
+    CHECK_INT(app.tab, TAB_INV);
+    CHECK_STR(fake.log, "");
 }
 
 TEST(mode_event_leaves_from_the_detail)

@@ -14,7 +14,7 @@ MAP sits between DATA and RADIO: three dial detents from STAT.
 
 import re
 
-from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
+from test_deitrix import TAB_LINE, boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
 from test_stat import count, key, quiet, settled, wait_count
 from pipos_testing import no_exception
@@ -68,28 +68,31 @@ def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
         assert key(vm, controls.page_next, SHOWS) == ("WORLD", "0")
         golden(settled(vm, tmp_path), "map_world")
         assert key(vm, controls.down, SHOWS) == ("WORLD", "1")
+        # RIGHT on the last sub-tab does nothing.
         controls.page_next(vm)
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == ["MAP"], vm.serial
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 2) == ["MAP", "RADIO"], vm.serial
-        controls.page_prev(vm)
+        controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, 3) == ["MAP", "RADIO", "MAP"], vm.serial
         settled(vm, tmp_path)
         assert key(vm, controls.up, SHOWS) == ("WORLD", "0")
         assert key(vm, controls.page_prev, SHOWS) == ("LOCAL", "6")
+        # LEFT on the first sub-tab does nothing.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 4)[-1] == "DATA", vm.serial
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == ["MAP", "RADIO", "MAP"], vm.serial
 
         # The dial leaves from the detail; coming back shows the map.
-        # RIGHT on DATA changes its sub-tab, so the dial goes back.
-        controls.to_tab(vm, "MAP")
-        assert wait_tabs(vm, 5)[-1] == "MAP", vm.serial
         settled(vm, tmp_path)
         assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
         settled(vm, tmp_path)
         controls.to_tab(vm, "RADIO")
-        assert wait_tabs(vm, 6)[-1] == "RADIO", vm.serial
+        assert wait_tabs(vm, 4)[-1] == "RADIO", vm.serial
         settled(vm, tmp_path)
         controls.to_tab(vm, "MAP")
-        assert wait_tabs(vm, 7)[-1] == "MAP", vm.serial
+        assert wait_tabs(vm, 5)[-1] == "MAP", vm.serial
         golden(settled(vm, tmp_path), "map_local_place")
         assert key(vm, controls.down, SHOWS) == ("LOCAL", "0")
         no_exception(vm)
@@ -107,9 +110,11 @@ def test_map_no_file(board, kernel_image, card, tmp_path, need_mtools):
             name(vm)
         quiet(vm, SHOWS)
         assert tabs(vm) == ["MAP"] and count(vm, NONE) == 0, vm.serial
-        # No sub-tabs: RIGHT changes the tab.
+        # No sub-tabs: RIGHT and LEFT do nothing.
         controls.page_next(vm)
-        assert wait_tabs(vm, 2) == ["MAP", "RADIO"], vm.serial
+        controls.page_prev(vm)
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == ["MAP"], vm.serial
         no_exception(vm)
 
 

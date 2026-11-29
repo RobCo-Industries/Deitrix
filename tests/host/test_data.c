@@ -125,9 +125,10 @@ TEST(notes_none)
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     CHECK_INT(app.tab, DATA_TAB);
-    /* LEFT at the first sub-tab changes the tab. */
+    /* LEFT at the first sub-tab does nothing. */
     key(DX_UI_PAGE_PREV);
-    CHECK_INT(app.tab, 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(fake.log, "");
 }
 
 TEST(notes_folder_error)
@@ -1155,14 +1156,15 @@ TEST(clock_none)
     CHECK(body_inside());
     CHECK(fake_find_text("No clock. SELECT sets the time.") != NULL);
     CHECK(fake_find_text("The clock runs in UTC.") == NULL);
-    /* UP, DOWN and Back do nothing; RIGHT goes to the next tab. */
+    /* UP, DOWN, Back and RIGHT do nothing. */
     fake.log[0] = '\0';
     key(DX_UI_UP);
     key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     key(DX_UI_PAGE_NEXT);
-    CHECK_INT(app.tab, DATA_TAB + 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(fake.log, "");
 }
 
 TEST(setter_starts_from_the_clock_or_2026)
@@ -1489,9 +1491,10 @@ TEST(held_keys_open_and_close_a_note_once)
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     key(DX_UI_BACK);
-    /* After a fresh press, LEFT acts again: the shell changes the tab. */
+    /* After a fresh press, LEFT acts again: at the list it does nothing. */
     key(DX_UI_PAGE_PREV);
-    CHECK_INT(app.tab, 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
 }
 
 /* ---- The tape sounds ------------------------------------------------------ */

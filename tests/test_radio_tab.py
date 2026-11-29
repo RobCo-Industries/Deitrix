@@ -117,13 +117,11 @@ def test_radio_views(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         controls.to_tab(vm, "RADIO")
         shot(vm, tmp_path, "radio")
-        # UP at the top, and LEFT on a station row changes the tab.
+        # UP at the top. LEFT on a station row logs nothing: the next
+        # line is Back's.
         key(vm, controls.up, "end row=0")
         controls.page_prev(vm)
-        assert wait_tabs(vm, 2)[-1] == "MAP", vm.serial
-        # MAP takes RIGHT for its sub-tabs: back by the dial.
-        controls.to_tab(vm, "RADIO")
-        assert wait_tabs(vm, 3)[-1] == "RADIO", vm.serial
+        key(vm, controls.back, "idle")
         # A tune: its first note is G4, 392 Hz.
         key(vm, controls.select, "station=1")
         wait_line(vm, "deitrix: radio shows Playing Morning")
@@ -167,7 +165,7 @@ def test_radio_views(board, kernel_image, card, tmp_path, need_mtools):
         key(vm, controls.page_prev, "sound=1")
         key(vm, controls.select, "sound=0")
         key(vm, controls.select, "sound=1")
-        assert tabs(vm) == ["RADIO", "MAP", "RADIO"], vm.serial
+        assert tabs(vm) == ["RADIO"], vm.serial
         no_exception(vm)
 
 

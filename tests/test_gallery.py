@@ -54,7 +54,7 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
         golden(screenshot(vm, tmp_path), "gallery_list")
         order = ["TEXT", "BAR", "KV", "TABS"]
         for i, name in enumerate(order, start=1):
-            controls.page_next(vm)
+            controls.to_tab(vm, name, tabs=GALLERY_TABS)
             assert wait_tabs(vm, i)[-1] == name, vm.serial
             golden(screenshot(vm, tmp_path), f"gallery_{name.lower()}")
         # TABS keeps RIGHT for its sub-tabs until the last one. ICON and
@@ -66,9 +66,12 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
             assert key(vm, controls.up, SUB_IDLE) == str(sub)
             golden(screenshot(vm, tmp_path), f"gallery_{name}")
         assert tabs(vm)[-1] == "TABS", vm.serial
-        # RIGHT on the last page wraps to LIST, LEFT comes back past the
-        # sub-tabs, which stay on the last.
+        # RIGHT on the last page does nothing. To LIST and back: the
+        # sub-tabs stay on the last.
         controls.page_next(vm)
+        assert key(vm, controls.up, SUB_IDLE) == "3"
+        assert tabs(vm) == ["TEXT", "BAR", "KV", "TABS"], vm.serial
+        controls.to_tab(vm, "LIST", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 5)[-1] == "LIST", vm.serial
         controls.to_tab(vm, "TABS", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 6)[-1] == "TABS", vm.serial
@@ -97,7 +100,7 @@ def test_gallery_list_and_text(board, kernel_image, gallery_card, tmp_path, need
         golden(screenshot(vm, tmp_path), "gallery_list")
 
         # The text block: down to its end, a golden, then back up.
-        controls.page_next(vm)
+        controls.to_tab(vm, "TEXT", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 1) == ["TEXT"], vm.serial
         steps = 0
         while not TEXT_END.findall(vm.serial):
@@ -119,7 +122,7 @@ def test_gallery_list_and_text(board, kernel_image, gallery_card, tmp_path, need
         golden(screenshot(vm, tmp_path), "gallery_text")
 
         # Back to LIST: it kept its state.
-        controls.page_prev(vm)
+        controls.to_tab(vm, "LIST", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 2)[-1] == "LIST", vm.serial
         assert key(vm, controls.up, LIST_END) == "0"
         golden(screenshot(vm, tmp_path), "gallery_list")
@@ -136,16 +139,17 @@ def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools
         # UP changes nothing in the detail: once it logs, the frame is shown.
         assert key(vm, controls.up, DETAIL) == "2"
         golden(screenshot(vm, tmp_path), "gallery_detail")
-        # RIGHT stays inside the level: no tab change.
+        # RIGHT stays inside the level.
         assert key(vm, controls.page_next, DETAIL) == "2"
         assert tabs(vm) == [], vm.serial
         # LEFT is back: one level up, still on LIST, the selection kept.
         assert key(vm, controls.page_prev, BACK) == "2"
         assert tabs(vm) == [], vm.serial
         assert key(vm, controls.up, SEL) == ("1", "0")
-        # At the top level LEFT changes the tab again.
+        # At the top level LEFT does nothing.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 1)[-1] == "TABS", vm.serial
+        assert key(vm, controls.up, SEL) == ("0", "0")
+        assert tabs(vm) == [], vm.serial
         no_exception(vm)
 
 

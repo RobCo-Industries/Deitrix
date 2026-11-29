@@ -16,7 +16,7 @@ those values from the "about" line instead.
 import re
 import time
 
-from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
+from test_deitrix import TAB_LINE, boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
 from pipos_testing import TIMEOUT, no_exception, screenshot, script
 from conftest import serial_line
@@ -136,11 +136,15 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         golden(img.crop(ABOUT_TOP), "stat_about_top")
         golden(img.crop(ABOUT_BOTTOM), "stat_about_bottom")
 
-        # RIGHT on the last sub-tab moves to INV; back on STAT, ABOUT stays.
+        # RIGHT on the last sub-tab does nothing.
         controls.page_next(vm)
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == [], vm.serial
+        # To INV and back on STAT: ABOUT stays.
+        controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         n = count(vm, ABOUT)
-        controls.page_prev(vm)
+        controls.to_tab(vm, "STAT")
         assert wait_tabs(vm, 2) == ["INV", "STAT"], vm.serial
         wait_count(vm, ABOUT, n + 1)
         # The tick stops on another sub-tab: no more about lines.
@@ -152,9 +156,10 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         controls.page_prev(vm)
         wait_count(vm, STATUS, before + 1)
         golden(settled(vm, tmp_path), "stat")
-        # LEFT on the first sub-tab of the first tab wraps to RADIO.
+        # LEFT on the first sub-tab does nothing.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 3) == ["INV", "STAT", "RADIO"], vm.serial
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == ["INV", "STAT"], vm.serial
         no_exception(vm)
 
 

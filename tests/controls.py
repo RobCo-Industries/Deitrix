@@ -117,7 +117,7 @@ def to_tab(vm, name, tabs=TABS, timeout=TIMEOUT):
     """Goes to the tab `name` and waits for its first frame.
 
     It trusts the log: a test that changed the tab another way, such as
-    page_next on the last page, must wait for that tab line first. It
+    by the mode selector, must wait for that tab line first. It
     sends one dial event, the shortest signed way round, or nothing when
     the ROM is already on `name`.
     """

@@ -244,9 +244,11 @@ TEST(about_full_profile)
     CHECK_INT(fake_find_text("About line 3 is as long as allowed..")->y + DX_ROW_H - 1 <=
                   DX_BODY_BOTTOM,
               1);
-    /* RIGHT on the last sub-tab: the shell moves to INV. */
+    /* RIGHT on the last sub-tab: the tab and the page stay. */
     key(DX_UI_PAGE_NEXT);
-    CHECK_INT(app.tab, 1);
+    CHECK_INT(app.tab, 0);
+    draw_body();
+    CHECK(fake_find_text("Deitrix") != NULL);
 }
 
 TEST(about_clock_and_no_sysinfo)
@@ -325,9 +327,11 @@ TEST(status_ignores_keys)
     CHECK_INT(fake.presents, 0);
     CHECK_INT(fake.tone_count, 4);
     CHECK_INT(app.tab, 0);
-    /* LEFT on the first sub-tab: the shell wraps to the last tab. */
+    /* LEFT on the first sub-tab: nothing happens. */
     key(DX_UI_PAGE_PREV);
-    CHECK_INT(app.tab, 4);
+    CHECK_INT(app.tab, 0);
+    CHECK_INT(fake.presents, 0);
+    CHECK_INT(fake.tone_count, 4);
 }
 
 TEST(sub_tab_kept_across_tabs)
@@ -476,14 +480,13 @@ static void held(dx_app_t *a, int type, int repeats)
 }
 
 /* The held-key rule through the shell. STAT has no nested view, so a
- * held LEFT on the first page changes the tab once and stays there, and
- * a held RIGHT moves one page per event as before. */
-TEST(held_left_changes_the_tab_once)
+ * held LEFT on the first page does nothing, fresh or repeat. */
+TEST(held_left_on_the_first_page_does_nothing)
 {
     boot(FULL);
     held(&app, DX_UI_PAGE_PREV, 12);
-    CHECK_INT(app.tab, dx_rom_screen_count - 1);
-    CHECK_STR(fake.log, "deitrix: tab=RADIO\n");
+    CHECK_INT(app.tab, 0);
+    CHECK_STR(fake.log, "");
 }
 
 static int about_lines(void)

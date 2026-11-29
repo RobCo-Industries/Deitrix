@@ -208,7 +208,7 @@ static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
         log_line("marked=", NULL, item->marked);
         return DX_UI_HANDLED | DX_UI_DIRTY;
     case DX_UI_PAGE_NEXT:
-        /* Handled, so it cannot change the tab from the detail. */
+        /* Handled: RIGHT does nothing in the detail. */
         return DX_UI_HANDLED;
     default:
         return DX_UI_IGNORED;
@@ -312,7 +312,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     if (!logged && !(r == DX_UI_IGNORED && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT))) {
         /* A key that changed nothing. A test waits for this line to
          * know the frame before it is on screen. LEFT or RIGHT that the
-         * shell turns into a tab change logs the tab instead. */
+         * screen ignores logs nothing. */
         log_line("idle", NULL, -1);
     }
     return r;

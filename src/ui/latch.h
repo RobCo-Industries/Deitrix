@@ -1,9 +1,9 @@
 /*
  * The held-key rule, one for every tab. A fresh press that changes the
- * level (a screen opens or closes a nested view, or the shell changes
- * the tab) latches its key. The repeats of that key are then swallowed
- * until the next fresh event of any key, so a held LEFT that closed a
- * view does not go on to change the sub-tab or the tab, and a held
+ * level (a screen opens or closes a nested view) latches its key. The
+ * repeats of that key are then swallowed until the next fresh event of
+ * any key, so a held LEFT that closed a view does not go on to change
+ * the sub-tab, and a held
  * SELECT that opened one does not act inside it. The shell applies it
  * in dx_app_route(), so no screen has to. Repeats that do not follow a
  * level change still reach the screen: UP and DOWN in lists and text,

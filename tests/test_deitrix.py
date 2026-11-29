@@ -74,15 +74,13 @@ def dial(n):
 
 
 # (action, the tab it leads to). From STAT: the dial both ways,
-# several detents, LEFT and RIGHT, and a wrap each way by dial and by key.
+# several detents, and a wrap each way.
 STEPS = [
     (dial(1), "INV"),
-    (dial(1), "DATA"),               # INV takes RIGHT for its sub-tabs
-    (controls.page_prev, "INV"),
+    (dial(1), "DATA"),
+    (dial(-1), "INV"),
     (dial(-2), "RADIO"),             # wraps back past STAT
     (dial(1), "STAT"),               # wraps forward past RADIO
-    (controls.page_prev, "RADIO"),   # wraps back by key
-    (controls.page_next, "STAT"),    # wraps forward by key
     (dial(3), "MAP"),
     (dial(-7), "INV"),
 ]
@@ -99,10 +97,14 @@ def test_navigation(board, kernel_image, card, tmp_path, need_mtools):
             wait_tabs(vm, i)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
         # Keys that do not move: no new line, and the ROM still runs.
-        for action in (controls.up, controls.down, controls.select, dial(5)):
+        # LEFT comes first, on INV's first category.
+        for action in (controls.page_prev, controls.up, controls.down, controls.select, dial(5)):
             action(vm)
         rom_running(vm)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
+        # One more move: the tab lines hold no tab that LEFT reached.
+        dial(1)(vm)
+        assert wait_tabs(vm, len(STEPS) + 1) == [tab for _, tab in STEPS] + ["DATA"], vm.serial
         no_exception(vm)
 
 

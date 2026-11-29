@@ -111,7 +111,7 @@ static unsigned detail_event(const dx_ui_event_t *ev)
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     log2("detail", detail, "", -1);
-    /* RIGHT stays inside the level: no tab change. */
+    /* RIGHT stays inside the level. */
     return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
 }
 

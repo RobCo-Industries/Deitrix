@@ -76,22 +76,22 @@ TEST(tab_change_redraws_and_logs)
 
     fake_reset();
     start(&app);
-    fake_raw_dial(1);
+    dx_app_step(&app); /* the first frame, then ready */
+    fake_tab(&app, 1);
+    dx_app_step(&app); /* INV */
+    dx_app_step(&app);
     fake_tap(FAKE_PAGE_PREV);
-    fake_raw_dial(-2);
-    fake_raw_dial(5);
-    dx_app_step(&app); /* ready, takes the dial +1 */
-    dx_app_step(&app); /* INV, takes LEFT */
-    dx_app_step(&app); /* STAT, takes the release */
-    dx_app_step(&app); /* nothing, takes dial -2 */
-    dx_app_step(&app); /* MAP, takes dial +5: the same tab */
-    /* A RIGHT repeat, routed as the shell gets it. */
-    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
+    dx_app_step(&app); /* LEFT: INV ignores it, the tab stays */
+    dx_app_step(&app); /* the release */
+    fake_tab(&app, 4);
     dx_app_step(&app); /* RADIO */
+    dx_app_step(&app);
+    fake_tab(&app, 4);
+    dx_app_step(&app); /* the tab shown: nothing */
+    dx_app_step(&app);
     CHECK_INT(app.tab, 4);
-    CHECK_EQ(fake.presents, 5);
-    CHECK_STR(fake.log, "deitrix: ready\ndeitrix: tab=INV\ndeitrix: tab=STAT\n"
-                        "deitrix: tab=MAP\ndeitrix: tab=RADIO\n");
+    CHECK_EQ(fake.presents, 3);
+    CHECK_STR(fake.log, "deitrix: ready\ndeitrix: tab=INV\ndeitrix: tab=RADIO\n");
 }
 
 TEST(clock_shown_and_wait_to_minute)
@@ -293,20 +293,24 @@ TEST(route_dial_skips_the_screen)
     CHECK_INT(fake.tone_count, 2); /* two MOVE tones */
 }
 
-TEST(route_left_right_ignored_change_tab)
+TEST(route_page_events_ignored_do_nothing)
 {
     dx_app_t app;
 
     probe_start(&app);
     route(&app, DX_UI_PAGE_NEXT, 0);
-    CHECK_INT(app.tab, 1);
-    CHECK_STR(pa.trace, "enter R leave ");
     route(&app, DX_UI_PAGE_PREV, 0);
+    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
     CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_PAGE_PREV, 0); /* wraps */
+    CHECK_INT(app.dirty, 0);
+    CHECK_STR(pa.trace, "enter R L R ");
+    CHECK_STR(pb.trace, "");
+    CHECK_INT(fake.tone_count, 0);
+    dx_app_set_tab(&app, 2); /* a screen with no event handler */
+    route(&app, DX_UI_PAGE_PREV, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_PAGE_NEXT, 0); /* a screen with no event handler */
-    CHECK_INT(app.tab, 0);
+    CHECK_INT(fake.tone_count, 0);
 }
 
 TEST(route_left_right_handled_stay)
@@ -975,7 +979,7 @@ TEST(mode_absent_uses_the_event)
     CHECK_STR(pa.trace, "enter leave ");
 }
 
-TEST(relative_moves_start_from_the_mode_tab)
+TEST(the_dial_moves_from_the_mode_tab)
 {
     dx_app_t app;
 
@@ -984,11 +988,11 @@ TEST(relative_moves_start_from_the_mode_tab)
     dx_app_step(&app);
     CHECK_INT(app.tab, 2);
     CHECK_INT(fake.mode_reads, 1);
-    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: wraps */
-    CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_DIAL, -1); /* wraps back */
+    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: the tab stays */
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_PAGE_PREV, 0);
+    route(&app, DX_UI_DIAL, -1);
+    CHECK_INT(app.tab, 1);
+    route(&app, DX_UI_PAGE_PREV, 0); /* BBB ignores it: the tab stays */
     CHECK_INT(app.tab, 1);
     CHECK_INT(fake.mode, 2);
     CHECK_INT(fake.mode_reads, 1);
@@ -1125,4 +1129,35 @@ TEST(start_tab_position_past_the_last_tab)
     CHECK_INT(set->last_tab, 1);
     CHECK_INT(set->changes, changes);
     CHECK_STR(fake.log, "deitrix: start tab=BBB mode=4\n");
+}
+
+/* From each tab of the ROM, on an empty card: LEFT and RIGHT, fresh and
+ * repeat, at the ends and past them, never move to another tab. */
+TEST(page_events_never_change_the_tab)
+{
+    dx_app_t app;
+    int tab, i;
+
+    fake_reset();
+    dx_ui_sound_block(0);
+    dx_content_load();
+    dx_radio_screen_reset();
+    dx_radio_attach(dx_content_radio());
+    start(&app);
+    dx_app_step(&app);
+    for (tab = 0; tab < dx_rom_screen_count; tab++) {
+        fake_clear_draws();
+        dx_app_set_tab(&app, tab);
+        dx_app_step(&app);
+        fake.log[0] = '\0';
+        for (i = 0; i < 16; i++) {
+            dx_ui_event_t ev = { i < 8 ? DX_UI_PAGE_PREV : DX_UI_PAGE_NEXT, (i % 3) == 1, 0 };
+
+            fake_clear_draws();
+            dx_app_route(&app, &ev);
+            dx_app_step(&app);
+        }
+        CHECK_INT(app.tab, tab);
+        CHECK(strstr(fake.log, "deitrix: tab=") == NULL);
+    }
 }

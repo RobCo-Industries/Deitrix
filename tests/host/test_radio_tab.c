@@ -487,7 +487,7 @@ TEST(ui_sounds_toggle)
     CHECK(strstr(fake.draws, "rect 0 194 320 16 fg fill\n"
                              "text 12 194 \"UI sounds\" bg fg s1\n"
                              "text 292 194 \"Off\" bg fg s1\n") != NULL);
-    /* A held key does not toggle again, and never changes the tab. */
+    /* A held key does not toggle again. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
     CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
     CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
@@ -505,22 +505,25 @@ TEST(ui_sounds_toggle)
     dx_ui_sound_enable(1);
 }
 
-TEST(left_right_reach_the_shell_on_a_station)
+TEST(page_keys_on_a_station_do_nothing)
 {
     dx_app_t app;
 
     load(SMALL);
     shell_start(&app);
     CHECK_INT(app.tab, TAB_RADIO);
-    /* On a station: the shell changes the tab, and the tab logs nothing. */
+    /* On a station: the screen ignores them, the tab stays, and
+     * nothing logs. */
     fake.log[0] = '\0';
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
     steps(&app, fake_tap(FAKE_PAGE_NEXT));
-    CHECK_INT(app.tab, 0);
+    CHECK_INT(app.tab, TAB_RADIO);
+    CHECK(strstr(fake.log, "tab=") == NULL);
     steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, TAB_RADIO);
+    CHECK(strstr(fake.log, "tab=") == NULL);
     /* On a setting: the tab stays. */
     dx_radio_screen_reset();
     dx_settings_set_station(dx_content_settings(), 4);
@@ -652,9 +655,9 @@ TEST(limits_stay_inside_the_body)
 }
 
 /* The held-key rule through the shell. RADIO has no nested view: a held
- * LEFT on a station changes the tab once, and a held LEFT on the
- * Volume row still steps the volume on every repeat. */
-TEST(held_left_changes_the_tab_once)
+ * LEFT on a station does nothing, and a held LEFT on the Volume row
+ * still steps the volume on every repeat. */
+TEST(held_left_on_a_station_does_nothing)
 {
     dx_app_t app;
 
@@ -662,8 +665,8 @@ TEST(held_left_changes_the_tab_once)
     shell_start(&app);
     fake.log[0] = '\0';
     held(&app, DX_UI_PAGE_PREV, 12);
-    CHECK_INT(app.tab, TAB_RADIO - 1);
-    CHECK_STR(fake.log, "deitrix: tab=MAP\n");
+    CHECK_INT(app.tab, TAB_RADIO);
+    CHECK_STR(fake.log, "");
     dx_app_set_tab(&app, TAB_RADIO);
     step(&app);
     dx_radio_screen_reset();

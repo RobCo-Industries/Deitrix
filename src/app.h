@@ -97,7 +97,7 @@ void dx_start_tab(dx_app_t *app);
 void dx_app_step(dx_app_t *app);
 
 /* Routes one event: the dial changes the tab, every other event goes to
- * the screen first, and LEFT or RIGHT it ignores change the tab. The
+ * the screen first. A page event the screen ignores does nothing. The
  * repeats of a key whose press changed the level are dropped first:
  * see ui/latch.h. A mode event never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC

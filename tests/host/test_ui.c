@@ -255,7 +255,7 @@ TEST(subtab_move_plays_tab_on_full)
     unsigned r;
 
     dx_subtabs_init(&st, labels, 3);
-    /* LEFT at the first: no move, no flag, the shell may change mode. */
+    /* LEFT at the first: no move, no flag. */
     CHECK_INT(dx_subtabs_event(&st, &left), DX_UI_IGNORED);
     /* An INV category change is a sub-tab move: tab, not scroll. */
     r = dx_subtabs_event(&st, &right);

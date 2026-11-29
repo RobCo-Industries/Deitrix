@@ -21,7 +21,7 @@ import time
 
 import pytest
 
-from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
+from test_deitrix import TAB_LINE, boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
 from test_stat import count, key, quiet, settled, wait_count
 from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot, script
@@ -103,9 +103,11 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 3) == ["DATA", "MAP", "DATA"], vm.serial
         assert wait_count(vm, NOTES, before + 1)[-1] == ("2", "0", "4")
-        # LEFT on NOTES goes to INV.
+        # LEFT on NOTES does nothing.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 4)[-1] == "INV", vm.serial
+        quiet(vm, NOTES)
+        quiet(vm, TAB_LINE)
+        assert tabs(vm) == ["DATA", "MAP", "DATA"], vm.serial
         no_exception(vm)
 
 
