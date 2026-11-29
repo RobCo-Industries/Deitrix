@@ -7,6 +7,7 @@
 | Host unit tests | `make test-host` | Pure code in `src/model/`, `src/ui/`, `src/screens/`, `src/services/`, the content loader and the app shell, against a fake platform; `tools/pbm2c.py` |
 | Pin checks | `make check-pins`, part of `test-host` | The workflow guard of `make check-workflows`, the CI workflow pins and the commit links in the docs |
 | Environment guard | `tests/test_env_hygiene.py`, part of `test-target` | No test or tool copies `os.environ` |
+| Input verbs and screenshot diff | `tests/test_controls.py` and `tests/test_golden_diff.py`, part of `test-target` | The verbs of `tests/controls.py` send the commands they name, no test file sends raw input, and `tests/tools/golden_diff.py` compares two screenshots by region. Neither boots QEMU |
 | Content check | `make check-content`, part of `test-host` | `build/card/` follows [CONTENT.md](CONTENT.md) |
 | Tool tests | `make tools-test`, part of `test-host` | `tools/check_content.py`, `tools/tun2notes.py`, `tools/mkpcm.py`, `tools/mkweep.py`, the workflow guard and the sound effect tables: `--check --full`, `sfx_check.py` on the dumped tables, and the stale check on the paths of `make`, `make sdimage` and `make run` |
 | Weep table check | `make weep-table-check`, part of `all` and `test-host` | `src/services/weep_table.c` and `.h` match what `tools/mkweep.py` writes |
@@ -106,7 +107,21 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 `tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_radio_levels.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/15ff867e855f9610ee01f3da45e9a498aabfae2b/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
 
 - `booted(..., wait="jump")` boots the card. Deitrix never exits, so the kernel prints `ev=jump` but never `ev=ready`. Each test then waits for `deitrix: ready` on serial.
-- `script()` sends one script-channel command and checks it answered `ok`. `press()` presses and releases a button.
+- Tests send input through `tests/controls.py`, as `import controls`. A test says what it does to the device, not which key does it:
+
+  | Verb | What it sends |
+  |---|---|
+  | `to_tab(vm, name, tabs=TABS)` | Nothing when the ROM is on `name`, else one `dial <d>`, the shortest signed way round, then it waits for the tab line |
+  | `up(vm, n=1)`, `down(vm, n=1)` | `n` times `key up 1`, `key up 0`, or the same with `down` |
+  | `select(vm)`, `back(vm)` | `key select 1`, `key select 0`, or the same with `back` |
+  | `page_prev(vm, n=1)`, `page_next(vm, n=1)` | `n` times `key left 1`, `key left 0`, or the same with `right` |
+  | `raw_hold(vm, verb)`, `raw_release(vm, verb)` | `key <name> 1` or `key <name> 0` for the key of `verb` |
+  | `raw_dial(vm, steps)` | `dial <steps>` |
+  | `raw_dial_push(vm)` | `key dial_push 1`, `key dial_push 0` |
+  | `raw_console(vm, text)` | `text` on the serial console |
+
+  `to_tab` reads the current tab from the log: the last whole `deitrix: tab=` line, or with none the `tab=<n>` of the `deitrix: load DEITRIX.SAV` line. A test that changes the tab another way waits for that tab line first. The `raw_` verbs are for tests whose subject is the control itself. `tests/test_controls.py` checks the verbs without QEMU and fails on a raw input command in any other test file.
+- `script()` sends one script-channel command and checks it answered `ok`. Tests use it for `state`, `rtc` and `holo`, which send no input.
 - `serial_line()`, from `tests/conftest.py`, builds the regex for a serial log line. It matches only whole lines: the serial buffer can end in the middle of one, and a cut line must not be parsed. `tests/test_serial_line.py` checks it without QEMU.
 - `check_golden(..., update_var="DEITRIX_UPDATE_GOLDEN")` compares a screenshot with its golden.
 
@@ -587,3 +602,13 @@ make test-target
 ```
 
 Look at each changed PNG before you commit it.
+
+To prove that a change stayed in one band of the screen, keep the old PNG, write the new one, then compare them:
+
+```sh
+cp tests/golden/stat.png /tmp/stat-old.png
+DEITRIX_UPDATE_GOLDEN=1 .venv/bin/pytest tests/test_deitrix.py --board raspi2b
+.venv/bin/python tests/tools/golden_diff.py --allow header /tmp/stat-old.png tests/golden/stat.png
+```
+
+`--allow` takes a band, `header`, `subtabs`, `body` or `footer`, or a box `x0,y0,x1,y1` in picture pixels, and can repeat. The bands follow `src/ui/ui.h` and `src/ui/subtabs.h`, doubled for the 640x480 screenshot. The tool prints the changed pixels in all, in each band and outside the allowed regions, with the box around those. It exits 0 when no changed pixel lies outside the allowed regions, 1 when one does, and 2 on bad arguments, a file it cannot read, two sizes, or a band name for a picture that is not 640x480. It needs Pillow, so it runs with `.venv`. It proves only where the pixels changed, not that the new pixels are right: look at the picture too.

@@ -78,7 +78,7 @@ def key(vm, verb, want):
 def turn(vm, steps, want):
     """Turns the dial `steps` detents, then checks the tape's next line
     as key() does."""
-    return _next_line(vm, f"dial {steps}", lambda: controls.raw_dial(vm, steps), want)
+    return _next_line(vm, f"turn {steps}", lambda: controls.raw_dial(vm, steps), want)
 
 
 def _next_line(vm, name, act, want):

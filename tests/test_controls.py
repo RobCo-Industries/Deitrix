@@ -4,6 +4,9 @@ A fake VM records each command and plays the ROM: a dial event appends
 the tab line of the tab the turn lands on.
 """
 
+import os
+import re
+
 import pytest
 
 import controls
@@ -133,3 +136,39 @@ def test_raw_dial_push_and_console():
     assert vm.sent[1:] == ["key dial_push 1", "key dial_push 0"]
     controls.raw_console(vm, "\x7f")
     assert vm.typed == ["\x7f"]
+
+
+# Raw input outside controls.py: a press() call or import, a string that
+# starts with "dial " or "key ", the word dial_push in a string, and a
+# .send( call. tests/tools is left out: test_check_content.py holds
+# messages that start with "key ".
+RAW_INPUT = re.compile(
+    r"\bpress\("
+    r"|\bimport\b.*\bpress\b"
+    r"|[\"'](dial|key) "
+    r"|[\"'][^\"'\n]*\bdial_push\b"
+    r"|\.send\(")
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+ALLOWED = {"controls.py", "test_controls.py"}
+
+
+def test_no_raw_input_outside_controls():
+    bad = []
+    for name in sorted(os.listdir(TESTS)):
+        if not name.endswith(".py") or name in ALLOWED:
+            continue
+        with open(os.path.join(TESTS, name), encoding="utf-8", errors="replace") as f:
+            for n, line in enumerate(f, 1):
+                if RAW_INPUT.search(line):
+                    bad.append(f"tests/{name}:{n}: {line.strip()}")
+    assert not bad, "raw input, use tests/controls.py:\n" + "\n".join(bad)
+
+
+def test_raw_input_pattern_catches_the_old_forms():
+    for line in ('press(vm, "up")', 'script(vm, "dial 1")', 'script(vm, f"key {name} 1")',
+                 '("key left", "INV")', 'key(vm, "dial_push", want)', 'vm.send("\\x7f")',
+                 "from pipos_testing import TIMEOUT, press, script"):
+        assert RAW_INPUT.search(line), line
+    for line in ('script(vm, "state")', 'vm.script("holo pull")'):
+        assert not RAW_INPUT.search(line), line

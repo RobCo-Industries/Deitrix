@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- The QEMU tests send input through `tests/controls.py`, whose verbs name what a test does to the device: `to_tab`, `up`, `down`, `select`, `back`, `page_prev` and `page_next`. Tests whose subject is a control itself use its `raw_` verbs. `tests/test_controls.py` checks the verbs without QEMU and fails on a raw input command in any other test file.
+- `tests/tools/golden_diff.py` compares two screenshots by region and exits 1 when a pixel changed outside the allowed bands. `docs/TESTING.md` shows how to use it.
 - `test_data_tapes` checks the radio's stop by the kernel's `t_ms`: the stop is no later than the first other sound after LINETEST ends. The kernel prints audio markers from its poll, so the marker could land after the ROM's `data tape rc=42` line on a busy host.
 - RADIO has sound levels on Pip-OS 1.6: SELECT on the Volume row opens a view with Radio tunes, Effects, Recordings and Games, in steps of 5. Each step applies at once and plays its tone at the new level. The autosave asks Pip-OS to store the master and the levels in `PIPOS.SET`, and once at start when the saved master differs from the kernel's. The Volume row's hint changes, so `radio_volume.png` and `radio_empty.png` move. An older Pip-OS shows no view.
 - Deitrix tells Pip-OS the kind of each sound on ABI 1.6: a tune is radio, a recorded station is a recording, and every other sound is an effect. Pip-OS plays each kind at its own level. Every platform call that starts a sound takes a kind. At start Deitrix reads the master with `sound_level` and sets nothing. On an older Pip-OS it behaves as before.
