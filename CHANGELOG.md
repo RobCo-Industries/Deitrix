@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- The host tests send input through the fake platform's verbs `fake_tap`, `fake_tab`, `fake_burst` and `fake_raw_dial`, so a test says what it does to the device, not which key does it. A held key is built as UI events and routed. `fake_hold` is gone. `tests/host/test_fake.c` checks the verbs.
 - The QEMU tests send input through `tests/controls.py`, whose verbs name what a test does to the device: `to_tab`, `up`, `down`, `select`, `back`, `page_prev` and `page_next`. Tests whose subject is a control itself use its `raw_` verbs. `tests/test_controls.py` checks the verbs without QEMU and fails on a raw input command in any other test file.
 - `tests/tools/golden_diff.py` compares two screenshots by region and exits 1 when a pixel changed outside the allowed bands. `docs/TESTING.md` shows how to use it.
 - `test_data_tapes` checks the radio's stop by the kernel's `t_ms`: the stop is no later than the first other sound after LINETEST ends. The kernel prints audio markers from its poll, so the marker could land after the ROM's `data tape rc=42` line on a busy host.

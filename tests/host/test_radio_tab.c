@@ -258,24 +258,37 @@ static void step(dx_app_t *app)
     }
 }
 
-static void push_key(uint32_t btn)
+static void steps(dx_app_t *app, int n)
 {
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_RELEASE);
+    while (n-- > 0) {
+        step(app);
+    }
+}
+
+/* A held key through the shell: one fresh event, then `repeats`
+ * repeats, each routed, then one step. */
+static void held(dx_app_t *app, int type, int repeats)
+{
+    dx_ui_event_t ev = { type, 0, 0 };
+    int i;
+
+    for (i = 0; i <= repeats; i++) {
+        ev.repeat = i > 0;
+        dx_app_route(app, &ev);
+        step(app);
+    }
 }
 
 TEST(block_follows_the_track_and_its_wrap)
 {
     dx_app_t app;
-    int i;
+    int i, n;
 
     load(SMALL);
     shell_start(&app);
-    push_key(DX_BTN_DOWN);
-    push_key(DX_BTN_SELECT);
-    for (i = 0; i < 4; i++) {
-        step(&app);
-    }
+    n = fake_tap(FAKE_DOWN);
+    n += fake_tap(FAKE_SELECT);
+    steps(&app, n);
     CHECK_INT(dx_radio_current(), 1);
     CHECK(fake_find_text("Playing Hearth") != NULL);
     CHECK(fake_find_text("recording") != NULL);
@@ -293,11 +306,9 @@ TEST(block_follows_the_track_and_its_wrap)
     CHECK_INT(dx_radio_underruns(), 0);
     /* The track played once ends: the mark and the block go, in the
      * step that saw it end. */
-    push_key(DX_BTN_DOWN);
-    push_key(DX_BTN_SELECT);
-    for (i = 0; i < 4; i++) {
-        step(&app);
-    }
+    n = fake_tap(FAKE_DOWN);
+    n += fake_tap(FAKE_SELECT);
+    steps(&app, n);
     CHECK(fake_find_text("Playing Once") != NULL);
     for (i = 0; i < 40 && dx_radio_state() != DX_RADIO_OFF; i++) {
         fake_clear_draws();
@@ -506,31 +517,25 @@ TEST(left_right_reach_the_shell_on_a_station)
     CHECK_INT(key(DX_UI_RIGHT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_LEFT), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
-    push_key(DX_BTN_RIGHT);
-    step(&app);
-    step(&app);
+    steps(&app, fake_tap(FAKE_PAGE_NEXT));
     CHECK_INT(app.tab, 0);
-    push_key(DX_BTN_LEFT);
-    step(&app);
-    step(&app);
+    steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, TAB_RADIO);
     /* On a setting: the tab stays. */
     dx_radio_screen_reset();
     dx_settings_set_station(dx_content_settings(), 4);
     fake.log[0] = '\0';
-    push_key(DX_BTN_DOWN);
-    push_key(DX_BTN_LEFT);
-    push_key(DX_BTN_RIGHT);
-    push_key(DX_BTN_DOWN);
-    push_key(DX_BTN_LEFT);
-    push_key(DX_BTN_RIGHT);
-    push_key(DX_BTN_BACK);
     {
-        int i;
+        int n;
 
-        for (i = 0; i < 16; i++) {
-            step(&app);
-        }
+        n = fake_tap(FAKE_DOWN);
+        n += fake_tap(FAKE_PAGE_PREV);
+        n += fake_tap(FAKE_PAGE_NEXT);
+        n += fake_tap(FAKE_DOWN);
+        n += fake_tap(FAKE_PAGE_PREV);
+        n += fake_tap(FAKE_PAGE_NEXT);
+        n += fake_tap(FAKE_BACK);
+        steps(&app, n + 2);
     }
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(strstr(fake.log, "deitrix: radio row=4\ndeitrix: radio volume=70\n"
@@ -541,11 +546,13 @@ TEST(left_right_reach_the_shell_on_a_station)
     /* Leaving the tab does not stop the radio. */
     dx_settings_set_station(dx_content_settings(), 2);
     dx_radio_screen_reset();
-    push_key(DX_BTN_SELECT);
-    fake_push(DX_EV_DIAL, 0, 1);
-    step(&app);
-    step(&app);
-    step(&app);
+    {
+        int n;
+
+        n = fake_tap(FAKE_SELECT);
+        n += fake_tab(&app, 0);
+        steps(&app, n);
+    }
     CHECK_INT(app.tab, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
     dx_radio_stop();
@@ -650,14 +657,11 @@ TEST(limits_stay_inside_the_body)
 TEST(held_left_changes_the_tab_once)
 {
     dx_app_t app;
-    int n;
 
     load(SMALL);
     shell_start(&app);
     fake.log[0] = '\0';
-    for (n = fake_hold(DX_BTN_LEFT, 12); n > 0; n--) {
-        step(&app);
-    }
+    held(&app, DX_UI_LEFT, 12);
     CHECK_INT(app.tab, TAB_RADIO - 1);
     CHECK_STR(fake.log, "deitrix: tab=MAP\n");
     dx_app_set_tab(&app, TAB_RADIO);
@@ -666,10 +670,8 @@ TEST(held_left_changes_the_tab_once)
     dx_settings_set_station(dx_content_settings(), 4);
     step(&app);
     fake.log[0] = '\0';
-    push_key(DX_BTN_DOWN);
-    for (n = 2 + fake_hold(DX_BTN_LEFT, 3); n > 0; n--) {
-        step(&app);
-    }
+    steps(&app, fake_tap(FAKE_DOWN));
+    held(&app, DX_UI_LEFT, 3);
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(strstr(fake.log, "deitrix: radio volume=70\ndeitrix: radio volume=60\n"
                            "deitrix: radio volume=50\ndeitrix: radio volume=40\n") != NULL);

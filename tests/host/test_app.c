@@ -56,16 +56,15 @@ TEST(frame_order_and_clip)
 TEST(no_redraw_without_change)
 {
     dx_app_t app;
+    int n;
 
     fake_reset();
     start(&app);
     dx_app_step(&app);
     /* Keys STATUS ignores, a release, then a timeout. */
-    fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_RELEASE);
-    dx_app_step(&app);
-    dx_app_step(&app);
-    dx_app_step(&app);
+    for (n = fake_tap(FAKE_UP) + 1; n > 0; n--) {
+        dx_app_step(&app);
+    }
     CHECK_EQ(fake.presents, 1);
     CHECK_EQ(fake.clears, 1);
     CHECK_STR(fake.log, "deitrix: ready\n");
@@ -77,18 +76,17 @@ TEST(tab_change_redraws_and_logs)
 
     fake_reset();
     start(&app);
-    fake_push(DX_EV_DIAL, 0, 1);
-    fake_push(DX_EV_BUTTON, DX_BTN_LEFT, DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, DX_BTN_LEFT, DX_PRESS_RELEASE);
-    fake_push(DX_EV_DIAL, 0, -2);
-    fake_push(DX_EV_DIAL, 0, 5);
-    fake_push(DX_EV_BUTTON, DX_BTN_RIGHT, DX_PRESS_REPEAT);
+    fake_raw_dial(1);
+    fake_tap(FAKE_PAGE_PREV);
+    fake_raw_dial(-2);
+    fake_raw_dial(5);
     dx_app_step(&app); /* ready, takes the dial +1 */
     dx_app_step(&app); /* INV, takes LEFT */
     dx_app_step(&app); /* STAT, takes the release */
     dx_app_step(&app); /* nothing, takes dial -2 */
     dx_app_step(&app); /* MAP, takes dial +5: the same tab */
-    dx_app_step(&app); /* nothing, takes a RIGHT repeat */
+    /* A RIGHT repeat, routed as the shell gets it. */
+    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_RIGHT, 1, 0 });
     dx_app_step(&app); /* RADIO */
     CHECK_INT(app.tab, 4);
     CHECK_EQ(fake.presents, 5);
@@ -349,7 +347,7 @@ TEST(hint_and_tick)
     CHECK(fake_find_text("PROBE HINT") != NULL);
     /* B ticks at once on enter, then at its next wake time. */
     pb.next_wake = fake.ticks + 250;
-    fake_push(DX_EV_DIAL, 0, 1);
+    fake_tab(&app, 1);
     dx_app_step(&app); /* takes the dial */
     fake_clear_draws();
     dx_app_step(&app); /* ticks, draws B, waits for the wake */
@@ -378,7 +376,7 @@ static void wrap_start(dx_app_t *app, uint32_t start, uint32_t first_wake)
     dx_app_step(app);
     fake.ticks = start;
     pb.next_wake = first_wake;
-    fake_push(DX_EV_DIAL, 0, 1);
+    fake_tab(app, 1);
     dx_app_step(app); /* takes the dial */
     dx_app_step(app); /* B ticks on enter */
     CHECK_INT(pb.ticks, 1);
@@ -442,7 +440,7 @@ TEST(slow_draw_does_not_delay_the_wake)
     dx_app_t app;
 
     probe_start(&app);
-    fake_push(DX_EV_DIAL, 0, 1);
+    fake_tab(&app, 1);
     dx_app_step(&app); /* draws A, takes the dial */
     pb.next_wake = fake.ticks + 250;
     fake.draw_ms = 300; /* each frame takes longer than the wait */
@@ -461,7 +459,7 @@ TEST(short_draw_waits_the_rest)
     dx_app_t app;
 
     probe_start(&app);
-    fake_push(DX_EV_DIAL, 0, 1);
+    fake_tab(&app, 1);
     dx_app_step(&app);
     pb.next_wake = fake.ticks + 250;
     fake.draw_ms = 100;
@@ -601,7 +599,7 @@ TEST(services_tick_after_each_event)
     svc_start(&app, 1000, 5000, 0);
     dx_app_step(&app);
     CHECK_INT(sva.ticks, 1);
-    fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_DOWN);
+    fake_tap(FAKE_UP);
     dx_app_step(&app); /* takes the event */
     fake.ticks = 1010;
     dx_app_step(&app);
@@ -670,7 +668,7 @@ TEST(set_tab_before_the_first_frame)
     dx_app_step(&app);
     CHECK_STR(fake.log, "deitrix: ready\n");
     CHECK(fake_find_text("RADIO") != NULL);
-    fake_push(DX_EV_DIAL, 0, 1);
+    fake_tab(&app, 0);
     dx_app_step(&app);
     CHECK_INT(told_tab, 0);
 }

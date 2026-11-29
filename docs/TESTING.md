@@ -19,7 +19,7 @@
 
 ## Host tests
 
-Each `tests/host/test_<name>.c` builds into one program with RobCo-Core's `mk/host.mk`: `-Werror`, AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them. Every program links all of `src/` except `src/platform/`, the generated `build/gen/icons.c`, `tests/host/fake_platform.c` and RobCo-Core's `src/lib/`, which holds the `ini.c` and `crc32.c` that libpip wraps. The fake records draw calls, log lines, tones and audio calls, and plays back scripted events, clock readings and ticks. It can also move its clock and tick counter forward at each `present`, to play a slow draw. It holds an in-memory card, a save store that can fail on purpose, and one audio voice that plays against its tick counter: a queued sample takes over when the one before ends.
+Each `tests/host/test_<name>.c` builds into one program with RobCo-Core's `mk/host.mk`: `-Werror`, AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them. Every program links all of `src/` except `src/platform/`, the generated `build/gen/icons.c`, `tests/host/fake_platform.c` and RobCo-Core's `src/lib/`, which holds the `ini.c` and `crc32.c` that libpip wraps. The fake records draw calls, log lines, tones and audio calls, and plays back scripted events, clock readings and ticks. Tests queue input through the fake's verbs, which say what a test does to the device: `fake_tap()` taps a control, `fake_tab()` moves to a tab, `fake_burst()` fills the queue and `fake_raw_dial()` sends dial detents for a test of the dial itself. A test of a held key builds the UI events, a fresh one and its repeats, and routes them with `dx_app_route()`. It can also move its clock and tick counter forward at each `present`, to play a slow draw. It holds an in-memory card, a save store that can fail on purpose, and one audio voice that plays against its tick counter: a queued sample takes over when the one before ends.
 
 `tests/host/gen_expect.py` writes `build/gen/expect.h` before the host tests build. It holds the notes `tools/tun2notes.py` makes of each sample tune and of about 50 edge cases, or the line of the error. It also holds every broken tree of `tests/tools/test_check_content.py`, as the files each one changes.
 
@@ -38,6 +38,7 @@ For other GCC-only warnings, CI is the check. If a GCC is installed, run `make C
 | File | Covers |
 |---|---|
 | `test_nav.c` | Next and previous, wrap, several detents both ways, extreme deltas, any tab count |
+| `test_fake.c` | The input verbs: each control's tap gives one UI event, in order; a tab move from every tab to every other, two moves in a row, a move to the tab shown that changes nothing; the dial's signed detents; a burst fills the queue and no more |
 | `test_clock.c` | `00:00`, `23:59`, `--:--`, the minute of the day, the wait to the next minute |
 | `test_ui.c` | The theme shades, event translation with button 6 as BACK, `dx_ui_is_back()`, the sound for each outcome, the table `Full` picks for every event, result and pair of flags, the INV category change as `tab`, the tones, number text, cut text; the held-key latch |
 | `test_frame.c` | The header and footer draw lists, the active-tab block, the tab pad with many tabs, every label left of the clock for 1 to 8 tabs of 1 to 5 letters, the cut labels, the refused tables, the ROM's screen table |

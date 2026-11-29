@@ -100,6 +100,8 @@ typedef struct fake_platform {
     uint32_t draw_ms;   /* added to ticks at each present: a slow draw */
     uint32_t draw_s;    /* added to the clock at each present */
     dx_event_t events[FAKE_MAX_EVENTS];
+    /* For a tab move queued by fake_tab: the app it reads. */
+    const struct dx_app *event_app[FAKE_MAX_EVENTS];
     int event_count;
     /* The theme the draw list names colours by. */
     dx_theme_t theme;
@@ -216,9 +218,29 @@ int fake_live_blocks(void);
 /* Queues one event for dx_plat_wait. */
 void fake_push(uint32_t type, uint32_t code, int32_t value);
 
-/* Queues a held button as the kernel sends it: a press, `repeats`
- * repeats, then the release. Returns the events queued. */
-int fake_hold(uint32_t btn, int repeats);
+/* The controls a test names. */
+enum { FAKE_UP, FAKE_DOWN, FAKE_PAGE_PREV, FAKE_PAGE_NEXT, FAKE_SELECT, FAKE_BACK,
+       FAKE_CONTROLS };
+
+struct dx_app;
+
+/* One tap of a control. Queues a press, then its release. Returns the
+ * events queued, so a test steps that many times. */
+int fake_tap(int control);
+
+/* The tab control moves to `tab`. Queues one dial event. Its detents are
+ * `tab` minus the app's tab, read when dx_plat_wait hands the event out,
+ * so two moves in a row both land. On the tab shown it hands out 0
+ * detents, which the UI drops. Returns the events queued. */
+int fake_tab(const struct dx_app *app, int tab);
+
+/* A burst of input that fills the queue. Queues taps of FAKE_UP, as many
+ * whole taps as still fit in FAKE_MAX_EVENTS. Returns the events queued. */
+int fake_burst(void);
+
+/* One dial event, for a test whose subject is the dial. Queues that many
+ * signed detents. Returns the events queued. */
+int fake_raw_dial(int32_t detents);
 
 /* Forgets the draw calls so far, keeps the inputs and the log. */
 void fake_clear_draws(void);
