@@ -189,3 +189,27 @@ def test_raw_input_pattern_catches_the_old_forms():
         assert RAW_INPUT.search(line), line
     for line in ('script(vm, "state")', 'vm.script("holo pull")'):
         assert not RAW_INPUT.search(line), line
+
+
+HOLD_ALLOWED = {"controls.py", "test_controls.py", "test_inv.py"}
+
+
+def test_one_test_holds_a_key():
+    """A held key in QEMU depends on timing, and the host tests check
+    the held-key rules without a clock. One QEMU test still holds a key:
+    the held LEFT in an INV detail, whose repeats must not change the
+    tab."""
+    bad = []
+    in_inv = {"raw_hold": 0, "raw_release": 0}
+    for name in sorted(os.listdir(TESTS)):
+        if not name.endswith(".py"):
+            continue
+        with open(os.path.join(TESTS, name), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for verb in in_inv:
+            if name == "test_inv.py":
+                in_inv[verb] = text.count(verb)
+            elif name not in HOLD_ALLOWED and verb in text:
+                bad.append(f"tests/{name}: {verb}")
+    assert not bad, "a held key outside test_inv.py:\n" + "\n".join(bad)
+    assert in_inv == {"raw_hold": 1, "raw_release": 1}, in_inv
