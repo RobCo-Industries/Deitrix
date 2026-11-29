@@ -42,6 +42,11 @@ dx_theme_t dx_theme_from_fg(uint32_t fg);
 enum {
     DX_UI_UP,
     DX_UI_DOWN,
+    /*
+     * The previous and the next sub-page. LEFT and RIGHT send them. When
+     * the screen ignores one, the shell moves to the previous or the next
+     * tab.
+     */
     DX_UI_PAGE_PREV,
     DX_UI_PAGE_NEXT,
     DX_UI_SELECT,
@@ -61,9 +66,10 @@ typedef struct dx_ui_event {
  * - In a detail view or any nested level, BACK and LEFT both mean "back
  *   one level". The screen handles them, and RIGHT too, so no key
  *   changes the tab there.
- * - At the top level of a tab, LEFT and RIGHT move between sub-tabs.
- *   When the screen ignores them, the shell changes the tab. The shell
- *   ignores BACK: it never changes the tab.
+ * - At the top level of a tab, LEFT and RIGHT move between
+ *   sub-tabs: they send DX_UI_PAGE_PREV and DX_UI_PAGE_NEXT. When the
+ *   screen ignores them, the shell changes the tab. The shell ignores
+ *   BACK: it never changes the tab.
  * - The dial push is SELECT. The dial turn always changes the tab.
  * - A mode event never reaches a screen: the shell shows the tab at
  *   the selector's position.

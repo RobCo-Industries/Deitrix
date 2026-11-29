@@ -70,7 +70,7 @@ The host fake gives a recorder instead. Each call becomes one line of a draw lis
 
 ### Events and routing
 
-`dx_ui_translate()` turns a Pip-OS event into a `dx_ui_event_t`. A press gives an event and a repeat gives one with `repeat` set. A release gives none. A dial turn gives `DX_UI_DIAL` with its detents in `value`. A mode event, `DX_EV_MODE`, gives `DX_UI_MODE` with the position in `value`, as the event sent it. No Pip-OS up to ABI 1.6 sends a mode event. The dial push is SELECT. Button 6, the Back button of ABI 1.2, gives `DX_UI_BACK`.
+`dx_ui_translate()` turns a Pip-OS event into a `dx_ui_event_t`. A press gives an event and a repeat gives one with `repeat` set. A release gives none. A dial turn gives `DX_UI_DIAL` with its detents in `value`. A mode event, `DX_EV_MODE`, gives `DX_UI_MODE` with the position in `value`, as the event sent it. No Pip-OS up to ABI 1.6 sends a mode event. The dial push is SELECT. Button 6, the Back button of ABI 1.2, gives `DX_UI_BACK`. A LEFT press gives `DX_UI_PAGE_PREV` and a RIGHT press `DX_UI_PAGE_NEXT`, the page events. They name a page, not a key, because the device's tab comes from a selector with one position per tab, and its sub-pages from a wheel.
 
 The navigation rule:
 
