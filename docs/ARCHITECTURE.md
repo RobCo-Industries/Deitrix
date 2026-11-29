@@ -271,7 +271,7 @@ The list, text, gauge, key and value, and sub-tab widgets are structs the screen
 
 ### The widget gallery
 
-`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/` with one screen per widget, so the same app shell runs it: LIST, TEXT, BAR, KV, TABS, ICON and FONT. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or LEFT comes back. Each list and text move and each detail key logs a `gallery:` line for the tests.
+`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or LEFT comes back. Each list and text move and each detail key logs a `gallery:` line for the tests.
 
 ## The data model
 

@@ -1,11 +1,13 @@
 """The widget gallery ROM in QEMU: one golden per screen, and scripted
 runs through the list, a held key and the text block.
 
-The gallery is a test-only ROM from `make gallery`: one screen per
-widget on the same app shell. It logs a "gallery: ..." line for each
+The gallery is a test-only ROM from `make gallery` on the same app
+shell. It has five tabs, as the ROM has; the icons and the font are
+pages of its TABS screen. It logs a "gallery: ..." line for each
 list and text move. A move logs before its redraw, so a test that needs
 the new frame on screen sends one more key that changes nothing and
-waits for its line: the shell draws before it takes the next event.
+waits for its line: the shell draws before it takes the next event. On
+TABS that key is UP, which logs "gallery: sub idle=<n>".
 """
 
 import time
@@ -20,10 +22,11 @@ LIST_END = serial_line(r"gallery: list end=(\d+)")
 TEXT_TOP = serial_line(r"gallery: text top=(\d+)")
 TEXT_END = serial_line(r"gallery: text end=(\d+)")
 SUB = serial_line(r"gallery: sub=(\d+)")
+SUB_IDLE = serial_line(r"gallery: sub idle=(\d+)")
 DETAIL = serial_line(r"gallery: detail=(\d+)")
 BACK = serial_line(r"gallery: back=(\d+)")
 
-GALLERY_TABS = ("LIST", "TEXT", "BAR", "KV", "TABS", "ICON", "FONT")
+GALLERY_TABS = ("LIST", "TEXT", "BAR", "KV", "TABS")
 LIST_ROWS = 12
 LIST_WINDOW = 8
 
@@ -53,21 +56,23 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
             controls.page_next(vm)
             assert wait_tabs(vm, i)[-1] == name, vm.serial
             golden(screenshot(vm, tmp_path), f"gallery_{name.lower()}")
-        # TABS keeps RIGHT for its sub-tabs until the last one.
-        for sub in range(1, 4):
+        # TABS keeps RIGHT for its sub-tabs until the last one. ICON and
+        # FONT are its pages 2 and 3: UP changes nothing there and logs,
+        # so once its line is in, the page is on screen.
+        assert key(vm, controls.page_next, SUB) == "1"
+        for sub, name in ((2, "icon"), (3, "font")):
             assert key(vm, controls.page_next, SUB) == str(sub)
+            assert key(vm, controls.up, SUB_IDLE) == str(sub)
+            golden(screenshot(vm, tmp_path), f"gallery_{name}")
         assert tabs(vm)[-1] == "TABS", vm.serial
-        for i, name in enumerate(["ICON", "FONT"], start=len(order) + 1):
-            controls.page_next(vm)
-            assert wait_tabs(vm, i)[-1] == name, vm.serial
-            golden(screenshot(vm, tmp_path), f"gallery_{name.lower()}")
-        # FONT is the last: RIGHT wraps to LIST, LEFT comes back past
-        # the sub-tabs, which stay on the last.
+        # RIGHT on the last page wraps to LIST, LEFT comes back past the
+        # sub-tabs, which stay on the last.
         controls.page_next(vm)
-        assert wait_tabs(vm, 7)[-1] == "LIST", vm.serial
+        assert wait_tabs(vm, 5)[-1] == "LIST", vm.serial
         controls.to_tab(vm, "TABS", tabs=GALLERY_TABS)
-        assert wait_tabs(vm, 8)[-1] == "TABS", vm.serial
+        assert wait_tabs(vm, 6)[-1] == "TABS", vm.serial
         assert key(vm, controls.page_prev, SUB) == "2"
+        assert tabs(vm) == ["TEXT", "BAR", "KV", "TABS", "LIST", "TABS"], vm.serial
         no_exception(vm)
 
 
@@ -139,7 +144,7 @@ def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools
         assert key(vm, controls.up, SEL) == ("1", "0")
         # At the top level LEFT changes the tab again.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 1)[-1] == "FONT", vm.serial
+        assert wait_tabs(vm, 1)[-1] == "TABS", vm.serial
         no_exception(vm)
 
 

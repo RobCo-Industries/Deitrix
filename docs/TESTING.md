@@ -202,9 +202,9 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_culvert_quit_from_title` | Quit on the title ends the tape with status 0 and TAPES shows the result |
 | `test_culvert_dial_quit_from_pause` | One dial event of two steps moves the pause menu from Resume to Quit, and the dial push ends the tape with status 0 |
 | `test_whole_chain_pipboy` | One card through the whole road: one kernel `ev=load`, `ev=jump`, a fresh load and `golden/stat.png`; five dial detents give INV, DATA, MAP, RADIO and STAT, with `golden/inv.png` after the first; Culvert starts from TAPES with `ev=holo_start name=CULVERT.HTP` and leaves through the pause menu with no level solved, `ev=holo_exit status=0` and no `holo_kill`; station 1 on RADIO and one more autosave of DEITRIX.SAV; a second boot of the same card loads `tab=4` and `station=1`, logs no tab line before a key, and the dial leads to STAT. A nightly run elsewhere picks it with `-k whole_chain` |
-| `test_gallery_screens` | Each gallery screen matches its golden, `golden/gallery_<name>.png`; RIGHT moves through the sub-tabs before it leaves TABS; RIGHT on FONT wraps to LIST; the dial goes back to TABS, which kept its last sub-tab |
+| `test_gallery_screens` | Each gallery screen matches its golden, `golden/gallery_<name>.png`; RIGHT moves through the sub-tabs before it leaves TABS; the ICON and FONT sub-tabs match `golden/gallery_icon.png` and `golden/gallery_font.png`; RIGHT on the last sub-tab wraps to LIST; the dial goes back to TABS, which kept its last sub-tab |
 | `test_gallery_list_and_text` | The list moves down to its last row and back, with the window at each step; DOWN at the end and UP at the top do not move it; the text scrolls to its end and back; LIST keeps its state across a tab change; goldens at both ends |
-| `test_gallery_detail` | SELECT on a list row opens its detail, which matches `golden/gallery_detail.png`; RIGHT stays inside it; LEFT goes back to the list with its selection; LEFT at the top level changes the tab |
+| `test_gallery_detail` | SELECT on a list row opens its detail, which matches `golden/gallery_detail.png`; RIGHT stays inside it; LEFT goes back to the list with its selection; LEFT at the top level changes the tab to TABS |
 | `test_gallery_back_button` | The Back button, from `key back 1` and `key back 0` and from Backspace on the console, leaves the detail for the list like LEFT; at the top level Back does not change the tab |
 | `test_gallery_hold_repeats` | DOWN held for 1.6 s moves the list one row at a time, at least 5 rows, never past the end |
 
@@ -247,7 +247,7 @@ Deliberate breaks tried once each, and the tests that failed:
 
 The first two tests boot without an RTC, so the header shows `--:--` and the goldens do not depend on the time. The goldens are 640x480 QEMU screenshots, or crops of them, and must match on every board pixel for pixel.
 
-The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event.
+The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event. On TABS that key is UP, which logs `gallery: sub idle=<n>` with the sub-tab shown.
 
 `test_gallery_hold_repeats` depends on timing. Pip-OS repeats a held key 500 ms after the press, then every 100 ms, so 1.6 s gives the press and about 11 repeats. After a stall the kernel restarts the schedule, so the test asks for 5 rows only.
 
