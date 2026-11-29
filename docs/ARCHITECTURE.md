@@ -117,7 +117,7 @@ The footer names the keys that do something in the current state. Every hint fol
 - Two spaces separate the groups.
 - Movement comes first, then SELECT, then BACK.
 - A hint has at most 38 characters, so it keeps one column free on each side.
-- No screen hint names the tab change. The header shows the tabs, and the dial always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no key of its own shows the shell's hint, `DIAL: change tab`.
+- No screen hint names the tab change. The header shows the tabs, and the dial always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no key of its own shows the shell's hint, `MODE: change tab`.
 - LEFT/RIGHT shows only where it does something other than paging, or where paging is the only thing to do. The sub-tab row shows the pages.
 
 `tests/host/test_hints.c` walks every state on three cards and checks each hint against these rules and this table:
@@ -129,7 +129,7 @@ The footer names the keys that do something in the current state. Every hint fol
 | INV | List | `UP/DOWN: move  SELECT: open` |
 | INV | Empty category | `LEFT/RIGHT: page` |
 | INV | Detail | `UP/DOWN: +/-  SELECT: mark  BACK: list` |
-| INV | No items | `DIAL: change tab` |
+| INV | No items | `MODE: change tab` |
 | DATA | NOTES list | `UP/DOWN: move  SELECT: open` |
 | DATA | NOTES, TAPES without entries | `LEFT/RIGHT: page` |
 | DATA | Note open, longer than the screen | `UP/DOWN: scroll  BACK: list` |
@@ -140,7 +140,7 @@ The footer names the keys that do something in the current state. Every hint fol
 | MAP | Two or more places | `UP/DOWN: place  SELECT: open` |
 | MAP | One place | `SELECT: open` |
 | MAP | No place, two maps | `LEFT/RIGHT: page` |
-| MAP | No place and one map, or no map | `DIAL: change tab` |
+| MAP | No place and one map, or no map | `MODE: change tab` |
 | MAP | Detail | `BACK: map` |
 | RADIO | Station | `UP/DOWN: move  SELECT: play` |
 | RADIO | Station on air | `UP/DOWN: move  SELECT: stop` |

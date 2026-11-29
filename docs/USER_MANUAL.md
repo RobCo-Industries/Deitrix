@@ -51,7 +51,7 @@ The screen is 320 by 240 pixels. Pip-OS doubles it on a 640 by 480 display.
 | Body | Middle | The page. A status row at the bottom of the body shows a summary or a result on some pages. |
 | Footer | Bottom row | The keys that do something on this view, such as `UP/DOWN: move  SELECT: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
 
-The footer names keys as `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `DIAL`. It never names the tab change, since the dial always changes the tab. A view with no key of its own shows `DIAL: change tab`. A view whose only keys move between sub-tabs shows `LEFT/RIGHT: page`.
+The footer names keys as `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `DIAL`. It never names the tab change, since the dial always changes the tab. A view with no key of its own shows `MODE: change tab`. A view whose only keys move between sub-tabs shows `LEFT/RIGHT: page`.
 
 ### The unsaved mark
 
