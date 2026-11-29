@@ -16,12 +16,13 @@ import re
 import subprocess
 import time
 
-from pipos_testing import TIMEOUT, minimal_env, no_exception, press
+from pipos_testing import TIMEOUT, minimal_env, no_exception
+import controls
 from test_culvert import ended, key as tape_key, launch, quit_from_play
 from test_data import to_tapes
 from test_deitrix import boot_rom, wait_ready
 from test_model import card_target, mtools
-from test_radio_tab import UI_HZ, key, to_radio, walk
+from test_radio_tab import UI_HZ, key, walk
 from test_weep import SETTLE_S, sound_on
 
 CFG = "::PIPBOY/PIPOS.CFG"
@@ -91,9 +92,9 @@ def ui_tone_after(vm, at):
 def stop_and_tone(vm, row):
     """SELECT on the playing station turns the radio off, then DOWN plays
     the move tone. Returns that tone."""
-    key(vm, "select", "off")
+    key(vm, controls.select, "off")
     at = vm.serial.rindex("deitrix: radio off")
-    key(vm, "down", f"row={row + 1}")
+    key(vm, controls.down, f"row={row + 1}")
     return ui_tone_after(vm, at)
 
 
@@ -107,10 +108,10 @@ def test_levels_tell_the_kinds_apart(board, kernel_image, card, tmp_path, need_m
     assert (sfx_vol, sfx_tail) == ("80", "")
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         # A tune, long enough to start again.
         walk(vm, 0, 1)
-        key(vm, "select", "station=2")
+        key(vm, controls.select, "station=2")
         at = vm.serial.rindex("deitrix: radio station=2")
 
         def again():
@@ -123,7 +124,7 @@ def test_levels_tell_the_kinds_apart(board, kernel_image, card, tmp_path, need_m
         assert (tone[1], tone[3]) == (sfx_vol, sfx_tail), tone
         # A recorded station.
         walk(vm, 2, 3)
-        key(vm, "select", "station=4")
+        key(vm, controls.select, "station=4")
         at = vm.serial.rindex("deitrix: radio station=4")
         pcm = wait_for(lambda: [m for m in PCM.finditer(vm.serial, at) if m[1] == "8000"],
                        "no op=pcm of the station", vm)[0]
@@ -144,9 +145,9 @@ def test_holotape_plays_as_games(board, kernel_image, card, tmp_path, need_mtool
         to_tapes(vm)
         launch(vm)
         start = vm.serial.index("ev=holo_start")
-        tape_key(vm, "select", r"level n=1 .*")
+        tape_key(vm, controls.select, r"level n=1 .*")
         # A turn plays the tape's tick tone.
-        tape_key(vm, "select", r"turn .*")
+        tape_key(vm, controls.select, r"turn .*")
         wait_for(lambda: tones_after(vm, start), "no tone from the tape", vm)
         quit_from_play(vm)
         ended(vm)
@@ -156,7 +157,7 @@ def test_holotape_plays_as_games(board, kernel_image, card, tmp_path, need_mtool
         assert all((m[2], m[4]) == (games_vol, games_tail) for m in tape), [m[0] for m in tape]
         # Back in Deitrix: a key tone is sfx again.
         mark = len(vm.serial)
-        press(vm, "down")
+        controls.down(vm)
         tone = ui_tone_after(vm, mark)
         assert (tone[1], tone[3]) == (sfx_vol, sfx_tail), tone
         no_exception(vm)
@@ -167,13 +168,13 @@ def test_full_level_prints_no_gain(board, kernel_image, card, tmp_path, need_mto
     set_levels(card, tmp_path, FULL)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
-        key(vm, "select", "station=1")
+        controls.to_tab(vm, "RADIO")
+        key(vm, controls.select, "station=1")
         at = vm.serial.rindex("deitrix: radio station=1")
         wait_for(lambda: tones_after(vm, at), "no tune", vm)
         stop_and_tone(vm, 0)
         walk(vm, 1, 3)
-        key(vm, "select", "station=4")
+        key(vm, controls.select, "station=4")
         at = vm.serial.rindex("deitrix: radio station=4")
         wait_for(lambda: [m for m in PCM.finditer(vm.serial, at) if m[1] == "8000"],
                  "no op=pcm of the station", vm)
@@ -197,9 +198,9 @@ def test_stock_card_plays_the_built_in_levels(board, kernel_image, card, need_mt
                                         ("80", ""), ("20", ""))
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         # A tune.
-        key(vm, "select", "station=1")
+        key(vm, controls.select, "station=1")
         at = vm.serial.rindex("deitrix: radio station=1")
         tune = wait_for(lambda: tones_after(vm, at), "no tune", vm)
         assert all((v, tail) == radio for _, v, _, tail in tune), tune
@@ -207,7 +208,7 @@ def test_stock_card_plays_the_built_in_levels(board, kernel_image, card, need_mt
         assert (tone[1], tone[3]) == sfx, tone
         # A recorded station.
         walk(vm, 1, 3)
-        key(vm, "select", "station=4")
+        key(vm, controls.select, "station=4")
         at = vm.serial.rindex("deitrix: radio station=4")
         pcm = wait_for(lambda: [m for m in PCM.finditer(vm.serial, at) if m[1] == "8000"],
                        "no op=pcm of the station", vm)[0]
@@ -220,8 +221,8 @@ def test_stock_card_plays_the_built_in_levels(board, kernel_image, card, need_mt
         to_tapes(vm)
         launch(vm)
         start = vm.serial.index("ev=holo_start")
-        tape_key(vm, "select", r"level n=1 .*")
-        tape_key(vm, "select", r"turn .*")
+        tape_key(vm, controls.select, r"level n=1 .*")
+        tape_key(vm, controls.select, r"turn .*")
         wait_for(lambda: tones_after(vm, start), "no tone from the tape", vm)
         quit_from_play(vm)
         ended(vm)

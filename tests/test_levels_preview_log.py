@@ -38,7 +38,8 @@ from test_data import to_tapes
 from test_deitrix import boot_rom, wait_ready
 from test_model import card_target, mtools, wait_line
 from test_radio_levels import fields, gain, open_view
-from test_radio_tab import UI_HZ, key, to_radio, walk
+from test_radio_tab import UI_HZ, key, walk
+import controls
 from test_sfx import HIGHLIGHT, MODE, SCROLL, SELECT, TAB, plays_after
 from test_sfx_preview_log import GAP_S, dial, keyed, wait_for
 from test_sfx_tape_tuner import TAPE_START, TAPE_STOP, TUNER
@@ -108,7 +109,7 @@ def solve_level_1(vm, solver):
         pos = go(vm, pos, x, y)
         for _ in range(n):
             moves += 1
-            got = tape_key(vm, "select", rf"turn x={x} y={y} connected=\d+|solved level=1 "
+            got = tape_key(vm, controls.select, rf"turn x={x} y={y} connected=\d+|solved level=1 "
                                          rf"moves={moves}")
             time.sleep(TURN_S)
             if got.startswith("solved"):
@@ -126,15 +127,15 @@ def level_session(vm, solver):
     vm.wait_for(WEEP, timeout=TIMEOUT)
     time.sleep(GAP_S)
     # Keys on INV, then back to RADIO.
-    dial(vm, 1, "INV", 1)
-    keyed(vm, "right", "deitrix: inv cat=1")
-    keyed(vm, "select", "deitrix: inv open=")
-    keyed(vm, "back", "deitrix: inv back")
-    dial(vm, -2, "RADIO", 2)
-    keyed(vm, "down", "deitrix: radio row=1")
-    keyed(vm, "up", "deitrix: radio row=0")
+    dial(vm, "INV", 1)
+    keyed(vm, controls.page_next, "deitrix: inv cat=1")
+    keyed(vm, controls.select, "deitrix: inv open=")
+    keyed(vm, controls.back, "deitrix: inv back")
+    dial(vm, "RADIO", 2)
+    keyed(vm, controls.down, "deitrix: radio row=1")
+    keyed(vm, controls.up, "deitrix: radio row=0")
     # Morning, a tune.
-    keyed(vm, "select", "deitrix: radio station=1")
+    keyed(vm, controls.select, "deitrix: radio station=1")
     at = vm.serial.rindex("deitrix: radio station=1")
     wait_for(vm, "no tune after station 1",
              lambda: [a for a in audio_lines(vm.serial, at)
@@ -142,7 +143,7 @@ def level_session(vm, solver):
     time.sleep(STATION_S)
     # Hearth, a recorded station. The radio blocks the UI sounds on the walk.
     walk(vm, 0, 3)
-    key(vm, "select", "station=4")
+    key(vm, controls.select, "station=4")
     at = vm.serial.rindex("deitrix: radio station=4")
     wait_for(vm, "no recording after station 4",
              lambda: "ev=audio op=pcm rate=8000 " in vm.serial[at:])
@@ -150,7 +151,7 @@ def level_session(vm, solver):
     # Culvert. The launch stops the radio, then the tape start plays.
     to_tapes(vm)
     launch(vm)
-    tape_key(vm, "select", r"level n=1 .*")
+    tape_key(vm, controls.select, r"level n=1 .*")
     solve_level_1(vm, solver)
     finish(vm)
     wait_line(vm, "culvert: save rc=30")
@@ -213,8 +214,8 @@ def sweep_session(vm):
     wait_ready(vm)
     wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=0 station=0")
     wait_quiet(vm)
-    to_radio(vm)
-    key(vm, "select", "station=1")
+    controls.to_tab(vm, "RADIO")
+    key(vm, controls.select, "station=1")
     at = vm.serial.rindex("deitrix: radio station=1")
     wait_for(vm, "no tune after station 1",
              lambda: [a for a in audio_lines(vm.serial, at)
@@ -222,12 +223,12 @@ def sweep_session(vm):
     time.sleep(TUNE_AFTER_S)
     open_view(vm, 0, dict(zip(KINDS, LEVEL_SETS["sweep"])))
     for i, n in enumerate(SWEEP_STEPS):
-        key(vm, "left" if i < 20 else "right", f"level radio={n}")
+        key(vm, controls.page_prev if i < 20 else controls.page_next, f"level radio={n}")
         time.sleep(STEP_S)
     time.sleep(HOLD_S)
-    key(vm, "select", "levels closed")
+    key(vm, controls.select, "levels closed")
     walk(vm, 5, 0)
-    key(vm, "select", "off")
+    key(vm, controls.select, "off")
     off = vm.serial.rindex("deitrix: radio off")
     wait_for(vm, "no stop after the radio went off", lambda: " op=stop " in vm.serial[off:])
     wait_quiet(vm)

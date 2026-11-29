@@ -12,7 +12,8 @@ import re
 import time
 
 from conftest import ROOT, serial_line
-from pipos_testing import TIMEOUT, no_exception, press, script
+from pipos_testing import TIMEOUT, no_exception
+import controls
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import wait_line
 from test_radio_tab import ROW_SOUND
@@ -59,19 +60,21 @@ def wait_for(vm, what, done):
         time.sleep(0.1)
 
 
-def inv_key(vm, name, prefix):
+def inv_key(vm, verb, prefix):
     """Taps a key on INV and waits for its line, which starts with `prefix`."""
+    name = verb.__name__
     before = len(INV.findall(vm.serial))
-    press(vm, name)
+    verb(vm)
     wait_for(vm, f"no inv line after {name}", lambda: len(INV.findall(vm.serial)) > before)
     got = INV.findall(vm.serial)[before]
     assert got.startswith(prefix), f"{name}: {got!r}\n{vm.serial}"
 
 
-def radio_key(vm, name):
+def radio_key(vm, verb):
     """Taps a key on RADIO and returns the tab's next line."""
+    name = verb.__name__
     before = len(RADIO_KEY.findall(vm.serial))
-    press(vm, name)
+    verb(vm)
     wait_for(vm, f"no radio line after {name}", lambda: len(RADIO_KEY.findall(vm.serial)) > before)
     return RADIO_KEY.findall(vm.serial)[before]
 
@@ -87,12 +90,12 @@ def move_and_select(vm):
     starts a sound on its next tick, and a request made before that tick
     replaces the one waiting, so two quick inputs give one sound."""
     mark = len(vm.serial)
-    script(vm, "dial 1")
+    controls.to_tab(vm, "INV")
     assert wait_tabs(vm, 1)[-1] == "INV", vm.serial
     wait_for(vm, "no sound after dial", lambda: sounds_after(vm, mark) >= 1)
-    inv_key(vm, "down", "cat=0 row=1")
+    inv_key(vm, controls.down, "cat=0 row=1")
     wait_for(vm, "no sound after down", lambda: sounds_after(vm, mark) >= 2)
-    inv_key(vm, "select", "open=")
+    inv_key(vm, controls.select, "open=")
     return mark
 
 
@@ -111,10 +114,11 @@ def test_full_plays_scroll_and_select(board, kernel_image, card, tmp_path, need_
         no_exception(vm)
 
 
-def step(vm, key, prefix, want):
+def step(vm, verb, prefix, want):
     """Taps a key on INV and checks the one table it plays, or none."""
+    key = verb.__name__
     at = len(vm.serial)
-    inv_key(vm, key, prefix)
+    inv_key(vm, verb, prefix)
     if want is None:
         wait_for(vm, f"wanted a tone after {key}", lambda: len(tones_after(vm, at)) >= 1)
     else:
@@ -133,23 +137,23 @@ def test_full_plays_mode_tab_and_highlight(board, kernel_image, card, tmp_path, 
         wait_for(vm, "wanted three table plays", lambda: len(plays_after(vm, 0)) >= 3)
         time.sleep(SETTLE_S)
         # BACK closes the detail: highlight.
-        at = step(vm, "back", "back", HIGHLIGHT)
+        at = step(vm, controls.back, "back", HIGHLIGHT)
         assert plays_after(vm, at) == [HIGHLIGHT], vm.serial[at:]
         assert tones_after(vm, at) == [], vm.serial[at:]
         # RIGHT changes the category, a sub-tab: tab, not scroll.
-        at = step(vm, "right", "cat=1", TAB)
+        at = step(vm, controls.page_next, "cat=1", TAB)
         assert plays_after(vm, at) == [TAB], vm.serial[at:]
         assert tones_after(vm, at) == [], vm.serial[at:]
         # UP at the top is denied: the 180 Hz tone and no table.
-        at = step(vm, "up", "end row=0", None)
+        at = step(vm, controls.up, "end row=0", None)
         assert tones_after(vm, at) == [180], vm.serial[at:]
         assert plays_after(vm, at) == [], vm.serial[at:]
         # LEFT back to the first category: tab again.
-        at = step(vm, "left", "cat=0", TAB)
+        at = step(vm, controls.page_prev, "cat=0", TAB)
         assert plays_after(vm, at) == [TAB], vm.serial[at:]
         # LEFT on the first category changes the tab: mode.
         at = len(vm.serial)
-        press(vm, "left")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 2)[-1] == "STAT", vm.serial
         wait_for(vm, "wanted the mode play", lambda: len(plays_after(vm, at)) >= 1)
         time.sleep(SETTLE_S)
@@ -170,7 +174,7 @@ def test_full_keeps_the_tone_for_a_count_change(board, kernel_image, card, tmp_p
         wait_for(vm, "wanted two table plays", lambda: len(plays_after(vm, 0)) >= 2)
         time.sleep(SETTLE_S)
         at = len(vm.serial)
-        inv_key(vm, "up", "count=")
+        inv_key(vm, controls.up, "count=")
         wait_for(vm, "wanted the move tone", lambda: len(tones_after(vm, at)) >= 1)
         time.sleep(SETTLE_S)
         assert tones_after(vm, at) == [1400], vm.serial[at:]
@@ -191,10 +195,10 @@ def test_on_keeps_the_tones(board, kernel_image, card, tmp_path, need_mtools):
 
 
 def to_sound_row(vm):
-    script(vm, "dial -1")
+    controls.to_tab(vm, "RADIO")
     assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
     for row in range(1, ROW_SOUND + 1):
-        assert radio_key(vm, "down") == f"row={row}", vm.serial
+        assert radio_key(vm, controls.down) == f"row={row}", vm.serial
 
 
 def test_row_offers_full_with_the_sound_on(board, kernel_image, card, tmp_path, need_mtools):
@@ -202,7 +206,7 @@ def test_row_offers_full_with_the_sound_on(board, kernel_image, card, tmp_path, 
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         to_sound_row(vm)
-        assert [radio_key(vm, "select") for _ in range(4)] == \
+        assert [radio_key(vm, controls.select) for _ in range(4)] == \
             ["sound=2", "sound=3", "sound=0", "sound=1"], vm.serial
         no_exception(vm)
 
@@ -219,12 +223,12 @@ def test_no_full_with_the_sound_off(board, kernel_image, card, tmp_path, need_mt
         assert tones_after(vm, at) == [1400, 1400, 1900], vm.serial[at:]
         assert "rate=37500" not in vm.serial, vm.serial
         # The row toggles Off and On only.
-        inv_key(vm, "back", "back")
-        script(vm, "dial -1")
-        script(vm, "dial -1")
+        inv_key(vm, controls.back, "back")
+        controls.to_tab(vm, "STAT")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 3)[-1] == "RADIO", vm.serial
         for row in range(1, ROW_SOUND + 1):
-            assert radio_key(vm, "down") == f"row={row}", vm.serial
-        assert [radio_key(vm, "select") for _ in range(3)] == \
+            assert radio_key(vm, controls.down) == f"row={row}", vm.serial
+        assert [radio_key(vm, controls.select) for _ in range(3)] == \
             ["sound=0", "sound=1", "sound=0"], vm.serial
         no_exception(vm)

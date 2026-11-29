@@ -21,10 +21,11 @@ import re
 import subprocess
 import time
 
-from pipos_testing import minimal_env, no_exception, screenshot, script
+from pipos_testing import minimal_env, no_exception, screenshot
 from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target
-from test_radio_tab import UI_HZ, key, to_radio, walk
+from test_radio_tab import UI_HZ, key, walk
+import controls
 from test_sound_kinds import LEVELS, TONE, set_levels, tones_after, wait_for
 
 # The sample card: stations 1 to 3 are tunes, 4 and 5 PCM tracks. Rows 0
@@ -60,12 +61,12 @@ def open_line(levels):
 def open_view(vm, start, levels):
     """From row `start` to the Volume row, then SELECT."""
     walk(vm, start, ROW_VOLUME)
-    key(vm, "select", open_line(levels))
+    key(vm, controls.select, open_line(levels))
 
 
 def level_walk(vm, start, end):
     """Moves the view's cursor from row `start` to row `end`."""
-    step = "down" if end > start else "up"
+    step = controls.down if end > start else controls.up
     d = 1 if end > start else -1
     for row in range(start + d, end + d, d):
         key(vm, step, f"level row={row}")
@@ -74,9 +75,9 @@ def level_walk(vm, start, end):
 def shot(vm, tmp_path, name, up):
     """A key that logs a line and changes nothing, then the screen."""
     if up:
-        key(vm, "up", "level end row=0")
+        key(vm, controls.up, "level end row=0")
     else:
-        key(vm, "down", "level end row=3")
+        key(vm, controls.down, "level end row=3")
     golden(screenshot(vm, tmp_path), name)
 
 
@@ -93,11 +94,11 @@ def test_levels_view_and_keys(board, kernel_image, card, tmp_path, need_mtools):
     assert fields(master, 35) == ("9", " gain=980")
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         open_view(vm, 0, LEVELS)
         shot(vm, tmp_path, "radio_levels", up=True)
         # A step on Radio tunes: its tone carries the new radio gain.
-        key(vm, "right", "level radio=45")
+        key(vm, controls.page_next, "level radio=45")
         at = vm.serial.rindex("deitrix: radio level radio=45")
         tone = tone_of(vm, at, MOVE_HZ)
         assert (tone[1], tone[3]) == fields(master, 45), tone
@@ -105,27 +106,27 @@ def test_levels_view_and_keys(board, kernel_image, card, tmp_path, need_mtools):
         # is in the trace, the next move tone is the step's.
         level_walk(vm, 0, 3)
         mark = len(vm.serial)
-        key(vm, "down", "level end row=3")
+        key(vm, controls.down, "level end row=3")
         deny = vm.serial.index("deitrix: radio level end row=3", mark)
         tone_of(vm, deny, DENY_HZ)
         after = max(m.end() for m in TONE.finditer(vm.serial) if m[1] == str(DENY_HZ))
-        key(vm, "right", "level games=35")
+        key(vm, controls.page_next, "level games=35")
         tone = tone_of(vm, after, MOVE_HZ)
         assert (tone[1], tone[3]) == fields(master, 35), tone
         shot(vm, tmp_path, "radio_levels_games", up=False)
         # No level change while nothing plays prints op=gain.
         assert " op=gain " not in vm.serial[at:], vm.serial[at:]
         # SELECT closes the view: LEFT then changes the master.
-        key(vm, "select", "levels closed")
-        key(vm, "left", "volume=70")
+        key(vm, controls.select, "levels closed")
+        key(vm, controls.page_prev, "volume=70")
         # Open again and turn the dial: the tab changes and the view closes.
         levels = dict(LEVELS, radio=45, games=35)
-        key(vm, "select", open_line(levels))
-        script(vm, "dial 1")
+        key(vm, controls.select, open_line(levels))
+        controls.to_tab(vm, "STAT")
         assert wait_tabs(vm, 2)[-1] == "STAT", vm.serial
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 3)[-1] == "RADIO", vm.serial
-        key(vm, "up", "row=4")
+        key(vm, controls.up, "row=4")
         assert tabs(vm) == ["RADIO", "STAT", "RADIO"], vm.serial
         no_exception(vm)
 
@@ -136,19 +137,19 @@ def test_station_follows_its_level(board, kernel_image, card, tmp_path, need_mto
     assert gain(master, 55) == 2420
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         # Station 4 is a recorded track: it plays as recordings.
         walk(vm, 0, 3)
-        key(vm, "select", "station=4")
+        key(vm, controls.select, "station=4")
         start = vm.serial.rindex("deitrix: radio station=4")
         wait_for(lambda: "op=pcm_next" in vm.serial[start:], "no op=pcm_next", vm)
         open_view(vm, 3, LEVELS)
         level_walk(vm, 0, 2)
-        key(vm, "right", "level recordings=55")
+        key(vm, controls.page_next, "level recordings=55")
         at = vm.serial.rindex("deitrix: radio level recordings=55")
         got = wait_for(lambda: GAIN.findall(vm.serial, at), "no op=gain", vm)
         level_walk(vm, 2, 0)
-        key(vm, "right", "level radio=45")
+        key(vm, controls.page_next, "level radio=45")
         mid = vm.serial.rindex("deitrix: radio level radio=45")
         time.sleep(QUIET_S)
         assert GAIN.findall(vm.serial, at) == [str(gain(master, 55))], vm.serial[at:]
@@ -171,12 +172,12 @@ def test_levels_survive_a_reboot(board, kernel_image, card, tmp_path, need_mtool
     stored = dict(LEVELS, radio=45, recordings=55)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         open_view(vm, 0, LEVELS)
-        key(vm, "right", "level radio=45")
+        key(vm, controls.page_next, "level radio=45")
         level_walk(vm, 0, 2)
-        key(vm, "right", "level recordings=55")
-        key(vm, "select", "levels closed")
+        key(vm, controls.page_next, "level recordings=55")
+        key(vm, controls.select, "levels closed")
         at = vm.serial.rindex("deitrix: radio levels closed")
         deadline = time.monotonic() + 20
         while not (SET_OK.search(vm.serial, at) and SAVE_OK.search(vm.serial)):
@@ -193,9 +194,9 @@ def test_levels_survive_a_reboot(board, kernel_image, card, tmp_path, need_mtool
         assert " ev=levels " not in vm.serial, vm.serial
         assert tabs(vm) == [], vm.serial
         open_view(vm, 0, stored)
-        key(vm, "select", "levels closed")
+        key(vm, controls.select, "levels closed")
         walk(vm, ROW_VOLUME, 0)
-        key(vm, "select", "station=1")
+        key(vm, controls.select, "station=1")
         mark = vm.serial.rindex("deitrix: radio station=1")
         tune = wait_for(lambda: [t for t in tones_after(vm, mark) if t[0] not in UI_HZ],
                         "no tune", vm)

@@ -8,7 +8,8 @@ step waits for its sound's line before the next input.
 import time
 
 from conftest import serial_line
-from pipos_testing import TIMEOUT, no_exception, press, script
+from pipos_testing import TIMEOUT, no_exception
+import controls
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
 from test_sfx import SELECT, TABLES, plays_after, wait_for
@@ -44,14 +45,14 @@ def test_tape_start_ends_before_the_launch(board, kernel_image, card, tmp_path, 
         wait_ready(vm)
         wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=2 station=0")
         time.sleep(SETTLE_S)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 1)[-1] == "DATA", vm.serial
         mark = len(vm.serial)
-        press(vm, "right")
+        controls.page_next(vm)
         wait_for(vm, "no tapes line", lambda: "deitrix: data tapes " in vm.serial[mark:])
         time.sleep(SETTLE_S)
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "culvert: title")
         start = vm.serial.index("ev=holo_start", mark)
         before = vm.serial[mark:start]
@@ -61,9 +62,9 @@ def test_tape_start_ends_before_the_launch(board, kernel_image, card, tmp_path, 
         assert PCM_END in before[before.index("len=%d " % TAPE_START[1]):], before
         assert SELECT not in plays_after(vm, mark), vm.serial[mark:]
         # Quit the tape: the stop sound follows its return.
-        press(vm, "down")
+        controls.down(vm)
         wait_line(vm, "culvert: menu item=1")
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: data tape rc=0")
         back = vm.serial.index("deitrix: data tape rc=0", mark)
         wait_for(vm, "no tape stop sound", lambda: timed_plays(vm, back, TAPE_STOP) != [])
@@ -81,16 +82,16 @@ def test_tape_start_ends_before_the_launch_under_a_key_burst(board, kernel_image
         wait_ready(vm)
         wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=2 station=0")
         time.sleep(SETTLE_S)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 1)[-1] == "DATA", vm.serial
         mark = len(vm.serial)
-        press(vm, "right")
+        controls.page_next(vm)
         wait_for(vm, "no tapes line", lambda: "deitrix: data tapes " in vm.serial[mark:])
         time.sleep(SETTLE_S)
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         for _ in range(60):
-            press(vm, "left")
+            controls.page_prev(vm)
             if "ev=holo_start" in vm.serial[mark:]:
                 break
         wait_line(vm, "culvert: title")
@@ -107,11 +108,11 @@ def test_tuner_before_a_station_and_after_its_stop(board, kernel_image, card, tm
         wait_ready(vm)
         wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=2 station=0")
         time.sleep(SETTLE_S)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
         time.sleep(SETTLE_S)
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio station=1")
         wait_for(vm, "no tuner", lambda: timed_plays(vm, mark, TUNER) != [])
         tuner = timed_plays(vm, mark, TUNER)[0]
@@ -127,7 +128,7 @@ def test_tuner_before_a_station_and_after_its_stop(board, kernel_image, card, tm
         time.sleep(SETTLE_S)
         # SELECT again stops the station, and the tuner plays again.
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio off")
         wait_for(vm, "no tuner after the stop", lambda: timed_plays(vm, mark, TUNER) != [])
         time.sleep(SETTLE_S)
@@ -143,14 +144,14 @@ def test_tuner_with_a_station_file_missing(board, kernel_image, card, tmp_path, 
         wait_ready(vm)
         wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=2 station=0")
         time.sleep(SETTLE_S)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
         time.sleep(SETTLE_S)
-        press(vm, "down")
+        controls.down(vm)
         wait_line(vm, "deitrix: radio row=1")
-        press(vm, "down")
+        controls.down(vm)
         wait_line(vm, "deitrix: radio row=2")
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio station=3")
         wait_line(vm, "deitrix: radio cannot play")
         wait_line(vm, "deitrix: radio shows Cannot play Lullaby")

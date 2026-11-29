@@ -23,7 +23,8 @@ from test_deitrix import boot_rom, golden, rom_running, wait_ready, wait_tabs
 from test_inv import change_knife
 from test_model import AUDIO, card_target, mtools, wait_line
 from test_stat import count, settled, wait_count
-from pipos_testing import TIMEOUT, minimal_env, no_exception, press, screenshot, script
+from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot, script
+import controls
 
 LINE = re.compile(r"^culvert: (.*?)\r?\n", re.M)
 AUDIO_TONE = re.compile(r"^@RC stage=pipos ev=audio op=tone hz=(\d+)", re.M)
@@ -68,22 +69,30 @@ def wait_next(vm, before):
     return lines(vm)[before]
 
 
-def key(vm, name, want):
+def key(vm, verb, want):
     """Taps a key, waits for the tape's next line and matches it with the
     regular expression `want`."""
+    return _next_line(vm, verb.__name__, lambda: verb(vm), want)
+
+
+def turn(vm, steps, want):
+    """Turns the dial `steps` detents, then checks the tape's next line
+    as key() does."""
+    return _next_line(vm, f"dial {steps}", lambda: controls.raw_dial(vm, steps), want)
+
+
+def _next_line(vm, name, act, want):
     before = len(lines(vm))
-    if name.startswith("dial "):
-        script(vm, name)
-    else:
-        press(vm, name)
+    act()
     got = wait_next(vm, before)
     assert re.fullmatch(want, got), f"{name}: {got!r} !~ {want!r}\n{vm.serial}"
     return got
 
 
-def radio_key(vm, name, want):
+def radio_key(vm, verb, want):
+    name = verb.__name__
     before = count(vm, RADIO_KEY)
-    press(vm, name)
+    verb(vm)
     got = [k for k in wait_count(vm, RADIO_KEY, before + 1)[before:]
            if not k.startswith(("shows ", "underrun"))]
     while not got:
@@ -104,7 +113,7 @@ def shot(vm, tmp_path, name, mask_time=True):
 def launch(vm, load="load rc=-2", tmp_path=None, title_name="culvert_title"):
     """SELECT on the tape in TAPES; waits for the title."""
     before = len(lines(vm))
-    press(vm, "select")
+    controls.select(vm)
     assert wait_next(vm, before) == load, vm.serial
     assert wait_next(vm, before + 1) == "title", vm.serial
     if tmp_path is not None:
@@ -127,10 +136,10 @@ def ended(vm, runs=1):
 
 
 def quit_from_play(vm):
-    key(vm, "back", "pause")
-    key(vm, "down", "menu item=1")
-    key(vm, "down", "menu item=2")
-    key(vm, "select", "exit rc=0")
+    key(vm, controls.back, "pause")
+    key(vm, controls.down, "menu item=1")
+    key(vm, controls.down, "menu item=2")
+    key(vm, controls.select, "exit rc=0")
 
 
 def go(vm, pos, x, y):
@@ -139,11 +148,11 @@ def go(vm, pos, x, y):
     while cx != x:
         step = 1 if x > cx else -1
         cx += step
-        key(vm, "right" if step > 0 else "left", rf"cursor x={cx} y={cy}")
+        key(vm, controls.page_next if step > 0 else controls.page_prev, rf"cursor x={cx} y={cy}")
     while cy != y:
         step = 1 if y > cy else -1
         cy += step
-        key(vm, "down" if step > 0 else "up", rf"cursor x={cx} y={cy}")
+        key(vm, controls.down if step > 0 else controls.up, rf"cursor x={cx} y={cy}")
     return (cx, cy)
 
 
@@ -158,7 +167,7 @@ def solve(vm, solver, level, tmp_path=None, mid_name=None):
         pos = go(vm, pos, x, y)
         for _ in range(n):
             moves += 1
-            got = key(vm, "select", rf"turn x={x} y={y} connected=\d+|solved level={level} "
+            got = key(vm, controls.select, rf"turn x={x} y={y} connected=\d+|solved level={level} "
                                     rf"moves={moves}")
             if got.startswith("solved"):
                 return moves
@@ -192,9 +201,9 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         # A station plays first: RADIO is one detent back from STAT.
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         wait_line(vm, "deitrix: tab=RADIO")
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio station=1")
         assert to_tapes(vm) == LISTED
         golden(settled(vm, tmp_path), "culvert_tapes")
@@ -203,32 +212,32 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         start = vm.serial.index("ev=holo_start", mark)
         assert "deitrix: data launch CULVERT.HTP" in vm.serial[mark:start], vm.serial
         # The title: UP at the top changes nothing, DOWN moves to Quit and back.
-        key(vm, "up", "idle")
-        key(vm, "down", "menu item=1")
-        key(vm, "up", "menu item=0")
-        seed = key(vm, "select", r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.up, "idle")
+        key(vm, controls.down, "menu item=1")
+        key(vm, controls.up, "menu item=0")
+        seed = key(vm, controls.select, r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
         shot(vm, tmp_path, "culvert_level1")
         # LEFT at the edge stops; a held SELECT turns once.
-        key(vm, "left", "cursor x=1 y=2")
-        key(vm, "left", "cursor x=0 y=2")
-        key(vm, "left", "idle")
-        key(vm, "right", "cursor x=1 y=2")
-        key(vm, "right", "cursor x=2 y=2")
+        key(vm, controls.page_prev, "cursor x=1 y=2")
+        key(vm, controls.page_prev, "cursor x=0 y=2")
+        key(vm, controls.page_prev, "idle")
+        key(vm, controls.page_next, "cursor x=1 y=2")
+        key(vm, controls.page_next, "cursor x=2 y=2")
         before = len(lines(vm))
-        script(vm, "key select 1")
+        controls.raw_hold(vm, controls.select)
         time.sleep(1.5)
-        script(vm, "key select 0")
+        controls.raw_release(vm, controls.select)
         got = wait_next(vm, before)
         assert re.fullmatch(r"turn x=2 y=2 connected=\d+", got), vm.serial
         time.sleep(0.3)
         assert len(lines(vm)) == before + 1, vm.serial
         # The dial turns back: three quarters clockwise undo the press.
-        key(vm, "dial 3", r"turn x=2 y=2 connected=\d+")
+        turn(vm, 3, r"turn x=2 y=2 connected=\d+")
         # Restart from the pause menu brings the level back as generated.
-        key(vm, "back", "pause")
+        key(vm, controls.back, "pause")
         shot(vm, tmp_path, "culvert_pause")
-        key(vm, "down", "menu item=1")
-        assert key(vm, "select", r"level n=1 .*") == seed, vm.serial
+        key(vm, controls.down, "menu item=1")
+        assert key(vm, controls.select, r"level n=1 .*") == seed, vm.serial
         moves = solve(vm, solver, 1, tmp_path, "culvert_mid")
         assert moves > 0
         solved = vm.serial.rindex("culvert: solved")
@@ -239,13 +248,13 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         assert "stop" in ops, vm.serial[mark:]
         tune_after(vm, solved)
         wait_line(vm, "culvert: save rc=30")
-        key(vm, "select", r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.select, r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
         # Pause, then Quit: the tape ends with 0 and Deitrix shows TAPES.
-        key(vm, "back", "pause")
-        key(vm, "down", "menu item=1")
-        key(vm, "down", "menu item=2")
-        key(vm, "down", "idle")
-        key(vm, "select", "exit rc=0")
+        key(vm, controls.back, "pause")
+        key(vm, controls.down, "menu item=1")
+        key(vm, controls.down, "menu item=2")
+        key(vm, controls.down, "idle")
+        key(vm, controls.select, "exit rc=0")
         ended(vm)
         golden(settled(vm, tmp_path), "culvert_tapes_return")
         rom_running(vm)
@@ -256,7 +265,7 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         after = vm.serial.index("deitrix: data tape rc=0")
         assert "op=seq" not in vm.serial[after:], vm.serial[after:]
         before = count(vm, SHOWN)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "RADIO")
         assert wait_count(vm, SHOWN, before + 1)[-1] == "Off", vm.serial
         no_exception(vm)
 
@@ -271,29 +280,29 @@ def test_culvert_dial_solve(board, kernel_image, card, solver, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm)
-        key(vm, "dial_push", r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.raw_dial_push, r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
         pos = (sx, sy)
         moves = 0
         for i, (x, y, n) in enumerate(turns):
             pos = go(vm, pos, x, y)
             if i == 0 and len(turns) > 1:
                 moves += n
-                key(vm, f"dial {n}", rf"turn x={x} y={y} connected=\d+")
+                turn(vm, n, rf"turn x={x} y={y} connected=\d+")
             elif i < len(turns) - 1:
                 for _ in range(n):
                     moves += 1
-                    key(vm, "select", rf"turn x={x} y={y} connected=\d+")
+                    key(vm, controls.select, rf"turn x={x} y={y} connected=\d+")
             else:
                 # One quarter before the solution, then two steps.
                 for _ in range(n - 1):
                     moves += 1
-                    key(vm, "select", rf"turn x={x} y={y} connected=\d+")
+                    key(vm, controls.select, rf"turn x={x} y={y} connected=\d+")
                 moves += 1
-                key(vm, "dial 2", rf"solved level=1 moves={moves}")
+                turn(vm, 2, rf"solved level=1 moves={moves}")
         solved = vm.serial.rindex("culvert: solved")
         tune_after(vm, solved)
         finish(vm)
-        key(vm, "dial_push", r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.raw_dial_push, r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
         quit_from_play(vm)
         ended(vm)
         no_exception(vm)
@@ -305,21 +314,21 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
     the return and after a reboot; the tape's next start offers level 2."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        script(vm, "dial 1")
+        controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1)[-1] == "INV", vm.serial
         change_knife(vm)
-        script(vm, "dial -2")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 2)[-1] == "RADIO", vm.serial
         for row in range(1, ROW_SOUND + 1):
-            radio_key(vm, "down", f"row={row}")
-        radio_key(vm, "select", "sound=0")
+            radio_key(vm, controls.down, f"row={row}")
+        radio_key(vm, controls.select, "sound=0")
         assert to_tapes(vm) == LISTED
         launch(vm)
         # The launch flushed both of Deitrix's saves first.
         launched = vm.serial.index("deitrix: data launch CULVERT.HTP")
         assert set(SAVE_OK.findall(vm.serial[:launched])) >= {"DEITRIX.SAV", "INV.SAV"}, \
             vm.serial
-        key(vm, "select", r"level n=1 .*")
+        key(vm, controls.select, r"level n=1 .*")
         solve(vm, solver, 1)
         wait_line(vm, "culvert: save rc=30")
         finish(vm)
@@ -327,9 +336,9 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         ended(vm)
         # UI sounds are still off: a walk to RADIO plays no UI tone.
         mark = len(vm.serial)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 4)[-1] == "RADIO", vm.serial
-        radio_key(vm, "up", "row=5")
+        radio_key(vm, controls.up, "row=5")
         script(vm, "state")
         time.sleep(0.5)
         tones = {int(hz) for hz in AUDIO_TONE.findall(vm.serial[mark:])}
@@ -337,11 +346,11 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         # Back to DATA, which kept TAPES. Started again: the save loads and
         # the title offers level 2.
         before = count(vm, TAPES_LINE)
-        script(vm, "dial 3")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 5)[-1] == "DATA", vm.serial
         assert wait_count(vm, TAPES_LINE, before + 1)[-1][:3] == LISTED[:3], vm.serial
         launch(vm, load="load rc=30", tmp_path=tmp_path, title_name="culvert_title_continue")
-        key(vm, "select", r"level n=2 .*")
+        key(vm, controls.select, r"level n=2 .*")
         quit_from_play(vm)
         ended(vm, runs=2)
         no_exception(vm)
@@ -351,12 +360,12 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         wait_line(vm, "deitrix: load INV.SAV ok records=14")
         # The boot opens on DATA, the last tab; RIGHT shows TAPES.
         before = count(vm, TAPES_LINE)
-        press(vm, "right")
+        controls.page_next(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == LISTED, vm.serial
         launch(vm, load="load rc=30")
-        key(vm, "down", "menu item=1")
-        key(vm, "down", "menu item=2")
-        key(vm, "select", "exit rc=0")
+        key(vm, controls.down, "menu item=1")
+        key(vm, controls.down, "menu item=2")
+        key(vm, controls.select, "exit rc=0")
         ended(vm)
         no_exception(vm)
 
@@ -367,16 +376,16 @@ def test_culvert_held_select_at_launch(board, kernel_image, card, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
-        script(vm, "key select 1")
+        controls.raw_hold(vm, controls.select)
         time.sleep(1.5)
-        script(vm, "key select 0")
+        controls.raw_release(vm, controls.select)
         wait_line(vm, "culvert: title")
         script(vm, "state")
         time.sleep(0.5)
         assert lines(vm) == ["load rc=-2", "title"], vm.serial
         assert vm.serial.count("ev=holo_start") == 1, vm.serial
-        key(vm, "down", "menu item=1")
-        key(vm, "select", "exit rc=0")
+        key(vm, controls.down, "menu item=1")
+        key(vm, controls.select, "exit rc=0")
         ended(vm)
         no_exception(vm)
 
@@ -393,10 +402,10 @@ def test_culvert_corrupt_save(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm, load="load rc=30", tmp_path=tmp_path)
-        key(vm, "select", r"level n=1 .*")
-        key(vm, "back", "pause")
-        key(vm, "up", "idle")
-        key(vm, "select", "resume")
+        key(vm, controls.select, r"level n=1 .*")
+        key(vm, controls.back, "pause")
+        key(vm, controls.up, "idle")
+        key(vm, controls.select, "resume")
         quit_from_play(vm)
         ended(vm)
         no_exception(vm)
@@ -407,8 +416,8 @@ def test_culvert_quit_from_title(board, kernel_image, card, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm)
-        key(vm, "down", "menu item=1")
-        key(vm, "select", "exit rc=0")
+        key(vm, controls.down, "menu item=1")
+        key(vm, controls.select, "exit rc=0")
         ended(vm)
         no_exception(vm)
 
@@ -420,9 +429,9 @@ def test_culvert_dial_quit_from_pause(board, kernel_image, card, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm)
-        key(vm, "dial_push", r"level n=1 .*")
-        key(vm, "back", "pause")
-        key(vm, "dial 2", "menu item=2")
-        key(vm, "dial_push", "exit rc=0")
+        key(vm, controls.raw_dial_push, r"level n=1 .*")
+        key(vm, controls.back, "pause")
+        turn(vm, 2, "menu item=2")
+        key(vm, controls.raw_dial_push, "exit rc=0")
         ended(vm)
         no_exception(vm)
