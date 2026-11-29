@@ -15,6 +15,7 @@ import time
 
 from pipos_testing import TIMEOUT, booted, check_golden, no_exception, screenshot, script
 from conftest import serial_line
+import controls
 
 GOLDEN_DIR = pathlib.Path(__file__).resolve().parent / "golden"
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
@@ -65,34 +66,39 @@ def test_first_screen(board, kernel_image, card, tmp_path, need_mtools):
         no_exception(vm)
 
 
-# (script command, the tab it leads to). From STAT: the dial both ways,
+def dial(n):
+    """A dial turn of n detents: the turn itself is what this test checks."""
+    return lambda vm: controls.raw_dial(vm, n)
+
+
+# (action, the tab it leads to). From STAT: the dial both ways,
 # several detents, LEFT and RIGHT, and a wrap each way by dial and by key.
 STEPS = [
-    ("dial 1", "INV"),
-    ("dial 1", "DATA"),      # INV takes RIGHT for its sub-tabs
-    ("key left", "INV"),
-    ("dial -2", "RADIO"),    # wraps back past STAT
-    ("dial 1", "STAT"),      # wraps forward past RADIO
-    ("key left", "RADIO"),   # wraps back by key
-    ("key right", "STAT"),   # wraps forward by key
-    ("dial 3", "MAP"),
-    ("dial -7", "INV"),
+    (dial(1), "INV"),
+    (dial(1), "DATA"),               # INV takes RIGHT for its sub-tabs
+    (controls.page_prev, "INV"),
+    (dial(-2), "RADIO"),             # wraps back past STAT
+    (dial(1), "STAT"),               # wraps forward past RADIO
+    (controls.page_prev, "RADIO"),   # wraps back by key
+    (controls.page_next, "STAT"),    # wraps forward by key
+    (dial(3), "MAP"),
+    (dial(-7), "INV"),
 ]
 
 
 def test_navigation(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        script(vm, STEPS[0][0])
+        STEPS[0][0](vm)
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         golden(screenshot(vm, tmp_path), "inv")
-        for i, (command, _) in enumerate(STEPS[1:], start=2):
-            script(vm, command)
+        for i, (action, _) in enumerate(STEPS[1:], start=2):
+            action(vm)
             wait_tabs(vm, i)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
         # Keys that do not move: no new line, and the ROM still runs.
-        for command in ("key up", "key down", "key select", "dial 5"):
-            script(vm, command)
+        for action in (controls.up, controls.down, controls.select, dial(5)):
+            action(vm)
         rom_running(vm)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
         no_exception(vm)

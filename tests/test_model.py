@@ -14,8 +14,9 @@ import subprocess
 import sys
 import time
 
-from pipos_testing import TIMEOUT, booted, minimal_env, no_exception, script
+from pipos_testing import TIMEOUT, booted, minimal_env, no_exception
 from conftest import serial_line
+import controls
 
 READY_LINE = serial_line(r"deitrix: ready")
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
@@ -74,23 +75,15 @@ def card_target(card):
     return f"{card}@@{PART}"
 
 
-def to_radio(vm):
-    """STAT to RADIO: one dial detent back."""
-    script(vm, "dial -1")
-    wait_line(vm, "deitrix: tab=RADIO")
-
-
 def select(vm, line):
-    script(vm, "key select 1")
-    script(vm, "key select 0")
+    controls.select(vm)
     wait_line(vm, line)
 
 
 def down_to(vm, row):
     """Moves RADIO's cursor down from row 0 to `row`, one key at a time."""
     for n in range(1, row + 1):
-        script(vm, "key down 1")
-        script(vm, "key down 0")
+        controls.down(vm)
         wait_line(vm, f"deitrix: radio row={n}")
 
 
@@ -116,7 +109,7 @@ def test_setting_survives_a_reboot(board, kernel_image, card, need_mtools):
     later. A second boot of the same card comes back on RADIO."""
     with boot(kernel_image, board, card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         select(vm, "deitrix: radio station=1")
         wait_line(vm, "deitrix: save DEITRIX.SAV ok", timeout=20)
         tones = [rest for op, rest in audio_after(vm, "deitrix: radio station=1") if op == "tone"]
@@ -131,7 +124,7 @@ def test_setting_survives_a_reboot(board, kernel_image, card, need_mtools):
                                 r"station=1", l) for l in load_lines(vm)), vm.serial
         # The first frame is RADIO's: no tab line, since no tab changed.
         assert TAB_LINE.findall(vm.serial) == [], vm.serial
-        script(vm, "dial 1")
+        controls.to_tab(vm, "STAT")
         wait_line(vm, "deitrix: tab=STAT")
         no_exception(vm)
 
@@ -164,11 +157,10 @@ def test_no_data_folder(board, kernel_image, card, need_mtools):
         # Every tab draws its empty state. SELECT on RADIO plays nothing:
         # the dial after it is the sync point, as the ROM takes events in order.
         for name in ("INV", "DATA", "MAP", "RADIO"):
-            script(vm, "dial 1")
+            controls.to_tab(vm, name)
             wait_line(vm, f"deitrix: tab={name}")
-        script(vm, "key select 1")
-        script(vm, "key select 0")
-        script(vm, "dial 1")
+        controls.select(vm)
+        controls.to_tab(vm, "STAT")
         wait_line(vm, "deitrix: tab=STAT")
         assert "deitrix: radio station" not in vm.serial
         no_exception(vm)
@@ -181,7 +173,7 @@ def test_radio_streams_pcm(board, kernel_image, card, need_mtools):
     SELECT on it again turns the radio off, which stops the sound."""
     with boot(kernel_image, board, card) as vm:
         wait_ready(vm)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         down_to(vm, 3)
         select(vm, "deitrix: radio station=4")
         mark = "deitrix: radio station=4"
@@ -200,7 +192,7 @@ def test_radio_streams_pcm(board, kernel_image, card, need_mtools):
         assert all(" len=8000 " in rest for op, rest in audio_after(vm, mark)
                    if op in ("pcm", "pcm_next")), got
         # Change the tab while it plays: the stream goes on.
-        script(vm, "dial 1")
+        controls.to_tab(vm, "STAT")
         wait_line(vm, "deitrix: tab=STAT")
         before = ops().count("pcm_next")
         deadline = time.monotonic() + 30
@@ -214,10 +206,9 @@ def test_radio_streams_pcm(board, kernel_image, card, need_mtools):
         assert "pcm_end" not in got[start:] and "stop" not in got[start:], got
         assert "tone" not in got[start:], got
         assert "deitrix: radio underrun" not in vm.serial
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         wait_line(vm, "deitrix: tab=RADIO")
-        script(vm, "key down 1")
-        script(vm, "key down 0")
+        controls.down(vm)
         wait_line(vm, "deitrix: radio row=4")
         select(vm, "deitrix: radio station=5")
         select(vm, "deitrix: radio off")
@@ -260,7 +251,7 @@ def test_radio_end_redraws(board, kernel_image, card, tmp_path, need_mtools):
     with boot(kernel_image, board, card) as vm:
         wait_ready(vm)
         assert "deitrix: load RADIO.INI stations=6" in vm.serial, vm.serial
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         down_to(vm, 5)
         select(vm, "deitrix: radio station=6")
         mark = "deitrix: radio station=6"
