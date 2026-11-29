@@ -14,4 +14,4 @@ abi = "1.4"
 
 [build]
 backend = "robco"
-sources = ["main.c", "game.c", "logic.c", "draw.c"]
+sources = ["main.c", "game.c", "logic.c", "draw.c", "input.c"]

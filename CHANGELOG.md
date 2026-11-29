@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- Culvert maps each kernel event to its own input in `holotapes/culvert/input.c`, a pure file with a host test, `tests/host/test_culvert_input.c`. `main.c` checks the kernel's numbers against the SDK's header at build time. The game plays as before. A button code above 6, which the kernel never sends, is now dropped where it logged `culvert: idle`.
 - The widget gallery has five tabs, as the ROM has, so its header is laid out like the ROM's. The icons and the font are now the ICON and FONT pages of its TABS screen, and the font's rows are tighter to fit under the sub-tab row. UP on TABS logs `gallery: sub idle=<n>`, so a test knows the page is on screen. The ten gallery goldens change: seven only in the header rows.
 - The host tests send input through the fake platform's verbs `fake_tap`, `fake_tab`, `fake_burst` and `fake_raw_dial`, so a test says what it does to the device, not which key does it. A held key is built as UI events and routed. `fake_hold` is gone. `tests/host/test_fake.c` checks the verbs.
 - The QEMU tests send input through `tests/controls.py`, whose verbs name what a test does to the device: `to_tab`, `up`, `down`, `select`, `back`, `page_prev` and `page_next`. Tests whose subject is a control itself use its `raw_` verbs. `tests/test_controls.py` checks the verbs without QEMU and fails on a raw input command in any other test file.
