@@ -154,6 +154,30 @@ TEST(culvert_held_select_turns_once)
     CHECK_INT(g.lv.mask[g.cy * g.lv.w + g.cx], cv_rot_cw(before));
 }
 
+/* A SELECT held from the launch reaches the tape as repeats and a
+ * release, never as a press: the kernel empties the queue when the
+ * tape starts. The title stays until a fresh press. */
+TEST(culvert_title_ignores_select_repeats)
+{
+    static const uint32_t codes[] = { CV_KEY_SELECT, CV_KEY_DIAL };
+    int k;
+    int i;
+
+    cv_game_init(&g, 0, 0);
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 10; i++) {
+            ev(CV_EV_BUTTON, codes[k], CV_REPEAT, 0);
+            CHECK_INT(g.st, CV_ST_TITLE);
+            CHECK_INT(g.log, CV_LOG_NONE);
+        }
+        ev(CV_EV_BUTTON, codes[k], CV_RELEASE, 0);
+        CHECK_INT(g.st, CV_ST_TITLE);
+        CHECK_INT(g.menu, 0);
+    }
+    key(CV_KEY_SELECT, 0);
+    CHECK_INT(g.st, CV_ST_PLAY);
+}
+
 TEST(culvert_dial_turns_both_ways)
 {
     uint8_t before;
