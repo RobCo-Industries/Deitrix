@@ -205,3 +205,24 @@ def test_gallery_turn_stops_at_the_end(board, kernel_image, gallery_card, tmp_pa
         assert rows[LIST_ROWS - 1:] == list(range(LIST_ROWS - 2, -1, -1)), rows
         assert LIST_END.findall(vm.serial) == [str(LIST_ROWS - 1)] * 2, vm.serial
         no_exception(vm)
+
+
+def test_gallery_one_turn_of_many_detents(board, kernel_image, gallery_card, need_mtools):
+    """One turn event of several detents moves one row per detent, at
+    most eight rows per event."""
+    with boot_rom(kernel_image, board, sd=gallery_card) as vm:
+        wait_ready(vm)
+        controls.raw_turn(vm, 3)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 3)]
+        assert rows == [1, 2, 3], vm.serial
+        controls.raw_turn(vm, 12)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 11)]
+        assert rows == list(range(1, 12)), vm.serial
+        controls.raw_turn(vm, -12)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 19)]
+        assert rows[11:] == list(range(10, 2, -1)), vm.serial
+        # The turn of twelve stopped at row 11 by the cap, not at the end.
+        controls.up(vm)
+        assert wait_count(vm, SEL, 20)[-1][0] == "2", vm.serial
+        assert LIST_END.findall(vm.serial) == [], vm.serial
+        no_exception(vm)
