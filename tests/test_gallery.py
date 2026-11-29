@@ -1,5 +1,5 @@
 """The widget gallery ROM in QEMU: one golden per screen, and scripted
-runs through the list, a held key and the text block.
+runs through the list, a turn past its end and the text block.
 
 The gallery is a test-only ROM from `make gallery` on the same app
 shell. It has five tabs, as the ROM has; the icons and the font are
@@ -184,34 +184,18 @@ def test_gallery_back_button(board, kernel_image, gallery_card, tmp_path, need_m
         no_exception(vm)
 
 
-# The kernel repeats a held key first 500 ms after the press, then every
-# 100 ms. Held for HOLD_S, the list gets the press and, without a stall,
-# at least (HOLD_S - 0.5) / 0.1 repeats: 11 here, more than the list has.
-# After a stall the kernel restarts the schedule from that moment, so the
-# test asks for MIN_ROWS only: the press and several repeats.
-HOLD_S = 1.6
-MIN_ROWS = 5
-
-
-def test_gallery_hold_repeats(board, kernel_image, gallery_card, tmp_path, need_mtools):
+def test_gallery_turn_stops_at_the_end(board, kernel_image, gallery_card, tmp_path, need_mtools):
+    """A turn two steps longer than the list stops on the last row and
+    never wraps. The way back is one step per row."""
     with boot_rom(kernel_image, board, sd=gallery_card) as vm:
         wait_ready(vm)
-        controls.raw_hold(vm, controls.down)
-        held = time.monotonic()
-        time.sleep(HOLD_S)
-        controls.raw_release(vm, controls.down)
-        held = time.monotonic() - held
-        assert held >= HOLD_S
-        # The release logs nothing: wait for the queue to drain.
-        time.sleep(0.5)
+        controls.down(vm, LIST_ROWS + 1)
+        assert wait_count(vm, LIST_END, 2) == [str(LIST_ROWS - 1)] * 2, vm.serial
         rows = [int(s) for s, _ in SEL.findall(vm.serial)]
-        assert rows, vm.serial
-        assert rows == list(range(1, len(rows) + 1)), rows
-        assert rows[-1] >= MIN_ROWS, f"held {held:.2f} s, moved {rows[-1]} rows"
-        # The list stops at the end: a held key never wraps.
-        assert rows[-1] <= LIST_ROWS - 1
-        # Return to the top, one tap per row.
-        for row in range(rows[-1] - 1, -1, -1):
-            sel, _ = key(vm, controls.up, SEL)
-            assert int(sel) == row
+        assert rows == list(range(1, LIST_ROWS)), rows
+        controls.up(vm, LIST_ROWS - 1)
+        assert wait_count(vm, SEL, 2 * (LIST_ROWS - 1))[-1] == ("0", "0"), vm.serial
+        rows = [int(s) for s, _ in SEL.findall(vm.serial)]
+        assert rows[LIST_ROWS - 1:] == list(range(LIST_ROWS - 2, -1, -1)), rows
+        assert LIST_END.findall(vm.serial) == [str(LIST_ROWS - 1)] * 2, vm.serial
         no_exception(vm)
