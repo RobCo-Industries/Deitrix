@@ -201,6 +201,7 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "2", "Tape ended, status 42.")
+        assert tabs(vm) == ["RADIO", "DATA"], vm.serial
         assert TAPE_RC.findall(vm.serial)[-1] == "42", vm.serial
         # The ROM stops the radio before the launch, and the tape-stop
         # sound plays after the return. The kernel prints audio markers

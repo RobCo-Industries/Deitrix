@@ -11,7 +11,9 @@ import pytest
 
 import controls
 
-READY = "deitrix: load DEITRIX.SAV ok tab={n} volume=5 sound=1 station=0\r\ndeitrix: ready\r\n"
+READY = ("deitrix: load DEITRIX.SAV ok tab={n} volume=5 sound=1 station=0\r\n"
+         "deitrix: start tab={name} mode=absent\r\n"
+         "deitrix: ready\r\n")
 
 
 class Reply:
@@ -41,7 +43,8 @@ class FakeVM:
 
 
 def booted(n=0, more="", **kw):
-    return FakeVM(READY.format(n=n) + more, **kw)
+    tabs = kw.get("tabs", controls.TABS)
+    return FakeVM(READY.format(n=n, name=tabs[n]) + more, **kw)
 
 
 def test_to_tab_takes_the_short_way():
@@ -58,7 +61,7 @@ def test_to_tab_on_the_current_tab_sends_nothing():
     assert vm.sent == []
 
 
-def test_to_tab_reads_the_load_line():
+def test_to_tab_reads_the_start_line():
     vm = booted(n=4)
     controls.to_tab(vm, "STAT", timeout=0.5)
     assert vm.sent == ["dial 1"]
@@ -83,10 +86,24 @@ def test_to_tab_fails_on_another_tab():
 
 
 def test_to_tab_needs_the_ready_line():
-    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n")
+    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n"
+                "deitrix: start tab=STAT mode=absent\r\n")
     with pytest.raises(AssertionError):
         controls.to_tab(vm, "INV", timeout=0.5)
     assert vm.sent == []
+
+
+def test_current_tab_needs_the_start_line():
+    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n"
+                "deitrix: ready\r\n")
+    with pytest.raises(AssertionError):
+        controls.current_tab(vm)
+
+
+def test_start_tab_outside_the_table_fails():
+    vm = FakeVM("deitrix: start tab=NOPE mode=absent\r\ndeitrix: ready\r\n")
+    with pytest.raises(AssertionError):
+        controls.current_tab(vm)
 
 
 def test_to_tab_rejects_an_unknown_name():

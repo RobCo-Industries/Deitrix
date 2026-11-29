@@ -50,6 +50,7 @@ def key(vm, verb, pattern):
 def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=gallery_card) as vm:
         wait_ready(vm)
+        assert controls.START_LINE.findall(vm.serial) == [("LIST", "absent")], vm.serial
         golden(screenshot(vm, tmp_path), "gallery_list")
         order = ["TEXT", "BAR", "KV", "TABS"]
         for i, name in enumerate(order, start=1):
