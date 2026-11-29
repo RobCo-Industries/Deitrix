@@ -16,21 +16,29 @@ Pipes the water reaches are bright. The others are dim. You solve the level when
 
 Levels are not stored. The level number alone sets the puzzle, so level 12 is the same on every device. The grid starts at 5 by 4 tiles and grows every three levels, up to 10 by 7 from level 25 on. There is no last level.
 
-## Keys
+## Controls
 
-| Key | Play | Menus |
-|---|---|---|
-| UP, DOWN, LEFT, RIGHT | Move the cursor. Hold to repeat. The cursor stops at the edges. | UP and DOWN move the bar |
-| SELECT | Turn the tile a quarter turn clockwise. Holding it turns once. | Choose |
-| Dial push | Same as SELECT. Holding it turns once. | Choose |
-| Dial | Turn the tile one quarter per step, in the dial's direction | Move the bar |
-| BACK | Open the pause menu | Title: quit. Pause menu: resume. |
+Culvert takes the controls of the device. Its screens still name the old keys: UP, DOWN, LEFT, RIGHT, SELECT and BACK.
 
-Each quarter turn counts as one move. A dial event of several steps turns the tile one quarter at a time. If a quarter solves the level, the turn stops there and the other steps are dropped. Four quarters bring a tile back, so a fast spin applies only its step count modulo 4, in the dial's direction. A spin of 5 steps turns one quarter and counts one move. A spin of 8 steps does nothing. In the menus, the dial moves the bar one item per step. Like UP and DOWN, it stops at the first and last item and does not wrap. A turn of 2 steps from the first item reaches the third. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
+| Control | Key on the serial console | Play | Menus |
+|---|---|---|---|
+| List knob, a turn | Up, Down | Move the cursor up or down, one tile per detent. It stops at the edges. | Move the bar |
+| Submenu wheel | Left, Right | Move the cursor left or right, one tile per detent. It stops at the edges. | Nothing |
+| Radio tuner | `[`, `]` | Turn the tile one quarter per detent, in the tuner's direction | Move the bar |
+| List knob, a push | Enter | Turn the tile a quarter turn clockwise | Choose |
+| List knob, a long push | Backspace, or Escape alone | Open the pause menu | Title: quit. Pause menu: resume. |
 
-When the level is solved, the network flashes and a short tune plays. Then the screen shows "Level N done in M moves". SELECT or the dial push starts the next level. The on-screen hints name SELECT only.
+No control repeats. Culvert takes at most eight detents of the list knob or the wheel from one turn.
+
+Each quarter turn counts as one move. A tuner turn of several detents turns the tile one quarter at a time. If a quarter solves the level, the turn stops there and the other detents are dropped. Four quarters bring a tile back, so a fast spin applies only its detent count modulo 4, in the tuner's direction. A spin of 5 detents turns one quarter and counts one move. A spin of 8 detents does nothing. In the menus, the tuner moves the bar one item per detent. Like the list knob, it stops at the first and last item and does not wrap. A turn of 2 detents from the first item reaches the third.
+
+On a real board, this Pip-OS reads only the list knob and its push. The submenu wheel and the tuner come from the serial console only. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
+
+When the level is solved, the network flashes and a short tune plays. Then the screen shows "Level N done in M moves". SELECT starts the next level, and BACK opens the pause menu.
 
 ## The pause menu
+
+UP, DOWN or the tuner move the bar. SELECT chooses. BACK resumes.
 
 - Resume: back to the level.
 - Restart level: the same level from the start, with no moves and the clock at 0:00.

@@ -79,14 +79,18 @@ make run
 
 This builds the ROM, the Pip-OS kernel and a card, then boots the card in QEMU on `raspi2b`. The screen goes to a window only with `WINDOW=1`. The serial log goes to the terminal. Type the keys in that terminal:
 
-| Key | Does |
-|---|---|
-| Arrow keys | UP, DOWN, LEFT and RIGHT |
-| Enter | SELECT |
-| Backspace, or Escape alone | BACK |
-| Ctrl-A, then x | Quits QEMU |
+| Key | Control | Does |
+|---|---|---|
+| `1` to `5` | Mode selector | Shows the tab at that position: STAT, INV, DATA, MAP, RADIO. It is the only way to another tab. |
+| Up, Down | List knob, a turn | Moves up or down, one step per detent, at most eight steps from one turn |
+| Enter | List knob, a push | Selects |
+| Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
+| Left, Right | Submenu wheel | The previous or the next sub-page. At the first or the last one it does nothing. Inside a nested view a turn back goes back one level. |
+| `[`, `]` | Radio tuner | Nothing yet |
+| `-`, `=`, `l`, `p` | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. |
+| Ctrl-A, then x | | Quits QEMU |
 
-The terminal has no dial key. LEFT and RIGHT change the tab where no sub-tab takes them.
+These are the development keys of Pip-OS, see its [development keys](https://github.com/RobCo-Industries/Pip-OS/blob/ed558902176a2c276a0da9ddafa076e2a3ddc09e/docs/TESTING.md#development-keys). No key repeats. LEFT and RIGHT never change the tab.
 
 ```sh
 make run BOARD=raspi0 WINDOW=1

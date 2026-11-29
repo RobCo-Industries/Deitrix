@@ -4,7 +4,7 @@ This page is for the person who wears the device. It needs no programming knowle
 
 Deitrix is the program the wrist computer runs after Pip-OS starts. It shows your status, your items, your notes, your maps and a radio on five tabs. It also runs holotapes, such as the game Culvert.
 
-Deitrix has run on one real board: a Pi Zero W 1.1, on 2026-11-24. There it booted, read its data files, took keys sent over serial and saved its settings on the card. At the next power-on it loaded those settings, reached all five tabs and ran Culvert from TAPES until Quit. The buttons, the dial, the screen and the speaker are still untested on any device, and nobody has heard the radio. QEMU only logs the sound.
+Deitrix has run on one real board: a Pi Zero W 1.1, on 2026-11-24. There it booted, read its data files, took keys sent over serial and saved its settings on the card. At the next power-on it loaded those settings, reached all five tabs and ran Culvert from TAPES until Quit. The knobs, the wheels, the mode selector, the screen and the speaker are still untested on any device, and nobody has heard the radio. QEMU only logs the sound.
 
 The pictures on this page are the test screenshots of one emulated board. The tests compare each screen with them pixel for pixel. They are doubled to 640 by 480, as Pip-OS shows them.
 
@@ -51,7 +51,7 @@ The screen is 320 by 240 pixels. Pip-OS doubles it on a 640 by 480 display.
 | Body | Middle | The page. A status row at the bottom of the body shows a summary or a result on some pages. |
 | Footer | Bottom row | The keys that do something on this view, such as `UP/DOWN: move  SELECT: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
 
-The footer names keys as `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `DIAL`. It never names the tab change, since the dial always changes the tab. A view with no key of its own shows `MODE: change tab`. A view whose only keys move between sub-tabs shows `LEFT/RIGHT: page`.
+The footer still names the controls by their old key names. `UP/DOWN` is a turn of the list knob, `LEFT/RIGHT` a turn of the submenu wheel, `SELECT` a push of the list knob and `BACK` a long push. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `LEFT/RIGHT: page`.
 
 ### The unsaved mark
 
@@ -67,36 +67,43 @@ The `!` goes away as soon as every change is on the card. If it stays:
 
 ## Controls
 
-The device has a dial and six buttons: UP, DOWN, LEFT, RIGHT, SELECT and BACK. None of them has been tried on real hardware yet. On one Pi Zero W, keys sent over serial worked. LEFT reached all five tabs. Between them, LEFT, RIGHT, DOWN, SELECT and BACK worked in STAT, INV, RADIO, TAPES and Culvert. UP was not sent there.
+The device has a mode selector with five positions, a list knob that you turn and push, a submenu wheel, a radio tuner, a volume wheel, a flashlight button and a power button. None of them has been tried on real hardware yet. On 2026-11-24 one Pi Zero W ran Deitrix with keys sent over serial, as the six buttons of the Pip-OS of that day. LEFT reached all five tabs then. Between them, LEFT, RIGHT, DOWN, SELECT and BACK worked in STAT, INV, RADIO, TAPES and Culvert. UP was not sent there.
 
-| Control | What it does |
-|---|---|
-| Dial turn | Changes the tab, on any view. One step is one tab. The tabs wrap: after RADIO comes STAT. |
-| Dial push | The same as SELECT |
-| UP, DOWN | Move the selection, scroll a text or change a value |
-| LEFT, RIGHT | Move between the sub-tabs. Past the first or the last sub-tab, they change the tab. Inside a nested view, LEFT goes back. |
-| SELECT | Opens, starts, marks or confirms |
-| BACK | Goes back one level from a nested view. BACK never changes the tab. |
+| Control | What it does | Name on screen |
+|---|---|---|
+| Mode selector | Shows the tab at its position: STAT, INV, DATA, MAP or RADIO. It is the only way to another tab. | None |
+| List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `UP/DOWN` |
+| List knob, a push | Opens, starts, marks or confirms | `SELECT` |
+| List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `BACK` |
+| Submenu wheel | Moves to the previous or the next sub-tab. At the first or the last one it does nothing, with no tone. Inside a nested view a turn back goes back one level. | `LEFT/RIGHT` |
+| Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
+| Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
-A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. LEFT goes back from it like BACK, so a device without a BACK button still works. RIGHT does nothing there.
+A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. A turn back of the submenu wheel goes back from it like a long push. A turn forward does nothing there.
 
-### Holding a key
+The rest of this manual names each control by the word the screen shows: UP and DOWN for the list knob's turn, LEFT and RIGHT for the submenu wheel, SELECT for the push and BACK for the long push.
 
-Hold a button to repeat it. The first repeat comes 500 ms after the press, then one every 100 ms. Repeats move lists, scroll text and change values, such as a count or the volume.
+On a real board, this Pip-OS reads only the list knob and its push. The submenu wheel, the tuner and the mode selector come from the serial console only, so on a board the tab changes only from the console.
 
-When a press opens a view, closes one or changes the tab, holding that key does nothing more. Let go and press again to act once more. So a held LEFT that closes an item's detail stays on the list, and a held SELECT that runs a tape runs it once.
+At start, Deitrix reads the mode selector. On this Pip-OS no selector answers, so Deitrix opens the tab you used last, or STAT the first time. After a holotape it reads the mode selector again and shows that tab.
+
+### Long push and turns
+
+No control repeats. Holding the push down gives one long push, after 600 ms unless `PIPOS.CFG` sets another time. A fast turn of a knob gives several detents at once, and Deitrix takes at most eight of them from one turn. Further detents move lists, scroll text and change values, such as a count or the volume.
+
+When a detent opens or closes a view, the rest of that turn does nothing. So a fast turn back of the submenu wheel that closes an item's detail stays on the list.
 
 ### Key tones
 
 With `system_sound = yes` in `PIPOS.CFG`, a short rising chirp plays when the first screen appears. It stays silent when UI sounds are off or the radio plays, and with the system sound off, the default.
 
-A key that does something plays a short tone. A key that does nothing on the view plays a short low tone. Repeats never play the low tone. The tones stay silent while the radio plays, and when UI sounds are off on RADIO.
+A control that does something plays a short tone. A turn of the list knob, a push or a long push that does nothing on the view plays a short low tone. A turn of the submenu wheel that does nothing plays nothing. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO.
 
 With UI sounds on `Full`, these actions play a sound of their own in place of their tones:
 
 | Action | Sound |
 |---|---|
-| The tab changes, by the dial or by LEFT and RIGHT | `mode` |
+| The mode selector changes the tab | `mode` |
 | A sub-tab changes, an INV category included | `tab` |
 | A list row moves | `scroll` |
 | SELECT | `select` |
@@ -105,7 +112,7 @@ With UI sounds on `Full`, these actions play a sound of their own in place of th
 | SELECT starts a holotape | `tape_start`, before the tape starts |
 | A holotape ends and returns to Deitrix | `tape_stop` |
 
-When one key does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after SELECT. A key that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO offers only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
+When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after SELECT. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO offers only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
 
 ### The hum
 
@@ -117,7 +124,17 @@ The hum is very quiet. At a volume under 50 it turns to grit. `Full + hum` needs
 
 ### In QEMU
 
-Type the keys in the terminal that runs `make run`. The arrow keys are UP, DOWN, LEFT and RIGHT. Enter is SELECT. Backspace, or Escape alone, is BACK. The terminal has no dial key, so LEFT and RIGHT change the tab.
+Type the keys in the terminal that runs `make run`. They are the development keys of Pip-OS, and the same keys work on a board's serial console.
+
+| Key | Control |
+|---|---|
+| `1` to `5` | The mode selector: STAT, INV, DATA, MAP or RADIO |
+| Up, Down | A turn of the list knob: UP, DOWN |
+| Enter | A push of the list knob: SELECT |
+| Backspace, or Escape alone | A long push: BACK, after the hold time |
+| Left, Right | A turn of the submenu wheel: LEFT, RIGHT |
+| `[`, `]` | A turn of the tuner |
+| `-`, `=`, `l`, `p` | The volume wheel, the flashlight and the power button. Pip-OS sends nothing for them yet. |
 
 ## STAT
 
@@ -148,9 +165,9 @@ Under these rows ABOUT shows up to 3 lines of text from the profile. A value Pip
 | Sub-tab | Key | What it does |
 |---|---|---|
 | ATTRS, with 2 or more attributes | UP, DOWN | Move through the list |
-| Any | LEFT, RIGHT | Change the sub-tab. Left of STATUS or right of ABOUT, change the tab. |
+| Any | LEFT, RIGHT | Change the sub-tab. Left of STATUS or right of ABOUT, nothing happens. |
 
-Other keys play the low tone.
+Other controls play the low tone.
 
 | Message | Meaning |
 |---|---|
@@ -169,7 +186,7 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 | Key | What it does |
 |---|---|
 | UP, DOWN | Move the selection |
-| LEFT, RIGHT | Change the category. Past the first or the last, they change the tab. |
+| LEFT, RIGHT | Change the category. Past the first or the last, nothing happens. |
 | SELECT | Opens the item |
 
 **The detail** shows the item's name, its Count, its Weight when it has one, its Category and whether it is Marked. Under them it shows the item's note.
@@ -178,7 +195,7 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Add or take one from the count, from 0 to 999. Hold to count fast. |
+| UP, DOWN | Add or take one from the count, from 0 to 999. A fast turn counts fast. |
 | SELECT | Marks or unmarks the item |
 | BACK, LEFT | Back to the list, on the same row |
 
@@ -312,9 +329,9 @@ SELECT opens the setter. It shows `Set the time, in UTC` and the fields year, mo
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Change the active field. Each field wraps at its ends. Hold to change fast. |
+| UP, DOWN | Change the active field. Each field wraps at its ends. A fast turn changes it fast. |
 | RIGHT | Next field |
-| LEFT | Previous field. On the year, LEFT cancels. |
+| LEFT | Previous field. On the year, LEFT cancels. A fast turn back stops at the year. |
 | SELECT | Stores the time, with 0 seconds |
 | BACK | Cancels |
 
@@ -346,8 +363,8 @@ The title offers `New game` and `Quit`. Once you have solved a level, it also of
 
 | Key | What it does |
 |---|---|
-| UP, DOWN, or the dial | Move the bar. It stops at the first and the last entry. |
-| SELECT, or a dial push | Chooses |
+| UP, DOWN, or the tuner | Move the bar. It stops at the first and the last entry. |
+| SELECT | Chooses |
 | BACK | Quits to Deitrix |
 
 ### Playing
@@ -356,26 +373,27 @@ The status row at the bottom shows the level, the moves and the time as `m:ss`.
 
 | Key | What it does |
 |---|---|
-| UP, DOWN, LEFT, RIGHT | Move the cursor. It stops at the edges. Hold to repeat. |
-| SELECT, or a dial push | Turns the tile a quarter turn clockwise. Holding it turns once. |
-| Dial turn | Turns the tile one quarter per step, in the dial's direction |
+| UP, DOWN | Move the cursor up or down, one tile per detent. It stops at the edges. |
+| LEFT, RIGHT | Move the cursor left or right, one tile per detent. It stops at the edges. |
+| SELECT | Turns the tile a quarter turn clockwise |
+| Tuner | Turns the tile one quarter per detent, in the tuner's direction |
 | BACK | Opens the pause menu |
 
-Each quarter turn counts as one move. Four quarters bring a tile back, so a fast spin of the dial turns only the steps left over after whole turns. A spin of 5 steps turns one quarter.
+Each quarter turn counts as one move. Four quarters bring a tile back, so a fast spin of the tuner turns only the detents left over after whole turns. A spin of 5 detents turns one quarter.
 
-Culvert needs BACK to pause or quit. On the device that is the BACK button. In QEMU it is Backspace.
+Culvert needs BACK to pause or quit. On the device that is a long push of the list knob. In QEMU it is Backspace. Culvert's own screens still name the old keys.
 
 ### Levels
 
 The level number alone sets the puzzle, so a level is the same on every device. The grid starts at 5 by 4 tiles and grows every three levels, up to 10 by 7 from level 25 on. There is no last level.
 
-When you solve a level, the pipes flash and a short tune plays. Then the screen says `Level N done in M moves`. SELECT or a dial push starts the next level. BACK opens the pause menu.
+When you solve a level, the pipes flash and a short tune plays. Then the screen says `Level N done in M moves`. SELECT starts the next level. BACK opens the pause menu.
 
 ### The pause menu
 
 ![The pause menu](../tests/golden/culvert_pause.png)
 
-The time stops while the menu is open.
+The time stops while the menu is open. UP, DOWN or the tuner move the bar, and SELECT chooses.
 
 | Entry | What it does |
 |---|---|
@@ -435,8 +453,7 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 | Row | Key | What it does |
 |---|---|---|
 | A station | SELECT | Starts it. On the station that plays, stops it. |
-| A station | LEFT, RIGHT | Change the tab |
-| Volume | LEFT, RIGHT | Volume down or up to the next step of 10. Hold to repeat. At 0 or 100 the low tone plays. |
+| Volume | LEFT, RIGHT | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
 | Volume | SELECT | Opens the [sound levels](#sound-levels). An older Pip-OS has none, and SELECT does nothing there. |
 | UI sounds | SELECT, LEFT, RIGHT | Steps through `Off`, `On`, `Full` and `Full + hum`. `Full` and `Full + hum` show only with the system sound on. |
 
@@ -449,7 +466,7 @@ The radio keeps playing on the other tabs. At power-on it does not start: the cu
 
 ### Sound levels
 
-The volume sets every sound. Four sound levels set each kind of sound under it. On the Volume row, SELECT opens them. SELECT again, the dial push or BACK closes them. A turn of the dial changes the tab and closes them too. The values stay.
+The volume sets every sound. Four sound levels set each kind of sound under it. On the Volume row, SELECT opens them. SELECT again or BACK closes them. A turn back of the submenu wheel lowers a level here, it does not close them. A move of the mode selector changes the tab and closes them too. The values stay.
 
 ![The sound levels](../tests/golden/radio_levels.png)
 
@@ -463,7 +480,7 @@ The volume sets every sound. Four sound levels set each kind of sound under it. 
 | Key | What it does |
 |---|---|
 | UP, DOWN | Move to another row. The line under the rows says what the row covers. |
-| LEFT, RIGHT | The level down or up to the next step of 5, from 0 to 100. Hold to repeat. At 0 or 100 the low tone plays. |
+| LEFT, RIGHT | The level down or up to the next step of 5, from 0 to 100, one step per detent. At 0 or 100 the low tone plays. |
 | SELECT, BACK | Close the levels |
 
 A step applies at once, to the sound that plays too. With UI sounds on and the radio off, the step plays a short tone at the new level, so you hear it. A level is steeper than the volume: 50 gives about a quarter of the sound, not a half. A tune on a device with the system sound off follows a change at its next note.
@@ -550,5 +567,8 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on RADIO |
 | No sound at all | The volume is at 0 | Raise it on RADIO |
 | No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: RADIO, Volume, SELECT |
-| BACK does nothing | You are on a top-level view, and BACK never changes the tab | Use the dial, LEFT or RIGHT |
-| A held key stops acting | It opened or closed a view, or changed the tab | Let go and press again |
+| BACK does nothing | You are on a top-level view, and BACK never changes the tab | Move the mode selector |
+| LEFT or RIGHT does nothing | You are on the first or the last sub-tab, and the wheel never changes the tab | Move the mode selector |
+| A fast turn stops acting | One of its detents opened or closed a view | Turn again |
+| Holding the push does not repeat | No control repeats. A held push is one long push. | Push again for each step |
+| The tab does not change on a board | This Pip-OS reads only the list knob and its push on a board. The mode selector comes from the serial console only. | Type `1` to `5` on the serial console |
