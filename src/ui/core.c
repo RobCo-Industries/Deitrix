@@ -51,6 +51,11 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
         out->value = ev->value;
         return 1;
     }
+    if (ev->type == DX_EV_MODE) {
+        out->type = DX_UI_MODE;
+        out->value = ev->value;
+        return 1;
+    }
     if (ev->type != DX_EV_BUTTON || ev->code > DX_BTN_BACK) {
         return 0;
     }

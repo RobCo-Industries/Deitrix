@@ -47,6 +47,7 @@ enum {
     DX_UI_SELECT,
     DX_UI_BACK, /* the Back button, new in ABI 1.2: see below */
     DX_UI_DIAL,
+    DX_UI_MODE, /* the mode selector moved: value is its position */
 };
 
 typedef struct dx_ui_event {
@@ -64,6 +65,8 @@ typedef struct dx_ui_event {
  *   When the screen ignores them, the shell changes the tab. The shell
  *   ignores BACK: it never changes the tab.
  * - The dial push is SELECT. The dial turn always changes the tab.
+ * - A mode event never reaches a screen: the shell shows the tab at
+ *   the selector's position.
  * A screen returns DX_UI_LEVEL with an event that opens or closes a
  * level; the shell then swallows that key's repeats (ui/latch.h).
  * A screen with levels tests dx_ui_is_back(), so the Back button, the
@@ -75,8 +78,9 @@ typedef struct dx_ui_event {
 int dx_ui_is_back(const dx_ui_event_t *ev);
 
 /*
- * 1 and *out for a press, a repeat or a dial turn. 0 for a release or
- * an unknown event. The dial push is SELECT, button 6 is BACK.
+ * 1 and *out for a press, a repeat, a dial turn or a mode event. 0 for a
+ * release or an unknown event. The dial push is SELECT, button 6 is
+ * BACK. A mode event keeps its value as it is: the shell judges it.
  */
 int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 
@@ -97,6 +101,10 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 /* Set with DX_UI_HANDLED when the screen played the event's own table,
  * such as the tuner. The shell then plays no sound for the event. */
 #define DX_UI_SOUNDED 32u
+/* Set with DX_UI_HANDLED when the kernel's input state may have changed
+ * without an event, as while a holotape ran. The shell then reads the
+ * mode again. */
+#define DX_UI_RESYNC 64u
 
 /* ---- Tick arithmetic ---------------------------------------------------- */
 

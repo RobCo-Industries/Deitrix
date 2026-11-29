@@ -381,6 +381,26 @@ TEST(shell_routing_and_leave)
     CHECK_INT(app.tab, 0);
 }
 
+TEST(mode_event_leaves_from_the_detail)
+{
+    dx_app_t app;
+
+    load(SMALL);
+    CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(&app, TAB_INV);
+    steps(&app, fake_tap(FAKE_DOWN) + fake_tap(FAKE_SELECT) + 1);
+    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") != NULL);
+    /* The selector moves away and back, one step each. */
+    steps(&app, fake_mode(TAB_INV + 1));
+    steps(&app, fake_mode(TAB_INV));
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK_INT(app.tab, TAB_INV);
+    CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
+    CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
+    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") == NULL);
+}
+
 /* Six words of 20 letters: 125 characters, one word per line. */
 #define W20    "Wwwwwwwwwwwwwwwwwwww"
 #define WORDS6 W20 " " W20 " " W20 " " W20 " " W20 " " W20

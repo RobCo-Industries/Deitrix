@@ -117,6 +117,22 @@ TEST(translate_dial_and_unknown)
     CHECK_INT(tr(DX_EV_NONE, 0, 0, &e), 0);
 }
 
+TEST(translate_mode)
+{
+    dx_ui_event_t e;
+
+    CHECK_INT(tr(DX_EV_MODE, 0, 3, &e), 1);
+    CHECK_INT(e.type, DX_UI_MODE);
+    CHECK_INT(e.repeat, 0);
+    CHECK_INT(e.value, 3);
+    /* The shell judges the value: it passes as it is. */
+    CHECK_INT(tr(DX_EV_MODE, 0, 9, &e), 1);
+    CHECK_INT(e.value, 9);
+    CHECK_INT(tr(DX_EV_MODE, 0, -1, &e), 1);
+    CHECK_INT(e.type, DX_UI_MODE);
+    CHECK_INT(e.value, -1);
+}
+
 static int snd(int type, int repeat, unsigned result, int changed)
 {
     dx_ui_event_t e = { type, repeat, 0 };
@@ -176,6 +192,12 @@ TEST(row_move_plays_scroll_on_full)
     /* A mode change plays the mode table, flag or not. */
     CHECK_INT(dx_ui_sound_table(DX_SND_MOVE, hd | DX_UI_ROW_MOVED, 1), DX_SFX_ID_MODE);
     CHECK_INT(dx_ui_sound_table(DX_SND_SELECT, DX_UI_HANDLED, 0), DX_SFX_ID_SELECT);
+}
+
+TEST(sound_for_a_mode_event)
+{
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
 }
 
 TEST(sound_table_for_every_event)

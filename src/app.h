@@ -47,7 +47,12 @@ typedef struct dx_app {
     uint32_t svc_wake[DX_SERVICES_MAX];
     void (*tab_changed)(int tab);      /* optional: told after each tab change */
     dx_latch_t latch;                  /* the held-key rule: ui/latch.h */
+    const char *notice;                /* a footer notice with no timer, or NULL */
 } dx_app_t;
+
+/* The notice of a start where the mode selector gave no position. */
+#define DX_MODE_NOTICE "Mode selector gives no position."
+
 
 /*
  * Checks the table and enters the first screen. Returns 0, or -1 when
@@ -74,6 +79,16 @@ void dx_app_stop_services(dx_app_t *app);
 void dx_app_set_tab(dx_app_t *app, int tab);
 
 /*
+ * Opens on the start tab and logs "deitrix: start tab=<NAME> mode=<m>".
+ * The device's tab comes from a selector with one position per tab, and
+ * its sub-pages from a wheel. A position below the tab count wins and is
+ * stored in the settings. Else the saved last tab opens, and a selector
+ * with no position yet sets the notice DX_MODE_NOTICE. A Pip-OS up to
+ * ABI 1.6 has no mode selector: the saved last tab opens.
+ */
+void dx_start_tab(dx_app_t *app);
+
+/*
  * One iteration: ticks the services and the screen whose wake times
  * passed, redraws and presents when anything changed, then waits for
  * one event, the next minute change or the earliest wake time, and
@@ -84,7 +99,9 @@ void dx_app_step(dx_app_t *app);
 /* Routes one event: the dial changes the tab, every other event goes to
  * the screen first, and LEFT or RIGHT it ignores change the tab. The
  * repeats of a key whose press changed the level are dropped first:
- * see ui/latch.h. */
+ * see ui/latch.h. A mode event never reaches a screen: the shell reads
+ * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
+ * makes the shell read the mode once. The first event ends the notice. */
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
 
 /* The master level Pip-OS has at start, 0 to 100, or a negative value

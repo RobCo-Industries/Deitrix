@@ -990,6 +990,105 @@ TEST(no_slot_shows_nothing_of_a_slot)
     }
 }
 
+/* ---- The mode selector after a tape ------------------------------------ */
+
+TEST(tape_return_reads_the_mode_once)
+{
+    int reads;
+
+    fake_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_tapes();
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(fake.mode_reads, reads + 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    /* A data tape never runs: no read. */
+    fake_reset();
+    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Records", NULL);
+    boot_tapes();
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(fake.mode_reads, reads);
+    /* Nor the first press after a failed save. */
+    fake_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_tapes();
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    fake.save_fail = 100;
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(fake.mode_reads, reads);
+}
+
+TEST(tape_return_follows_the_selector)
+{
+    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV };
+    size_t i;
+
+    for (i = 0; i < sizeof(rcs) / sizeof(rcs[0]); i++) {
+        const char *rc, *tab;
+
+        fake_reset();
+        fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+        boot_tapes();
+        fake.launch_mode_on = 1;
+        fake.launch_mode = 0;
+        fake.launch_rc = rcs[i];
+        key(DX_UI_SELECT);
+        CHECK_INT(app.tab, 0);
+        rc = strstr(fake.log, "deitrix: data tape rc=");
+        tab = strstr(fake.log, "deitrix: tab=STAT\n");
+        CHECK(rc != NULL && tab != NULL && rc < tab);
+    }
+}
+
+TEST(tape_return_keeps_the_tab_without_a_new_position)
+{
+    static const int modes[] = { DATA_TAB, DX_MODE_NONE, 9 };
+    size_t i;
+
+    for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+        fake_reset();
+        fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+        boot_tapes();
+        fake.launch_mode_on = 1;
+        fake.launch_mode = modes[i];
+        key(DX_UI_SELECT);
+        CHECK_INT(fake.launch_count, 1);
+        CHECK_INT(app.tab, DATA_TAB);
+        CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Tape ended, status 0.");
+    }
+}
+
+TEST(tape_notice_shows_over_the_mode_notice)
+{
+    const fake_text_t *t;
+
+    fake_reset();
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
+    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    app.notice = DX_MODE_NOTICE;
+    app.dirty = 1;
+    fake_clear_draws();
+    dx_app_step(&app);
+    t = fake_find_text(DX_MODE_NOTICE);
+    CHECK(t != NULL && t->y == 220);
+    /* A slot event is not routed: it shows its notice first. */
+    slot_change(DX_HOLO_EV_INSERTED);
+    CHECK(fake_find_text(DX_TAPES_IN) != NULL);
+    CHECK(fake_find_text(DX_MODE_NOTICE) == NULL);
+    fake.ticks += DX_NOTICE_MS;
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    CHECK(fake_find_text(DX_MODE_NOTICE) != NULL);
+}
+
 /* ---- CLOCK -------------------------------------------------------------- */
 
 #define T_2026_11_23_093007 1795426207u /* a Monday */
