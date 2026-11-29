@@ -7,7 +7,7 @@
 | Host unit tests | `make test-host` | Pure code in `src/model/`, `src/ui/`, `src/screens/`, `src/services/`, the content loader and the app shell, against a fake platform; `tools/pbm2c.py` |
 | Pin checks | `make check-pins`, part of `test-host` | The workflow guard of `make check-workflows`, the CI workflow pins and the commit links in the docs |
 | Environment guard | `tests/test_env_hygiene.py`, part of `test-target` | No test or tool copies `os.environ` |
-| Input verbs and screenshot diff | `tests/test_controls.py` and `tests/test_golden_diff.py`, part of `test-target` | The verbs of `tests/controls.py` send the commands they name, no test file sends raw input, and `tests/tools/golden_diff.py` compares two screenshots by region. Neither boots QEMU |
+| Input verbs and screenshot diff | `tests/test_controls.py` and `tests/test_golden_diff.py`, part of `test-target` | The verbs of `tests/controls.py` send the commands they name, no test file sends raw input, one QEMU test only holds a key, and `tests/tools/golden_diff.py` compares two screenshots by region. Neither boots QEMU |
 | Content check | `make check-content`, part of `test-host` | `build/card/` follows [CONTENT.md](CONTENT.md) |
 | Tool tests | `make tools-test`, part of `test-host` | `tools/check_content.py`, `tools/tun2notes.py`, `tools/mkpcm.py`, `tools/mkweep.py`, the workflow guard and the sound effect tables: `--check --full`, `sfx_check.py` on the dumped tables, and the stale check on the paths of `make`, `make sdimage` and `make run` |
 | Weep table check | `make weep-table-check`, part of `all` and `test-host` | `src/services/weep_table.c` and `.h` match what `tools/mkweep.py` writes |
@@ -69,7 +69,7 @@ For other GCC-only warnings, CI is the check. If a GCC is installed, run `make C
 | `test_radio_levels.c` | RADIO's sound levels: on a 1.6 kernel the Volume hint, four reads and no set at open, the 65-character open line, no open on a repeat; on 1.5 and the default kernel no view, today's hint and no level call; the draw list with four levels, every point inside the body, a bar at 0 as an outline; UP and DOWN to both ends; steps of 5 from 83 both ways, repeats too, one set per step with the row's kind; at 0 and 100 no set, one deny tone for a press, none for a repeat, no change counted; a held LEFT never changes the tab; the step's 1400 Hz tone after the set with the row's kind and nothing from the shell, none with UI sounds off, none while a station plays, a tone and not a table on `Full`; SELECT and BACK close, LEFT does not, the cursor then on Volume; a dial turn closes the view and keeps the values; a failed read keeps it closed and a failed set keeps the row |
 | `test_radio_tab.c` | The RADIO tab: the first view's draw list, start, stop and a switch with the audio calls, the station's kind under what plays, the block through a track's wrap and end, a station with nothing to play, the volume to both limits, a held SELECT that starts and stops once, the UI sounds with held keys, LEFT and RIGHT on a station and on a setting, the cursor at the last station, no file, a broken file, every draw inside the body; a held LEFT changes the tab once on a station and steps the volume on each repeat; on `Full` the station waits for the tuner to end or the 300 ms limit, and a file gone before the delayed start logs `deitrix: radio cannot play` and ends as an immediate failed start |
 | `test_culvert_logic.c` | Culvert's pure logic: every rotation; levels 1 to 200 are spanning trees with no opening into a wall, not solved when scrambled, the same twice and different from the level before; the solved test after any single quarter turn; leaks; the flood fill against a slow reference; the timer across the tick wrap; the save record pinned as hex, every single-byte change, every wrong length, an old version |
-| `test_culvert_game.c` | Culvert's state machine: the title menu and quit, title to play, the cursor at the edges, a held SELECT turns once, the dial push as SELECT in every state and held, the dial both ways, a two-step and a three-step dial event that stop at the solve, a fast spin applied modulo 4, a multi-step turn that solves nothing, the turn sounds, a scripted solve and the next level, Continue from a save, a corrupt save, pause, resume, restart and quit, pause after a solve, the clock across the tick wrap |
+| `test_culvert_game.c` | Culvert's state machine: the title menu and quit, title to play, the cursor at the edges, a held SELECT turns once, the title ignores SELECT repeats, the dial push as SELECT in every state and held, the dial both ways, a two-step and a three-step dial event that stop at the solve, a fast spin applied modulo 4, a multi-step turn that solves nothing, the turn sounds, a scripted solve and the next level, Continue from a save, a corrupt save, pause, resume, restart and quit, pause after a solve, the clock across the tick wrap |
 | `test_culvert_input.c` | Culvert's input mapping: each of the seven buttons with release, press and repeat; the dial both ways with its value; other event types, an unknown button code and an unknown value map to nothing and leave the input as it was; through the game, the dial push starts level 1 and a tape event leaves the title |
 | `test_notice.c` | The footer notice queue: empty, the order and the 3 s of each, the tick wrap, a full queue, the same text twice. The tape slot service: no slot, a 1.3 or 1.2 kernel and a failed `sys_info` make no call; each bit's notice and its end; several bits with the removal first; the poll after a launch |
 | `test_content.c` | The sample card's load log, line for line; a card without data; read errors; the saves at start; every broken tree of the checker's table, with the log lines it changes, in `test_content_expect.inc` |
@@ -122,7 +122,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
   | `raw_dial_push(vm)` | `key dial_push 1`, `key dial_push 0` |
   | `raw_console(vm, text)` | `text` on the serial console |
 
-  `to_tab` reads the current tab from the log: the last whole `deitrix: tab=` line, or with none the tab named in the `deitrix: start` line. No QEMU test sends a mode event, because the kernel in `external/` has none. A test that changes the tab another way waits for that tab line first. The `raw_` verbs are for tests whose subject is the control itself. `tests/test_controls.py` checks the verbs without QEMU, fails without a start line or with a start tab outside the table, and fails on a raw input command in any other test file.
+  `to_tab` reads the current tab from the log: the last whole `deitrix: tab=` line, or with none the tab named in the `deitrix: start` line. No QEMU test sends a mode event, because the kernel in `external/` has none. A test that changes the tab another way waits for that tab line first. The `raw_` verbs are for tests whose subject is the control itself. `tests/test_controls.py` checks the verbs without QEMU, fails without a start line or with a start tab outside the table, and fails on a raw input command in any other test file. It also fails when a test file other than `test_inv.py` holds a key, or when `test_inv.py` holds more than one.
 - `script()` sends one script-channel command and checks it answered `ok`. Tests use it for `state`, `rtc` and `holo`, which send no input.
 - `serial_line()`, from `tests/conftest.py`, builds the regex for a serial log line. It matches only whole lines: the serial buffer can end in the middle of one, and a cut line must not be parsed. `tests/test_serial_line.py` checks it without QEMU.
 - `check_golden(..., update_var="DEITRIX_UPDATE_GOLDEN")` compares a screenshot with its golden.
@@ -146,7 +146,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_inv_survives_a_reboot` | A count and a mark reach INV.SAV through the autosave; the next boot of the same card opens on INV and shows them |
 | `test_inv_no_items_file` | Without ITEMS.INI the tab matches `golden/inv_empty.png` and SELECT and DOWN do nothing |
 | `test_inv_empty_category` | A category without items matches `golden/inv_empty_cat.png`; SELECT does nothing; RIGHT at the last category moves to DATA |
-| `test_inv_hold_counts_up` | UP held for 1.6 s in the detail adds one per event, at least 5 |
+| `test_inv_count_steps_up` | Five steps up in the detail count 21 to 25, one per step |
 | `test_weep_after_the_first_frame` | With `system_sound = yes`, one `op=pcm rate=37500 len=5250` line after `deitrix: ready`, with the table's CRC. Station 4 then plays at `rate=8000`, so the rate came back. Still one weep 2 s later |
 | `test_no_weep_with_the_sound_off` | On the stock card no `len=5250` and no `rate=37500` line, and the STAT screen matches `golden/stat.png` |
 | `test_no_weep_with_ui_sounds_off` | With the sound on and a DEITRIX.SAV with UI sounds off, no weep |
@@ -175,8 +175,6 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_no_unsaved_mark_on_a_healthy_card` | Tab changes 1.5 s apart for 16 s on a card that works never show the mark |
 | `test_data_clock_without_rtc` | Without an RTC CLOCK matches `golden/data_clock_none.png`; the setter starts at 2026-01-01 00:00; LEFT on the first field and Back cancel; the setter matches `golden/data_setter.png`; RIGHT on the last field stays; SELECT stores 2026-02-01 07:00 and the page then ticks each second |
 | `test_data_clock_with_rtc` | With a ds1338 RTC at 2026-11-23 09:30 the page shows that time; the setter starts from it; one year up and SELECT store the time, and the chip holds it |
-| `test_data_held_select_runs_a_tape_once` | SELECT held for 1.5 s on TAPES starts FAULT once, with one result |
-| `test_data_held_select_opens_the_setter_once` | SELECT held for 1.5 s on CLOCK opens the setter once and stores nothing |
 | `test_map_walk` | Each MAP view matches its golden, `golden/map_local.png`, `golden/map_local_place.png`, `golden/map_detail.png` and `golden/map_world.png`; DOWN and UP cycle the places with a wrap; the detail ignores RIGHT, UP, DOWN and SELECT; Back and LEFT return with the place kept; the sub-tab and places stay across a visit to RADIO; the dial leaves the detail |
 | `test_map_no_file` | Without MAP.INI the tab matches `golden/map_empty.png`, the keys do nothing and RIGHT changes the tab |
 | `test_map_no_places` | A map without places matches `golden/map_no_places.png` |
@@ -195,10 +193,9 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 `tests/test_radio_levels.py` cannot check a frame with BACK, as `shot()` of `tests/test_radio_tab.py` does, because BACK closes the view. It sends UP on the first row or DOWN on the last one, which logs a line and changes nothing, and the shell draws before it takes the next key. QEMU runs one kernel and cannot pull the boot card or fill it from a test of this repository. So a store that fails and a kernel before 1.6 are covered by host tests only.
 | `test_radio_station_missing` | A station whose tune is gone: SELECT logs `cannot play`, the tab matches `golden/radio_nothing.png`, and only UI tones follow |
 | `test_radio_long_run` | On `raspi0` and `raspi2b`, station 4 plays for 60 s: at least 55 `op=pcm_next`, no `op=pcm_end`, no `op=stop`, no underrun |
-| `test_culvert_play` | A station plays; TAPES on the default card matches `golden/culvert_tapes.png`; SELECT starts Culvert and the radio stops; the title, level 1, the pause menu, a mid-game frame and the solved screen match `golden/culvert_*.png`; the cursor stops at the edge; a held SELECT turns once; the dial turns; Restart brings back the same level; the solution from `culvert_solve` solves level 1; the tune's three notes in a row after the solve; the save; level 2; Quit returns status 0, TAPES shows "Tape ended, status 0." and matches `golden/culvert_tapes_return.png`; the radio stays off and RADIO shows "Radio off." |
+| `test_culvert_play` | A station plays; TAPES on the default card matches `golden/culvert_tapes.png`; SELECT starts Culvert and the radio stops; the title, level 1, the pause menu, a mid-game frame and the solved screen match `golden/culvert_*.png`; the cursor stops at the edge; SELECT turns once; the dial turns; Restart brings back the same level; the solution from `culvert_solve` solves level 1; the tune's three notes in a row after the solve; the save; level 2; Quit returns status 0, TAPES shows "Tape ended, status 0." and matches `golden/culvert_tapes_return.png`; the radio stays off and RADIO shows "Radio off." |
 | `test_culvert_dial_solve` | The dial push starts level 1; the first tile turns by one dial event; the last tile gets a two-step dial event whose first quarter solves the level, with the right move count; the tune plays; the dial push starts level 2 |
 | `test_culvert_save` | A count on INV and UI sounds off, then Culvert: the launch writes DEITRIX.SAV and INV.SAV; solve level 1 and quit; after the return UI sounds stay off; the next start offers "Continue (level 2)", `golden/culvert_title_continue.png`; after a reboot both of Deitrix's saves load, UI sounds are off and the title still offers level 2 |
-| `test_culvert_held_select_at_launch` | SELECT held for 1.5 s on the tape starts it once, and the game stays on its title |
 | `test_culvert_corrupt_save` | A CULVERT.SAV with a bad CRC on the card starts fresh: the title matches `golden/culvert_title.png` |
 | `test_culvert_quit_from_title` | Quit on the title ends the tape with status 0 and TAPES shows the result |
 | `test_culvert_dial_quit_from_pause` | One dial event of two steps moves the pause menu from Resume to Quit, and the dial push ends the tape with status 0 |
@@ -207,7 +204,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_gallery_list_and_text` | The list moves down to its last row and back, with the window at each step; DOWN at the end and UP at the top do not move it; the text scrolls to its end and back; LIST keeps its state across a tab change; goldens at both ends |
 | `test_gallery_detail` | SELECT on a list row opens its detail, which matches `golden/gallery_detail.png`; RIGHT stays inside it; LEFT goes back to the list with its selection; LEFT at the top level changes the tab to TABS |
 | `test_gallery_back_button` | The Back button, from `key back 1` and `key back 0` and from Backspace on the console, leaves the detail for the list like LEFT; at the top level Back does not change the tab |
-| `test_gallery_hold_repeats` | DOWN held for 1.6 s moves the list one row at a time, at least 5 rows, never past the end |
+| `test_gallery_turn_stops_at_the_end` | Thirteen steps down move the list one row at a time to the last row, then log the end twice and never wrap; eleven steps up return to row 0 |
 
 `test_data_tapes` builds two test holotapes from `tests/tapes/` with the Pip-OS SDK into `build/tapes/` and copies them to `/PIPBOY/HOLO/` on the test's card:
 
@@ -250,9 +247,16 @@ The first two tests boot without an RTC, so the header shows `--:--` and the gol
 
 The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event. On TABS that key is UP, which logs `gallery: sub idle=<n>` with the sub-tab shown.
 
-`test_gallery_hold_repeats` depends on timing. Pip-OS repeats a held key 500 ms after the press, then every 100 ms, so 1.6 s gives the press and about 11 repeats. After a stall the kernel restarts the schedule, so the test asks for 5 rows only.
+One QEMU test holds a key: `test_inv_held_left_closes_the_detail_once`. It depends on timing. Pip-OS repeats a held key 500 ms after the press, then every 100 ms, so 1.5 s gives the press and several repeats. It stays because a LEFT that the screen ignores changes the tab, and only this test shows on the kernel that the repeats of a held LEFT stop at the list. `tests/test_controls.py` fails when another test file holds a key.
 
-`test_inv_hold_counts_up` holds UP the same way and asks for 5 steps. The two `test_data_held_select` tests hold SELECT for 1.5 s and check that it acts once.
+A held key in QEMU depends on timing, and the host tests check the same rules without a clock. No QEMU test counts the kernel's repeats of UP, DOWN or SELECT any more. `translate_buttons` in `test_ui.c` checks that a repeat from the kernel becomes a UI event with `repeat` set. The other held-key rules are host tests:
+
+- A count steps once per event up to 999: `count_to_both_limits` in `test_inv.c`.
+- A held SELECT, LEFT or BACK in INV acts once: `held_keys_open_and_close_once` in `test_inv.c`.
+- A held SELECT on TAPES runs a tape once: `held_select_launches_a_tape_once` in `test_data.c`.
+- A held SELECT on CLOCK opens the setter and stores once: `held_select_opens_the_setter_and_stores_once` in `test_data.c`.
+- A list moves on a repeat and stops at its end: `selection_and_ends` in `test_list.c`.
+- A held SELECT turns a Culvert tile once: `culvert_held_select_turns_once` in `test_culvert_game.c`. A SELECT held from the launch leaves the title as it is: `culvert_title_ignores_select_repeats`. `test_culvert_input.c` checks that a repeat reaches the game as a repeat.
 
 Every test in `test_radio_tab.py` first writes `volume = 80` into the card's `PIPBOY/PIPOS.CFG`. Pip-OS starts at that level and the ROM takes it as its volume default. The goldens show the volume, so they do not depend on the sample config of Pip-OS.
 
@@ -264,7 +268,7 @@ The audio trace may show no `op=stop` when a tune gives way to a PCM station. Th
 
 ```sh
 .venv/bin/pytest tests -k minute_change --board raspi2b
-.venv/bin/pytest tests -k hold_repeats --board raspi2b
+.venv/bin/pytest tests -k held_left --board raspi2b
 ```
 
 ## The boot sound preview
