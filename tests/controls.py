@@ -20,7 +20,7 @@ TABS = ("STAT", "INV", "DATA", "MAP", "RADIO")
 
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
 READY_LINE = serial_line(r"deitrix: ready")
-LOAD_LINE = serial_line(r"deitrix: load DEITRIX\.SAV .*?\btab=(\d+)\b.*")
+START_LINE = serial_line(r"deitrix: start tab=(\w+) mode=(\w+)")
 
 
 def _tap(vm, name, n=1):
@@ -100,17 +100,17 @@ def current_tab(vm, tabs=TABS):
     """The tab the ROM shows, read from the serial log.
 
     The last whole `deitrix: tab=` line names it. With none, the ROM is
-    on the tab it opened on, the `tab=<n>` of the `deitrix: load` line.
+    on the tab it opened on, the name in the `deitrix: start` line.
     """
     serial = vm.serial
     assert READY_LINE.search(serial), "no 'deitrix: ready' line yet\n" + serial
     seen = TAB_LINE.findall(serial)
     if seen:
         return seen[-1]
-    load = LOAD_LINE.search(serial)
-    assert load, "no 'deitrix: load DEITRIX.SAV' line\n" + serial
-    n = int(load[1])
-    return tabs[n] if n < len(tabs) else tabs[0]
+    start = START_LINE.search(serial)
+    assert start, "no 'deitrix: start' line\n" + serial
+    assert start[1] in tabs, f"start tab {start[1]!r} is not one of {tabs}\n" + serial
+    return start[1]
 
 
 def to_tab(vm, name, tabs=TABS, timeout=TIMEOUT):

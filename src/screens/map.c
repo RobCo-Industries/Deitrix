@@ -116,7 +116,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
             return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
         }
         /* RIGHT stays in the detail: no tab change. */
-        return ev->type == DX_UI_RIGHT ? DX_UI_HANDLED : DX_UI_IGNORED;
+        return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
     }
     r = dx_subtabs_event(&map.subs, ev);
     if (r != DX_UI_IGNORED) {

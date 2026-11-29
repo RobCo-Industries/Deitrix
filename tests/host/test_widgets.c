@@ -199,14 +199,14 @@ TEST(subtabs_ends)
     dx_subtabs_t s;
 
     dx_subtabs_init(&s, labels, 3);
-    CHECK_INT(sub_key(&s, DX_UI_LEFT), DX_UI_IGNORED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_INT(s.active, 0);
-    CHECK_INT(sub_key(&s, DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(sub_key(&s, DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(sub_key(&s, DX_UI_RIGHT), DX_UI_IGNORED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(s.active, 2);
     CHECK_INT(sub_key(&s, DX_UI_UP), DX_UI_IGNORED);
-    CHECK_INT(sub_key(&s, DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_INT(s.active, 1);
     /* Six labels: the sixth is dropped. */
     {
@@ -225,7 +225,7 @@ TEST(subtabs_draw_list)
     fake_reset();
     c = fake_ctx();
     dx_subtabs_init(&s, labels, 3);
-    sub_key(&s, DX_UI_RIGHT);
+    sub_key(&s, DX_UI_PAGE_NEXT);
     dx_subtabs_draw(&s, &c, (dx_rect_t){ 0, 22, 320, 40 });
     CHECK_STR(fake.draws, "text 4 23 \"ALL\" dim none s1\n"
                           "text 44 23 \"TOOLS\" fg none s1\n"

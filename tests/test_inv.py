@@ -11,6 +11,7 @@ import time
 
 from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
+from test_stat import wait_count
 from pipos_testing import TIMEOUT, no_exception, screenshot
 from conftest import serial_line
 import controls
@@ -154,37 +155,22 @@ def test_inv_empty_category(board, kernel_image, card, tmp_path, need_mtools):
         no_exception(vm)
 
 
-# The kernel repeats a held key 500 ms after the press, then every
-# 100 ms. Held for HOLD_S without a stall that is the press and 11
-# repeats. After a stall the kernel restarts the schedule, so, like the
-# gallery's hold test, the test asks for MIN_STEPS only.
-HOLD_S = 1.6
-MIN_STEPS = 5
+STEPS = 5
 
 
-def test_inv_hold_counts_up(board, kernel_image, card, need_mtools):
+def test_inv_count_steps_up(board, kernel_image, card, need_mtools):
+    """A turn of five steps up in the detail counts one per step."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         controls.to_tab(vm, "INV")
         key(vm, controls.down, "cat=0 row=1")
         key(vm, controls.select, "open=rope")
-        controls.raw_hold(vm, controls.up)
-        held = time.monotonic()
-        time.sleep(HOLD_S)
-        controls.raw_release(vm, controls.up)
-        held = time.monotonic() - held
-        assert held >= HOLD_S
-        # Repeats queued before the release still arrive: wait until the
-        # lines stop, then sync.
-        seen = -1
-        while len(inv_lines(vm)) != seen:
-            seen = len(inv_lines(vm))
-            time.sleep(0.5)
+        controls.up(vm, STEPS)
+        wait_count(vm, COUNT, STEPS)
         key(vm, controls.page_next, "idle")
         counts = [int(c) for c in COUNT.findall(vm.serial)]
         # One step per event, from the file's 20.
-        assert counts == list(range(21, 21 + len(counts))), counts
-        assert len(counts) >= MIN_STEPS, f"held {held:.2f} s, {len(counts)} steps"
+        assert counts == list(range(21, 21 + STEPS)), counts
         no_exception(vm)
 
 

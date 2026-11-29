@@ -47,7 +47,7 @@ static void key_ev(int type, int repeat)
     }
 
     if (type == DX_UI_DIAL) {
-        ev.delta = 1;
+        ev.value = 1;
     }
     fake_clear_draws();
     dx_app_route(&app, &ev);
@@ -126,7 +126,7 @@ TEST(notes_none)
     CHECK_STR(fake.log, "");
     CHECK_INT(app.tab, DATA_TAB);
     /* LEFT at the first sub-tab changes the tab. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, 1);
 }
 
@@ -171,13 +171,13 @@ TEST(notes_one_open_and_back)
     CHECK(fake_find_text("Second line.") != NULL);
     CHECK(body_inside());
     /* In the note: UP, DOWN, RIGHT and SELECT do not leave it or the tab. */
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_DOWN);
     key(DX_UI_UP);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note ONLY.TXT top=0 lines=2");
     /* LEFT goes back to the list. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=1");
     /* So does Back. */
@@ -282,7 +282,7 @@ TEST(note_scrolls_and_is_cut)
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=95 lines=104");
     draw_body();
     CHECK(body_inside());
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     key(DX_UI_DOWN);
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data note B.TXT top=0 lines=128 cut");
@@ -349,7 +349,7 @@ static void boot_tapes(void)
     dx_radio_attach(dx_content_radio());
     dx_autosave_attach(dx_content_settings(), dx_content_items());
     CHECK_INT(dx_app_start_services(&app, services, 2), 0);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
 }
 
 static uint8_t icon[DX_HOLO_ICON_SIZE];
@@ -369,8 +369,8 @@ TEST(tapes_none_and_list_error)
     CHECK_INT(fake.launch_count, 0);
     /* A listing error: a plain message. */
     fake.holo_list_rc = DX_EIO;
-    key(DX_UI_LEFT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(fake.holo_lists, 2);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=-5 | ");
     draw_body();
@@ -488,8 +488,8 @@ TEST(tapes_launch_order_and_results)
     /* And when the sub-tab is left. */
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | The tape could not start.");
-    key(DX_UI_RIGHT);
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_PREV);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | ");
     /* And when the tab is left. */
     key(DX_UI_SELECT);
@@ -552,8 +552,8 @@ TEST(tapes_failed_save_asks_for_a_second_press)
     fake.save_fail = 100;
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 2);
-    key(DX_UI_RIGHT);
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_PREV);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | ");
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 2);
@@ -681,8 +681,8 @@ TEST(tapes_data_tape_is_refused)
     /* A tape listed as a game that the kernel refuses as a data tape
      * would show the same: only the kind decides. */
     fake.holos[0].kind = DX_HOLO_GAME;
-    key(DX_UI_LEFT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
     fake.launch_rc = DX_ENOEXEC;
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
@@ -728,7 +728,7 @@ static void boot_slot(uint32_t abi, uint32_t hw)
     dx_radio_attach(dx_content_radio());
     dx_autosave_attach(dx_content_settings(), dx_content_items());
     CHECK_INT(dx_app_start_services(&app, slot_services, 3), 0);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
 }
 
 /* The kernel queues PIP_EV_TAPE: one step takes it, the next ticks the
@@ -990,6 +990,105 @@ TEST(no_slot_shows_nothing_of_a_slot)
     }
 }
 
+/* ---- The mode selector after a tape ------------------------------------ */
+
+TEST(tape_return_reads_the_mode_once)
+{
+    int reads;
+
+    fake_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_tapes();
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(fake.mode_reads, reads + 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    /* A data tape never runs: no read. */
+    fake_reset();
+    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Records", NULL);
+    boot_tapes();
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(fake.mode_reads, reads);
+    /* Nor the first press after a failed save. */
+    fake_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_tapes();
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    fake.save_fail = 100;
+    reads = fake.mode_reads;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(fake.mode_reads, reads);
+}
+
+TEST(tape_return_follows_the_selector)
+{
+    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV };
+    size_t i;
+
+    for (i = 0; i < sizeof(rcs) / sizeof(rcs[0]); i++) {
+        const char *rc, *tab;
+
+        fake_reset();
+        fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+        boot_tapes();
+        fake.launch_mode_on = 1;
+        fake.launch_mode = 0;
+        fake.launch_rc = rcs[i];
+        key(DX_UI_SELECT);
+        CHECK_INT(app.tab, 0);
+        rc = strstr(fake.log, "deitrix: data tape rc=");
+        tab = strstr(fake.log, "deitrix: tab=STAT\n");
+        CHECK(rc != NULL && tab != NULL && rc < tab);
+    }
+}
+
+TEST(tape_return_keeps_the_tab_without_a_new_position)
+{
+    static const int modes[] = { DATA_TAB, DX_MODE_NONE, 9 };
+    size_t i;
+
+    for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+        fake_reset();
+        fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+        boot_tapes();
+        fake.launch_mode_on = 1;
+        fake.launch_mode = modes[i];
+        key(DX_UI_SELECT);
+        CHECK_INT(fake.launch_count, 1);
+        CHECK_INT(app.tab, DATA_TAB);
+        CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Tape ended, status 0.");
+    }
+}
+
+TEST(tape_notice_shows_over_the_mode_notice)
+{
+    const fake_text_t *t;
+
+    fake_reset();
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
+    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    app.notice = DX_MODE_NOTICE;
+    app.dirty = 1;
+    fake_clear_draws();
+    dx_app_step(&app);
+    t = fake_find_text(DX_MODE_NOTICE);
+    CHECK(t != NULL && t->y == 220);
+    /* A slot event is not routed: it shows its notice first. */
+    slot_change(DX_HOLO_EV_INSERTED);
+    CHECK(fake_find_text(DX_TAPES_IN) != NULL);
+    CHECK(fake_find_text(DX_MODE_NOTICE) == NULL);
+    fake.ticks += DX_NOTICE_MS;
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    CHECK(fake_find_text(DX_MODE_NOTICE) != NULL);
+}
+
 /* ---- CLOCK -------------------------------------------------------------- */
 
 #define T_2026_11_23_093007 1795426207u /* a Monday */
@@ -997,8 +1096,8 @@ TEST(no_slot_shows_nothing_of_a_slot)
 static void boot_clock(void)
 {
     boot();
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
 }
 
 TEST(clock_page_and_tick)
@@ -1041,7 +1140,7 @@ TEST(clock_page_and_tick)
     CHECK_INT(dx_screen_data.tick(NULL, 0x7fffff80u, &flags), 122u);
     CHECK_INT(dx_screen_data.tick(NULL, 0x7fffff06u, &flags), 1u);
     /* Another sub-tab stops the tick. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     flags = 0;
     CHECK_INT(dx_screen_data.tick(NULL, 7000, &flags), 0);
     CHECK_INT(flags, 0);
@@ -1062,7 +1161,7 @@ TEST(clock_none)
     key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, DATA_TAB + 1);
 }
 
@@ -1114,19 +1213,19 @@ TEST(setter_every_key_in_every_field)
         CHECK_INT(app.tab, DATA_TAB);
         draw_body();
         CHECK(body_inside());
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
     }
     /* RIGHT on the last field stays there and in the tab. */
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data setter field=4 2027-12-24 10:31 | ");
     /* LEFT walks back; a held LEFT stops at the first field. */
     for (f = 0; f < 6; f++) {
-        key_ev(DX_UI_LEFT, 1);
+        key_ev(DX_UI_PAGE_PREV, 1);
     }
     CHECK_STR(last_log(), "deitrix: data setter field=0 2027-12-24 10:31 | ");
     CHECK(dx_data_clock_nested());
     /* A fresh LEFT on the first field cancels: nothing stored. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_INT(fake.set_time_count, 0);
@@ -1151,29 +1250,29 @@ TEST(setter_wraps_and_clamps)
     CHECK_STR(last_log(), "deitrix: data setter field=0 2025-02-28 12:00 | ");
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data setter field=0 2024-02-28 12:00 | ");
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data setter field=2 2024-02-29 12:00 | ");
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data setter field=2 2024-02-01 12:00 | ");
     key(DX_UI_DOWN);
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     /* Month 1 down wraps to 12; then day 31 to a 30-day month. */
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data setter field=1 2024-11-29 12:00 | ");
     key(DX_UI_UP);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_UP);
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data setter field=2 2024-12-31 12:00 | ");
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data setter field=1 2024-11-30 12:00 | ");
     /* The year wraps 2000 <-> 2099; hour and minute wrap. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     fake.log[0] = '\0';
     {
         int i;
@@ -1185,9 +1284,9 @@ TEST(setter_wraps_and_clamps)
     CHECK_STR(last_log(), "deitrix: data setter field=0 2000-11-30 12:00 | ");
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data setter field=0 2099-11-30 12:00 | ");
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     {
         int i;
 
@@ -1195,7 +1294,7 @@ TEST(setter_wraps_and_clamps)
             key(DX_UI_UP);
         }
     }
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data setter field=4 2099-11-30 00:59 | ");
 }
@@ -1227,9 +1326,9 @@ TEST(setter_store_ok_failed_and_refused)
     /* Stored: the page says so, with the line about the chip. Seconds are 0. */
     fake.set_time_rc = 0;
     fake.clock_valid = 0;
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_UP);
     key(DX_UI_SELECT);
     CHECK_INT(fake.set_time_count, 3);
@@ -1253,8 +1352,8 @@ TEST(setter_store_ok_failed_and_refused)
     }
     CHECK(body_inside());
     /* The line goes when the sub-tab is left. */
-    key(DX_UI_LEFT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
     CHECK_STR(last_log(), "deitrix: data clock 01:00:00 2026-01-01 Thursday | ");
 }
 
@@ -1266,9 +1365,9 @@ TEST(hints_fit)
     boot();
     h = hint();
     CHECK(strlen(h) <= DX_HINT_MAX);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK(strlen(hint()) <= DX_HINT_MAX);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK(strlen(hint()) <= DX_HINT_MAX);
     key(DX_UI_SELECT);
     CHECK(strlen(hint()) <= DX_HINT_MAX);
@@ -1341,14 +1440,14 @@ TEST(held_back_or_left_closes_the_setter_once)
     CHECK_STR(hint(), "SELECT: set time");
     /* LEFT on the first field cancels; its repeats stay on CLOCK. */
     key(DX_UI_SELECT);
-    hold(DX_UI_LEFT, 8);
+    hold(DX_UI_PAGE_PREV, 8);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(hint(), "SELECT: set time");
     /* A LEFT held from the second field stops at the first. */
     key(DX_UI_SELECT);
-    key(DX_UI_RIGHT);
-    hold(DX_UI_LEFT, 8);
+    key(DX_UI_PAGE_NEXT);
+    hold(DX_UI_PAGE_PREV, 8);
     CHECK(dx_data_clock_nested());
     CHECK_INT(fake.set_time_count, 0);
     /* After another key, a BACK repeat alone does not close. */
@@ -1371,7 +1470,7 @@ TEST(held_keys_open_and_close_a_note_once)
     hold(DX_UI_SELECT, 8);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     /* A held LEFT closes the note and stays on NOTES and on DATA. */
-    hold(DX_UI_LEFT, 8);
+    hold(DX_UI_PAGE_PREV, 8);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
     CHECK_STR(hint(), "UP/DOWN: move  SELECT: open");
@@ -1386,12 +1485,12 @@ TEST(held_keys_open_and_close_a_note_once)
     key(DX_UI_SELECT);
     key(DX_UI_DOWN);
     key_ev(DX_UI_BACK, 1);
-    key_ev(DX_UI_LEFT, 1);
+    key_ev(DX_UI_PAGE_PREV, 1);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     key(DX_UI_BACK);
     /* After a fresh press, LEFT acts again: the shell changes the tab. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, 1);
 }
 

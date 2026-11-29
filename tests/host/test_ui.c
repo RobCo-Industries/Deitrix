@@ -82,7 +82,7 @@ TEST(translate_buttons)
         int type;
     } map[] = {
         { DX_BTN_UP, DX_UI_UP },         { DX_BTN_DOWN, DX_UI_DOWN },
-        { DX_BTN_LEFT, DX_UI_LEFT },     { DX_BTN_RIGHT, DX_UI_RIGHT },
+        { DX_BTN_LEFT, DX_UI_PAGE_PREV },     { DX_BTN_RIGHT, DX_UI_PAGE_NEXT },
         { DX_BTN_SELECT, DX_UI_SELECT }, { DX_BTN_DIAL, DX_UI_SELECT },
         { DX_BTN_BACK, DX_UI_BACK },
     };
@@ -106,15 +106,31 @@ TEST(translate_dial_and_unknown)
 
     CHECK_INT(tr(DX_EV_DIAL, 0, 3, &e), 1);
     CHECK_INT(e.type, DX_UI_DIAL);
-    CHECK_INT(e.delta, 3);
+    CHECK_INT(e.value, 3);
     CHECK_INT(tr(DX_EV_DIAL, 0, -1, &e), 1);
-    CHECK_INT(e.delta, -1);
+    CHECK_INT(e.value, -1);
     CHECK_INT(tr(DX_EV_DIAL, 0, 0, &e), 0);
     CHECK_INT(tr(DX_EV_BUTTON, 7, DX_PRESS_DOWN, &e), 0);
     CHECK_INT(tr(DX_EV_BUTTON, 0xffffffffu, DX_PRESS_DOWN, &e), 0);
     CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_UP, 3, &e), 0);
     CHECK_INT(tr(7, DX_BTN_UP, DX_PRESS_DOWN, &e), 0);
     CHECK_INT(tr(DX_EV_NONE, 0, 0, &e), 0);
+}
+
+TEST(translate_mode)
+{
+    dx_ui_event_t e;
+
+    CHECK_INT(tr(DX_EV_MODE, 0, 3, &e), 1);
+    CHECK_INT(e.type, DX_UI_MODE);
+    CHECK_INT(e.repeat, 0);
+    CHECK_INT(e.value, 3);
+    /* The shell judges the value: it passes as it is. */
+    CHECK_INT(tr(DX_EV_MODE, 0, 9, &e), 1);
+    CHECK_INT(e.value, 9);
+    CHECK_INT(tr(DX_EV_MODE, 0, -1, &e), 1);
+    CHECK_INT(e.type, DX_UI_MODE);
+    CHECK_INT(e.value, -1);
 }
 
 static int snd(int type, int repeat, unsigned result, int changed)
@@ -129,7 +145,7 @@ TEST(sound_for_outcome)
     const unsigned hd = DX_UI_HANDLED | DX_UI_DIRTY;
 
     CHECK_INT(snd(DX_UI_DIAL, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
-    CHECK_INT(snd(DX_UI_LEFT, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
+    CHECK_INT(snd(DX_UI_PAGE_PREV, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
     CHECK_INT(snd(DX_UI_DIAL, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
     CHECK_INT(snd(DX_UI_DOWN, 0, hd, 0), DX_SND_MOVE);
     CHECK_INT(snd(DX_UI_DOWN, 1, hd, 0), DX_SND_MOVE);
@@ -142,7 +158,7 @@ TEST(sound_for_outcome)
     CHECK_INT(snd(DX_UI_SELECT, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
     CHECK_INT(snd(DX_UI_BACK, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
     CHECK_INT(snd(DX_UI_DOWN, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
-    CHECK_INT(snd(DX_UI_LEFT, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_PAGE_PREV, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
 }
 
 static void no_row(void *user, int index, dx_row_t *out)
@@ -178,10 +194,16 @@ TEST(row_move_plays_scroll_on_full)
     CHECK_INT(dx_ui_sound_table(DX_SND_SELECT, DX_UI_HANDLED, 0), DX_SFX_ID_SELECT);
 }
 
+TEST(sound_for_a_mode_event)
+{
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
+}
+
 TEST(sound_table_for_every_event)
 {
     static const int types[] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT, DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL,
+        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL,
     };
     const unsigned hd = DX_UI_HANDLED | DX_UI_DIRTY;
     unsigned t;
@@ -227,8 +249,8 @@ TEST(sound_table_for_every_event)
 TEST(subtab_move_plays_tab_on_full)
 {
     static const char *const labels[3] = { "WEAPONS", "APPAREL", "AID" };
-    dx_ui_event_t left = { DX_UI_LEFT, 0, 0 };
-    dx_ui_event_t right = { DX_UI_RIGHT, 0, 0 };
+    dx_ui_event_t left = { DX_UI_PAGE_PREV, 0, 0 };
+    dx_ui_event_t right = { DX_UI_PAGE_NEXT, 0, 0 };
     dx_subtabs_t st;
     unsigned r;
 
@@ -301,8 +323,8 @@ TEST(text_cut)
 
 TEST(is_back)
 {
-    static const int yes[] = { DX_UI_BACK, DX_UI_LEFT };
-    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_RIGHT, DX_UI_SELECT, DX_UI_DIAL };
+    static const int yes[] = { DX_UI_BACK, DX_UI_PAGE_PREV };
+    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_DIAL };
     unsigned i;
     int rep;
 
@@ -347,21 +369,21 @@ TEST(latch_swallows_the_repeats_of_a_level_change)
     noted(&l, DX_UI_DOWN, 0, DX_UI_HANDLED | DX_UI_DIRTY, 0);
     CHECK_INT(swallowed(&l, DX_UI_DOWN, 1), 0);
     /* A press that closes a level: its repeats are dropped. */
-    CHECK_INT(swallowed(&l, DX_UI_LEFT, 0), 0);
-    noted(&l, DX_UI_LEFT, 0, level, 0);
-    CHECK_INT(swallowed(&l, DX_UI_LEFT, 1), 1);
-    CHECK_INT(swallowed(&l, DX_UI_LEFT, 1), 1);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 0), 0);
+    noted(&l, DX_UI_PAGE_PREV, 0, level, 0);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 1);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 1);
     /* Only that key's. */
     CHECK_INT(swallowed(&l, DX_UI_UP, 1), 0);
     /* A fresh event of any key ends it, the dial too. */
     CHECK_INT(swallowed(&l, DX_UI_DIAL, 0), 0);
-    CHECK_INT(swallowed(&l, DX_UI_LEFT, 1), 0);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 0);
     /* A tab change latches as well. */
-    CHECK_INT(swallowed(&l, DX_UI_RIGHT, 0), 0);
-    noted(&l, DX_UI_RIGHT, 0, DX_UI_IGNORED, 1);
-    CHECK_INT(swallowed(&l, DX_UI_RIGHT, 1), 1);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 0), 0);
+    noted(&l, DX_UI_PAGE_NEXT, 0, DX_UI_IGNORED, 1);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 1), 1);
     CHECK_INT(swallowed(&l, DX_UI_SELECT, 0), 0);
-    CHECK_INT(swallowed(&l, DX_UI_RIGHT, 1), 0);
+    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 1), 0);
 }
 
 TEST(latch_ignores_repeats_and_the_dial)

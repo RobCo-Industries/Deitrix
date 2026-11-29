@@ -387,20 +387,20 @@ TEST(volume_to_both_limits)
                              "rect 108 181 176 10 bg outline\n") != NULL);
     /* Off the grid: the next multiple of 10 each way. */
     changes = set->changes;
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->volume, 90);
     CHECK_INT(fake.volume, 90);
     CHECK_STR(last_log(), "deitrix: radio volume=90");
-    CHECK_INT(send(DX_UI_RIGHT, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->volume, 100);
     CHECK_INT(set->changes, changes + 2);
     /* At the top: refused, no change counted, a deny tone for a press
      * and none for a repeat. */
     fake.tone_count = 0;
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: radio refused volume=100");
     CHECK_INT(deny_tones(), 1);
-    CHECK_INT(send(DX_UI_RIGHT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
     CHECK_INT(deny_tones(), 1);
     CHECK_INT(set->changes, changes + 2);
     draw();
@@ -408,12 +408,12 @@ TEST(volume_to_both_limits)
     CHECK(strstr(fake.draws, "rect 110 183 172 6 bg fill\n") != NULL);
     CHECK(inside_body());
     for (v = 90; v >= 0; v -= 10) {
-        CHECK_INT(send(DX_UI_LEFT, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+        CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED | DX_UI_DIRTY);
         CHECK_INT(set->volume, v);
         CHECK_INT(fake.volume, (uint32_t)v);
     }
     CHECK_INT(set->changes, changes + 12);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: radio refused volume=0");
     CHECK_INT(deny_tones(), 2);
     CHECK_INT(set->changes, changes + 12);
@@ -489,17 +489,17 @@ TEST(ui_sounds_toggle)
                              "text 292 194 \"Off\" bg fg s1\n") != NULL);
     /* A held key does not toggle again, and never changes the tab. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
-    CHECK_INT(send(DX_UI_RIGHT, 1), DX_UI_HANDLED);
-    CHECK_INT(send(DX_UI_LEFT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
     CHECK_INT(send(DX_UI_BACK, 1), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: radio idle");
     CHECK_INT(set->ui_sound, 0);
     CHECK_INT(set->changes, changes + 1);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->ui_sound, 1);
     dx_ui_sound(DX_SND_MOVE);
     CHECK_INT(fake.tone_count, 1);
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->ui_sound, 0);
     CHECK_INT(set->changes, changes + 3);
     dx_ui_sound_enable(1);
@@ -514,8 +514,8 @@ TEST(left_right_reach_the_shell_on_a_station)
     CHECK_INT(app.tab, TAB_RADIO);
     /* On a station: the shell changes the tab, and the tab logs nothing. */
     fake.log[0] = '\0';
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
     steps(&app, fake_tap(FAKE_PAGE_NEXT));
     CHECK_INT(app.tab, 0);
@@ -590,7 +590,7 @@ TEST(no_file)
     CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: radio end row=0");
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->volume, 70);
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
@@ -661,7 +661,7 @@ TEST(held_left_changes_the_tab_once)
     load(SMALL);
     shell_start(&app);
     fake.log[0] = '\0';
-    held(&app, DX_UI_LEFT, 12);
+    held(&app, DX_UI_PAGE_PREV, 12);
     CHECK_INT(app.tab, TAB_RADIO - 1);
     CHECK_STR(fake.log, "deitrix: tab=MAP\n");
     dx_app_set_tab(&app, TAB_RADIO);
@@ -671,7 +671,7 @@ TEST(held_left_changes_the_tab_once)
     step(&app);
     fake.log[0] = '\0';
     steps(&app, fake_tap(FAKE_DOWN));
-    held(&app, DX_UI_LEFT, 3);
+    held(&app, DX_UI_PAGE_PREV, 3);
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(strstr(fake.log, "deitrix: radio volume=70\ndeitrix: radio volume=60\n"
                            "deitrix: radio volume=50\ndeitrix: radio volume=40\n") != NULL);

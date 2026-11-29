@@ -143,7 +143,7 @@ static void reset_screens(void)
 /* A fixed pseudo-random walk of `n` keys from the first tab. */
 static int walk(uint32_t seed, int n)
 {
-    static const int ui[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT,
+    static const int ui[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT,
                               DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL };
     dx_app_t app;
     int i;
@@ -168,7 +168,7 @@ static int walk(uint32_t seed, int n)
         /* The dial seldom, so the walk goes deep into each tab. */
         ev.type = r < 15 ? ui[r % 6] : DX_UI_DIAL;
         ev.repeat = (seed >> 8) % 5u == 0 && ev.type != DX_UI_DIAL;
-        ev.delta = ev.type == DX_UI_DIAL ? ((seed >> 4) % 2u ? 1 : -1) : 0;
+        ev.value = ev.type == DX_UI_DIAL ? ((seed >> 4) % 2u ? 1 : -1) : 0;
         fake_clear_draws();
         dx_app_route(&app, &ev);
         dx_app_step(&app);

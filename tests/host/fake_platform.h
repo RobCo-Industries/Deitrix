@@ -199,6 +199,15 @@ typedef struct fake_platform {
     uint32_t holo_events;
     uint32_t launch_events;
     int holo_event_calls;
+    /* The mode selector: the position dx_plat_mode returns, DX_MODE_NONE
+     * or DX_MODE_ABSENT, and its calls. fake_reset sets DX_MODE_ABSENT,
+     * as on a kernel with no selector: 0 would mean the first tab. */
+    int mode;
+    int mode_reads;
+    /* The selector moved while the tape ran: when launch_mode_on is not
+     * 0, a launch sets mode to launch_mode. */
+    int launch_mode_on;
+    int launch_mode;
 } fake_platform_t;
 
 extern fake_platform_t fake;
@@ -237,6 +246,11 @@ int fake_tab(const struct dx_app *app, int tab);
 /* A burst of input that fills the queue. Queues taps of FAKE_UP, as many
  * whole taps as still fit in FAKE_MAX_EVENTS. Returns the events queued. */
 int fake_burst(void);
+
+/* The mode selector moves to `position`. Sets fake.mode at once, as the
+ * kernel keeps the position before it sends the event, and queues one
+ * DX_EV_MODE event with that value. Returns the events queued. */
+int fake_mode(int position);
 
 /* One dial event, for a test whose subject is the dial. Queues that many
  * signed detents. Returns the events queued. */

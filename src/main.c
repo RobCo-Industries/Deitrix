@@ -7,6 +7,7 @@
 #include "content.h"
 #include "model/clock.h"
 #include "model/nav.h"
+#include "model/util.h"
 #include "platform/platform.h"
 #include "screens/screens.h"
 #include "services/services.h"
@@ -71,6 +72,7 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->services = NULL;
     app->service_count = 0;
     app->tab_changed = NULL;
+    app->notice = NULL;
     dx_latch_init(&app->latch);
     enter(app);
     return 0;
@@ -187,6 +189,8 @@ static void draw(dx_app_t *app, int32_t minute)
         /* A notice takes the hint's place for a while: the keys still
          * work as the hint says. */
         dx_frame_notice(&app->ctx, dx_tapes_notice());
+    } else if (app->notice != NULL) {
+        dx_frame_notice(&app->ctx, app->notice);
     } else {
         dx_frame_footer(&app->ctx, hint != NULL ? hint : DX_FRAME_HINT);
     }
@@ -204,32 +208,52 @@ static void draw(dx_app_t *app, int32_t minute)
     }
 }
 
-/* 1 when the tab changed. */
-static int change_tab(dx_app_t *app, int32_t delta)
+/* Shows the tab at a position. 1 when the tab changed, 0 for a
+ * position out of range or the tab shown. */
+static int set_tab(dx_app_t *app, int tab)
 {
-    int next = dx_nav_move(app->tab, delta, app->count);
-    const dx_screen_t *s = active(app);
+    const dx_screen_t *s;
 
-    if (next == app->tab) {
+    if (tab < 0 || tab >= app->count || tab == app->tab) {
         return 0;
     }
+    s = active(app);
     if (s->leave != NULL) {
         s->leave(s->st);
     }
-    app->tab = next;
+    app->tab = tab;
     enter(app);
     if (app->tab_changed != NULL) {
-        app->tab_changed(next);
+        app->tab_changed(tab);
     }
     return 1;
 }
 
+/* A relative move with wrap. 1 when the tab changed. */
+static int change_tab(dx_app_t *app, int32_t delta)
+{
+    return set_tab(app, dx_nav_move(app->tab, delta, app->count));
+}
+
+/* The tab the mode selector asks for: what dx_plat_mode() reads now.
+ * With no selector, `fallback` takes the read's place. Nothing happens
+ * for DX_MODE_NONE, a position past the last tab or the tab shown. */
+static int follow_mode(dx_app_t *app, int fallback)
+{
+    int read = dx_plat_mode();
+
+    if (read == DX_MODE_ABSENT) {
+        read = fallback;
+    }
+    return set_tab(app, read);
+}
+
 void dx_app_set_tab(dx_app_t *app, int tab)
 {
-    if (app->screens == NULL || tab < 0 || tab >= app->count || tab == app->tab) {
+    if (app->screens == NULL) {
         return;
     }
-    change_tab(app, tab - app->tab);
+    set_tab(app, tab);
 }
 
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
@@ -238,11 +262,23 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     unsigned result = DX_UI_IGNORED;
     int changed = 0;
 
+    if (app->notice != NULL) {
+        /* The first event ends the shell's notice. */
+        app->notice = NULL;
+        app->dirty = 1;
+    }
+    if (ev->type == DX_UI_MODE) {
+        /* The shell's own: no screen sees it. */
+        changed = follow_mode(app, ev->value);
+        dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
+        wake_services(app);
+        return;
+    }
     if (dx_latch_swallow(&app->latch, ev)) {
         return;
     }
     if (ev->type == DX_UI_DIAL) {
-        changed = change_tab(app, ev->delta);
+        changed = change_tab(app, ev->value);
     } else {
         if (s->event != NULL) {
             result = s->event(s->st, ev);
@@ -254,9 +290,13 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
             /* The screen may want its tick again after an event. */
             app->wake_on = s->tick != NULL;
             app->wake = dx_plat_ticks();
-        } else if (ev->type == DX_UI_LEFT) {
+            if (result & DX_UI_RESYNC) {
+                /* The selector may have moved with no event. */
+                changed = follow_mode(app, DX_MODE_NONE);
+            }
+        } else if (ev->type == DX_UI_PAGE_PREV) {
             changed = change_tab(app, -1);
-        } else if (ev->type == DX_UI_RIGHT) {
+        } else if (ev->type == DX_UI_PAGE_NEXT) {
             changed = change_tab(app, 1);
         }
     }
@@ -363,6 +403,38 @@ void dx_start_levels(int32_t start_master)
     }
 }
 
+void dx_start_tab(dx_app_t *app)
+{
+    dx_settings_t *settings = dx_content_settings();
+    int read = dx_plat_mode();
+    char line[48];
+    dx_sb_t sb;
+
+    if (read >= 0 && read < app->count) {
+        /* The selector wins, and the save follows it. */
+        dx_app_set_tab(app, read);
+        dx_settings_set_tab(settings, read);
+    } else {
+        dx_app_set_tab(app, settings->last_tab);
+    }
+    if (read == DX_MODE_NONE) {
+        app->notice = DX_MODE_NOTICE;
+    }
+    dx_sb_init(&sb, line, (int)sizeof(line));
+    dx_sb_str(&sb, "deitrix: start tab=");
+    dx_sb_str(&sb, active(app)->name);
+    dx_sb_str(&sb, " mode=");
+    if (read == DX_MODE_NONE) {
+        dx_sb_str(&sb, "none");
+    } else if (read == DX_MODE_ABSENT) {
+        dx_sb_str(&sb, "absent");
+    } else {
+        dx_sb_int(&sb, read);
+    }
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
 void dx_main(void)
 {
     static dx_app_t app;
@@ -386,7 +458,7 @@ void dx_main(void)
     dx_app_start_services(&app, rom_services,
                           (int)(sizeof(rom_services) / sizeof(rom_services[0])));
     dx_start_levels(volume);
-    dx_app_set_tab(&app, dx_content_settings()->last_tab);
+    dx_start_tab(&app);
     app.tab_changed = remember_tab;
     for (;;) {
         dx_app_step(&app);

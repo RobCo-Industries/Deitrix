@@ -12,7 +12,15 @@
 /* Event types, button codes and press values, as in Pip-OS's ABI. */
 /* DX_EV_TAPE is new in ABI 1.4: a holotape slot change, value holds
  * DX_HOLO_EV_* bits. An older Pip-OS never sends it. */
-enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3 };
+/* DX_EV_MODE: the mode selector took a new position. value holds it,
+ * 0 to DX_MODE_POSITIONS - 1, and code is 0. No Pip-OS up to ABI 1.6
+ * sends it. */
+enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4 };
+
+/* The mode selector: one position per tab. */
+#define DX_MODE_POSITIONS 5    /* positions 0 to 4, one per tab */
+#define DX_MODE_NONE      (-1) /* a selector is there and gave no position yet */
+#define DX_MODE_ABSENT    (-2) /* this Pip-OS has no mode selector */
 /* DX_BTN_BACK is new in ABI 1.2: a 1.0 or 1.1 Pip-OS never sends it. */
 enum { DX_BTN_UP, DX_BTN_DOWN, DX_BTN_LEFT, DX_BTN_RIGHT, DX_BTN_SELECT, DX_BTN_DIAL, DX_BTN_BACK };
 enum { DX_PRESS_RELEASE = 0, DX_PRESS_DOWN = 1, DX_PRESS_REPEAT = 2 };
@@ -69,6 +77,10 @@ uint32_t dx_plat_ticks(void);
 
 /* 1 with an event, 0 when timeout_ms passed first. */
 int dx_plat_wait(dx_event_t *ev, uint32_t timeout_ms);
+
+/* The position the mode selector rests in, DX_MODE_NONE or
+ * DX_MODE_ABSENT. */
+int dx_plat_mode(void);
 
 /* Writes text to the serial log as it is. */
 void dx_plat_log(const char *text);

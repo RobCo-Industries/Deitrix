@@ -217,7 +217,7 @@ TEST(a_repeat_of_select_does_not_open)
 static void no_view_on(uint32_t abi)
 {
     static const int keys[] = { DX_UI_SELECT, DX_UI_UP, DX_UI_SELECT, DX_UI_DOWN, DX_UI_DOWN,
-                                DX_UI_SELECT, DX_UI_LEFT, DX_UI_RIGHT, DX_UI_BACK, DX_UI_UP,
+                                DX_UI_SELECT, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_BACK, DX_UI_UP,
                                 DX_UI_UP, DX_UI_SELECT, DX_UI_DOWN, DX_UI_SELECT };
     size_t i;
 
@@ -248,7 +248,7 @@ TEST(no_view_before_1_6)
 TEST(select_and_back_close_left_does_not)
 {
     open_view();
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
     CHECK(dx_radio_levels_is_open());
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_STR(last_log(), "deitrix: radio levels closed");
@@ -263,7 +263,7 @@ TEST(select_and_back_close_left_does_not)
     CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK(!dx_radio_levels_is_open());
     /* The cursor is on the Volume row: LEFT changes the master. */
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: radio volume=70");
     CHECK_INT(fake.volume, 70);
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
@@ -363,14 +363,14 @@ TEST(steps_of_five_by_row_and_kind)
             key(DX_UI_DOWN);
         }
         /* Off the grid: the next multiple of 5 each way. */
-        CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 85);
         tfmt(want, sizeof(want), "deitrix: radio level %s=85", names[i]);
         CHECK_STR(last_log(), want);
-        CHECK_INT(send(DX_UI_RIGHT, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 90);
-        CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
-        CHECK_INT(send(DX_UI_LEFT, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 80);
         CHECK_INT(fake.level_set_count, sets + 4);
         CHECK_INT(fake.level_sets[sets].which, kinds[i]);
@@ -382,7 +382,7 @@ TEST(steps_of_five_by_row_and_kind)
     fake.levels[DX_SOUND_RADIO] = 83;
     key(DX_UI_SELECT);
     key(DX_UI_SELECT);
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 80);
     /* The master never moved. */
     CHECK_INT(fake.volume, 80);
@@ -396,7 +396,7 @@ TEST(limits_refuse_with_one_deny)
 
     open_view();
     for (v = 100; v > 0; v -= 5) {
-        send(DX_UI_LEFT, 1);
+        send(DX_UI_PAGE_PREV, 1);
     }
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 0);
     /* The steps store once, after the quiet time. */
@@ -406,16 +406,16 @@ TEST(limits_refuse_with_one_deny)
     CHECK_INT(fake.store_count, 1);
     fake.tone_count = 0;
     sets = fake.level_set_count;
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: radio level refused radio=0");
     CHECK_INT(tones_of(DENY_HZ), 1);
-    CHECK_INT(send(DX_UI_LEFT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 1);
     key(DX_UI_DOWN);
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: radio level refused sfx=100");
     CHECK_INT(tones_of(DENY_HZ), 2);
-    CHECK_INT(send(DX_UI_RIGHT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 2);
     CHECK_INT(fake.level_set_count, sets);
     /* No change counted: no second store. */
@@ -435,7 +435,7 @@ TEST(held_left_in_the_view_never_changes_the_tab)
     load_at(NULL, DX_ABI_1_6);
     shell_start(&app);
     steps(&app, fake_tap(FAKE_SELECT));
-    held(&app, DX_UI_LEFT, 30);
+    held(&app, DX_UI_PAGE_PREV, 30);
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(dx_radio_levels_is_open());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 0);
@@ -469,7 +469,7 @@ TEST(a_step_plays_the_move_tone_as_its_kind)
         }
         at = fake.audio_count;
         set = fake.level_set_count;
-        step_as_shell(DX_UI_LEFT);
+        step_as_shell(DX_UI_PAGE_PREV);
         /* One tone, after the set, and nothing from the shell. */
         CHECK_INT(fake.audio_count, at + 1);
         CHECK_INT(fake.level_set_count, set + 1);
@@ -486,7 +486,7 @@ TEST(no_tone_with_ui_sounds_off)
     open_view();
     fake.audio_count = 0;
     dx_ui_sound_enable(DX_UI_SOUND_OFF);
-    CHECK_INT(step_as_shell(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(step_as_shell(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
     CHECK_INT(fake.level_set_count, 1);
     CHECK_INT(fake.audio_count, 0);
 }
@@ -497,7 +497,7 @@ TEST(a_tone_not_a_table_on_full)
     fake.audio_count = 0;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
-    step_as_shell(DX_UI_LEFT);
+    step_as_shell(DX_UI_PAGE_PREV);
     CHECK_INT(fake.audio_count, 1);
     CHECK_INT(fake.audio[0].op, FAKE_AU_TONE);
     CHECK_INT(fake.audio[0].n, MOVE_HZ);
@@ -518,7 +518,7 @@ TEST(no_tone_while_a_station_plays)
     key(DX_UI_DOWN);
     fake.audio_count = 0;
     fake.tone_count = 0;
-    CHECK_INT(step_as_shell(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(step_as_shell(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
     CHECK_INT(fake.levels[DX_SOUND_RECORDINGS], 95);
     CHECK_INT(fake.tone_count, 0);
     CHECK_INT(fake.audio_count, 0);
@@ -573,10 +573,10 @@ TEST(a_failed_set_keeps_the_row)
     open_view();
     fake.level_rc = DX_EIO;
     fake.tone_count = 0;
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: radio level failed radio rc=-5");
     CHECK_INT(tones_of(DENY_HZ), 1);
-    CHECK_INT(send(DX_UI_LEFT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 1);
     CHECK_INT(tones_of(MOVE_HZ), 0);
     CHECK_INT(fake.level_set_count, 0);

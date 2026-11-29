@@ -38,17 +38,22 @@ int dx_ticks_due(uint32_t now, uint32_t wake)
 int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
 {
     static const int buttons[] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT, DX_UI_SELECT, DX_UI_SELECT, DX_UI_BACK,
+        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_SELECT, DX_UI_BACK,
     };
 
     out->repeat = 0;
-    out->delta = 0;
+    out->value = 0;
     if (ev->type == DX_EV_DIAL) {
         if (ev->value == 0) {
             return 0;
         }
         out->type = DX_UI_DIAL;
-        out->delta = ev->value;
+        out->value = ev->value;
+        return 1;
+    }
+    if (ev->type == DX_EV_MODE) {
+        out->type = DX_UI_MODE;
+        out->value = ev->value;
         return 1;
     }
     if (ev->type != DX_EV_BUTTON || ev->code > DX_BTN_BACK) {
@@ -64,7 +69,7 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
 
 int dx_ui_is_back(const dx_ui_event_t *ev)
 {
-    return ev->type == DX_UI_BACK || ev->type == DX_UI_LEFT;
+    return ev->type == DX_UI_BACK || ev->type == DX_UI_PAGE_PREV;
 }
 
 int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed)

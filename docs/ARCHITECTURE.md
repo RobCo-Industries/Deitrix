@@ -60,6 +60,8 @@ Every platform call that starts a sound takes its kind first: `DX_SOUND_RADIO`, 
 
 Three calls reach the levels of ABI 1.6. `which` is a kind or `DX_LEVEL_MASTER`, 4, the value of `PIP_LEVEL_MASTER`. `dx_plat_level(which)` reads a level with `sound_level(which, PIP_LEVEL_ASK)`. `dx_plat_level_set(which, level)` sets one and returns the level before. `dx_plat_levels_store()` calls `sound_store`, which writes the master and the four levels to `/PIPBOY/PIPOS.SET`. Each passes the kernel's error code on, such as `DX_EIO` or `DX_ENOSPC`. Before 1.6 each returns `DX_ENOSYS` and calls nothing.
 
+`dx_plat_mode()` reads the mode selector. It gives one of three kinds of answer: the position the selector rests in, 0 to `DX_MODE_POSITIONS - 1`, or `DX_MODE_NONE` when a selector is there and gave no position yet, or `DX_MODE_ABSENT` when this Pip-OS has no selector. A Pip-OS up to ABI 1.6 has no mode selector and no call that reads one, so on it `dx_plat_mode()` always answers `DX_MODE_ABSENT` and calls nothing.
+
 The host fake gives a recorder instead. Each call becomes one line of a draw list, for example `text 8 4 "STAT" fg none s1`. Colours that match the theme print as `fg`, `dim`, `faint` or `bg`.
 
 ### The theme
@@ -68,7 +70,7 @@ The host fake gives a recorder instead. Each call becomes one line of a draw lis
 
 ### Events and routing
 
-`dx_ui_translate()` turns a Pip-OS event into a `dx_ui_event_t`. A press gives an event and a repeat gives one with `repeat` set. A release gives none. A dial turn gives `DX_UI_DIAL` with its detents in `delta`. The dial push is SELECT. Button 6, the Back button of ABI 1.2, gives `DX_UI_BACK`.
+`dx_ui_translate()` turns a Pip-OS event into a `dx_ui_event_t`. A press gives an event and a repeat gives one with `repeat` set. A release gives none. A dial turn gives `DX_UI_DIAL` with its detents in `value`. A mode event, `DX_EV_MODE`, gives `DX_UI_MODE` with the position in `value`, as the event sent it. No Pip-OS up to ABI 1.6 sends a mode event. The dial push is SELECT. Button 6, the Back button of ABI 1.2, gives `DX_UI_BACK`. A LEFT press gives `DX_UI_PAGE_PREV` and a RIGHT press `DX_UI_PAGE_NEXT`, the page events. They name a page, not a key, because the device's tab comes from a selector with one position per tab, and its sub-pages from a wheel.
 
 The navigation rule:
 
@@ -80,15 +82,28 @@ A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK`
 
 The SDK seals the ROM for ABI 1.6, the version its headers implement. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, and `sound_kind` and `sound_level`, new in 1.6. The loader checks only the major version, so the ROM still runs on a 1.0 to 1.3 Pip-OS. A 1.0 or 1.1 Pip-OS never sends button 6, and LEFT is the only way back there. Deitrix reads `abi_version` from `sys_info` before it trusts a newer field: `hw_flags` only from 1.3, the slot only from 1.4, `sample_rate` and `PIP_HW_AUDIO_MID` only from 1.5, `sound_kind` and `sound_level` only from 1.6. On an older Pip-OS it has no slot, plays every sound at the one volume and behaves as before.
 
+The device's tab comes from a selector with one position per tab, and its sub-pages from a wheel. So the shell can also set the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
+
+- A position below the tab count that is not the tab shown changes the tab, as a dial turn does: `leave`, `enter`, the save's last tab, the move sound, the redraw and the `deitrix: tab=` line.
+- The tab shown changes nothing: no `leave`, no `enter`, no redraw, no sound and no log line.
+- `DX_MODE_NONE` changes nothing. The event's value is not used then.
+- A position at or past the tab count, or any other negative value, changes nothing.
+- `DX_MODE_ABSENT`: the event's value takes the read's place, under the same rules.
+
+So when the selector passes two positions before the shell reads the first event, the first event already lands on the last position and the second finds the tab shown. A dial turn and an ignored LEFT or RIGHT still move from the tab shown, also when a mode event set it. On a Pip-OS up to ABI 1.6 no mode event comes, so of these rules only the read after a tape can run, and it answers absent.
+
 A `PIP_EV_TAPE` event, new in 1.4, is not a key. The shell does not route it: it only wakes the services, and the tape slot service asks Pip-OS what changed.
 
 The app shell routes each event:
 
-1. A repeat of a latched key is dropped. See the held-key rule below.
-2. A dial turn changes the tab by its detents, with wrap-around. The screen does not see it.
-3. Every other event goes to the active screen. It returns `DX_UI_IGNORED`, or `DX_UI_HANDLED`, optionally with `DX_UI_DIRTY` to ask for a redraw and `DX_UI_LEVEL` when it opened or closed a nested view.
-4. LEFT or RIGHT that the screen ignores moves to the previous or next tab.
-5. Anything else the screen ignores does nothing.
+1. While the shell has a notice, any routed event ends it and asks for a redraw.
+2. A mode event sets the tab by the rules above. The screen does not see it, and the held-key rule does not apply to it.
+3. A repeat of a latched key is dropped. See the held-key rule below.
+4. A dial turn changes the tab by its detents, with wrap-around. The screen does not see it.
+5. Every other event goes to the active screen. It returns `DX_UI_IGNORED`, or `DX_UI_HANDLED`, optionally with `DX_UI_DIRTY` to ask for a redraw, `DX_UI_LEVEL` when it opened or closed a nested view and `DX_UI_RESYNC` when the kernel's input state may have changed without an event, as while a holotape ran.
+6. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
+7. LEFT or RIGHT that the screen ignores moves to the previous or next tab.
+8. Anything else the screen ignores does nothing.
 
 The held-key rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh press that changes the level latches its key: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The repeats of that key are then dropped until the next fresh event of any key, the dial included. So a held LEFT that closes a view does not go on to change the sub-tab or the tab, and a held SELECT that opens a view does not act inside it. Other repeats still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and the clock setter's fields. A screen opens or closes a level on a fresh press only, since a repeat can arrive with no press before it, as after a tab change by the dial.
 
@@ -247,7 +262,7 @@ Each step of `dx_app_step()`:
 
 1. Reads the clock and the tick counter. Without a clock, the minute is "none".
 2. Calls each service's `tick`, then the screen's `tick`, when their wake times have passed.
-3. Redraws when the tab or the minute changed, or a screen or a service asked for it: clear, header, body inside the clip, footer, then one `present`. While the tape slot service has a notice, the footer shows it in place of the hint.
+3. Redraws when the tab or the minute changed, or a screen or a service asked for it: clear, header, body inside the clip, footer, then one `present`. The footer shows, in this order: the tape slot service's notice while it has one, else the shell's notice while it has one, else the hint.
 4. Logs on serial after the `present`: `deitrix: ready` after the first frame, `deitrix: tab=<NAME>` after a frame for a new tab.
 5. Reads the clock and the tick counter again, since the tick and the draw take time. Waits in `wait_event` until the earliest of the next whole minute, the screen's wake time and the services' wake times, or with no timeout when there is none. When the minute changed or the wake time passed during the draw, the timeout is 0 and the next step starts at once. The loop compares and subtracts ticks only through `dx_ticks_due` and `dx_ticks_since`, which mask the difference to 31 bits as the Pip-OS ABI asks.
 6. Translates the event and routes it. A `PIP_EV_TAPE` event only wakes every service for the next step.
@@ -307,7 +322,10 @@ deitrix: load ITEMS.INI items=14 categories=4
 deitrix: load MAP.INI ignored: bad version
 deitrix: load RADIO/HEARTH.PCM bytes=256000
 deitrix: load DEITRIX.SAV ok tab=4 volume=80 sound=1 station=1
+deitrix: start tab=RADIO mode=absent
 ```
+
+The last line comes from the start tab step below, after the loads and before `deitrix: ready`.
 
 ### Startup order
 
@@ -318,7 +336,13 @@ deitrix: load DEITRIX.SAV ok tab=4 volume=80 sound=1 station=1
 3. The saves, on top of the content. The volume default is the level Pip-OS had at start. `dx_start_volume()` reads it. On ABI 1.6 it reads the master with `sound_level` and sets nothing. Before 1.6 it reads it with `volume(100)`, the only way there. The volume and the UI sound setting apply at once.
 4. The services: the radio, the hum, the autosave, the uptime and the tape slot.
 5. The master rule, `dx_start_levels()`. On ABI 1.6, when the master Pip-OS started at differs from the volume in `DEITRIX.SAV`, Deitrix has applied its own and counts one change of the levels, so the autosave stores them once. It runs after the services, because the autosave's `init` forgets earlier changes.
-6. The tab from the settings. Then the first frame and `deitrix: ready`.
+6. The start tab, `dx_start_tab()`. It reads the mode once:
+   - A position below the tab count: the ROM opens on it and stores it as the last tab, also when it is the first tab and nothing moved. No notice.
+   - `DX_MODE_NONE`: the ROM opens on the saved last tab and shows the notice "Mode selector gives no position." in the footer until the first event.
+   - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. This is every start on a Pip-OS up to ABI 1.6.
+   - A position at or past the tab count: the ROM opens on the saved last tab. No notice, and the settings do not change.
+
+   It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. Then the first frame and `deitrix: ready`.
 
 ## Services
 
@@ -465,6 +489,7 @@ SELECT runs the selected tape:
 3. `dx_radio_stop()` stops the radio. Pip-OS stops the sound when a tape starts, so the service must not think it still plays. After the tape the radio stays off.
 4. `dx_plat_holo_launch(file, "")` runs the tape. The ROM waits inside the call.
 5. `dx_tapes_poll()` asks for the slot changes, the listing is read again and the whole frame redraws, since the back buffer holds what the tape drew.
+6. `launch()` adds `DX_UI_RESYNC` to its result, whatever the tape returned, and the shell reads the mode, since the selector can move while a tape runs. The two early returns of steps 1 and 2 do not.
 
 The result line shows under the list until the selection moves or the sub-tab is left: "Tape ended, status N." for an exit status, "Tape was stopped by the system." for a fault, "Not a holotape." for a file that fails validation, "Card error." for a read error, "Tape not found." when the file vanished, "Tape pulled while running." for `-PIP_ENODEV`, when the slot card of the running tape left, and "The tape could not start." for any other error.
 

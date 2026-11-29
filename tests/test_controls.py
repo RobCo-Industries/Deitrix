@@ -11,7 +11,9 @@ import pytest
 
 import controls
 
-READY = "deitrix: load DEITRIX.SAV ok tab={n} volume=5 sound=1 station=0\r\ndeitrix: ready\r\n"
+READY = ("deitrix: load DEITRIX.SAV ok tab={n} volume=5 sound=1 station=0\r\n"
+         "deitrix: start tab={name} mode=absent\r\n"
+         "deitrix: ready\r\n")
 
 
 class Reply:
@@ -41,7 +43,8 @@ class FakeVM:
 
 
 def booted(n=0, more="", **kw):
-    return FakeVM(READY.format(n=n) + more, **kw)
+    tabs = kw.get("tabs", controls.TABS)
+    return FakeVM(READY.format(n=n, name=tabs[n]) + more, **kw)
 
 
 def test_to_tab_takes_the_short_way():
@@ -58,7 +61,7 @@ def test_to_tab_on_the_current_tab_sends_nothing():
     assert vm.sent == []
 
 
-def test_to_tab_reads_the_load_line():
+def test_to_tab_reads_the_start_line():
     vm = booted(n=4)
     controls.to_tab(vm, "STAT", timeout=0.5)
     assert vm.sent == ["dial 1"]
@@ -83,10 +86,24 @@ def test_to_tab_fails_on_another_tab():
 
 
 def test_to_tab_needs_the_ready_line():
-    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n")
+    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n"
+                "deitrix: start tab=STAT mode=absent\r\n")
     with pytest.raises(AssertionError):
         controls.to_tab(vm, "INV", timeout=0.5)
     assert vm.sent == []
+
+
+def test_current_tab_needs_the_start_line():
+    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n"
+                "deitrix: ready\r\n")
+    with pytest.raises(AssertionError):
+        controls.current_tab(vm)
+
+
+def test_start_tab_outside_the_table_fails():
+    vm = FakeVM("deitrix: start tab=NOPE mode=absent\r\ndeitrix: ready\r\n")
+    with pytest.raises(AssertionError):
+        controls.current_tab(vm)
 
 
 def test_to_tab_rejects_an_unknown_name():
@@ -172,3 +189,27 @@ def test_raw_input_pattern_catches_the_old_forms():
         assert RAW_INPUT.search(line), line
     for line in ('script(vm, "state")', 'vm.script("holo pull")'):
         assert not RAW_INPUT.search(line), line
+
+
+HOLD_ALLOWED = {"controls.py", "test_controls.py", "test_inv.py"}
+
+
+def test_one_test_holds_a_key():
+    """A held key in QEMU depends on timing, and the host tests check
+    the held-key rules without a clock. One QEMU test still holds a key:
+    the held LEFT in an INV detail, whose repeats must not change the
+    tab."""
+    bad = []
+    in_inv = {"raw_hold": 0, "raw_release": 0}
+    for name in sorted(os.listdir(TESTS)):
+        if not name.endswith(".py"):
+            continue
+        with open(os.path.join(TESTS, name), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for verb in in_inv:
+            if name == "test_inv.py":
+                in_inv[verb] = text.count(verb)
+            elif name not in HOLD_ALLOWED and verb in text:
+                bad.append(f"tests/{name}: {verb}")
+    assert not bad, "a held key outside test_inv.py:\n" + "\n".join(bad)
+    assert in_inv == {"raw_hold": 1, "raw_release": 1}, in_inv

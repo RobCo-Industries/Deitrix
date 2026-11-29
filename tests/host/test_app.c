@@ -86,7 +86,7 @@ TEST(tab_change_redraws_and_logs)
     dx_app_step(&app); /* nothing, takes dial -2 */
     dx_app_step(&app); /* MAP, takes dial +5: the same tab */
     /* A RIGHT repeat, routed as the shell gets it. */
-    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_RIGHT, 1, 0 });
+    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
     dx_app_step(&app); /* RADIO */
     CHECK_INT(app.tab, 4);
     CHECK_EQ(fake.presents, 5);
@@ -298,14 +298,14 @@ TEST(route_left_right_ignored_change_tab)
     dx_app_t app;
 
     probe_start(&app);
-    route(&app, DX_UI_RIGHT, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 1);
     CHECK_STR(pa.trace, "enter R leave ");
-    route(&app, DX_UI_LEFT, 0);
+    route(&app, DX_UI_PAGE_PREV, 0);
     CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_LEFT, 0); /* wraps */
+    route(&app, DX_UI_PAGE_PREV, 0); /* wraps */
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_RIGHT, 0); /* a screen with no event handler */
+    route(&app, DX_UI_PAGE_NEXT, 0); /* a screen with no event handler */
     CHECK_INT(app.tab, 0);
 }
 
@@ -314,10 +314,10 @@ TEST(route_left_right_handled_stay)
     dx_app_t app;
 
     probe_start(&app);
-    pa.answer[DX_UI_LEFT] = DX_UI_HANDLED | DX_UI_DIRTY;
-    pa.answer[DX_UI_RIGHT] = DX_UI_HANDLED;
-    route(&app, DX_UI_LEFT, 0);
-    route(&app, DX_UI_RIGHT, 0);
+    pa.answer[DX_UI_PAGE_PREV] = DX_UI_HANDLED | DX_UI_DIRTY;
+    pa.answer[DX_UI_PAGE_NEXT] = DX_UI_HANDLED;
+    route(&app, DX_UI_PAGE_PREV, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 0);
     CHECK_INT(app.dirty, 1);
     CHECK_STR(pa.trace, "enter L R ");
@@ -855,4 +855,274 @@ TEST(unsaved_mark_in_the_header)
     CHECK(fake_find_text("!") == NULL);
     CHECK(strstr(fake.log, "deitrix: unsaved mark off\n") != NULL);
     dx_app_stop_services(&app);
+}
+
+/* ---- The mode selector: the tab by position ------------------------------ */
+
+static int told[16];
+static int told_count;
+
+static void tell_all(int tab)
+{
+    if (told_count < 16) {
+        told[told_count++] = tab;
+    }
+}
+
+/* The probe table with the callback, its first frame drawn. */
+static void mode_start(dx_app_t *app)
+{
+    probe_start(app);
+    told_count = 0;
+    app->tab_changed = tell_all;
+    dx_app_step(app);
+}
+
+TEST(mode_event_sets_the_tab_by_position)
+{
+    dx_app_t app;
+    int i;
+
+    mode_start(&app);
+    /* One position, one step: the fake keeps the last, as the kernel. */
+    fake_mode(2);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 2);
+    fake_mode(1);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 1);
+    fake_mode(0);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 0);
+    dx_app_step(&app);
+    CHECK_STR(pa.trace, "enter leave enter ");
+    CHECK_STR(pb.trace, "enter leave ");
+    CHECK_INT(told_count, 3);
+    CHECK_INT(told[0], 2);
+    CHECK_INT(told[1], 1);
+    CHECK_INT(told[2], 0);
+    CHECK_INT(fake.tone_count, 3);
+    for (i = 0; i < fake.tone_count; i++) {
+        CHECK_INT(fake.tones[i][0], 1400); /* MOVE */
+    }
+    CHECK_STR(fake.log, "deitrix: ready\ndeitrix: tab=CCC\ndeitrix: tab=BBB\n"
+                        "deitrix: tab=AAA\n");
+}
+
+TEST(mode_same_position_does_nothing)
+{
+    dx_app_t app;
+    char log[256];
+    int tones, presents;
+
+    mode_start(&app);
+    route(&app, DX_UI_DIAL, 1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 1);
+    tfmt(log, sizeof(log), "%s", fake.log);
+    tones = fake.tone_count;
+    presents = fake.presents;
+    fake_mode(1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 1);
+    CHECK_STR(pa.trace, "enter leave ");
+    CHECK_STR(pb.trace, "enter ");
+    CHECK_INT(fake.tone_count, tones);
+    CHECK_INT(told_count, 1);
+    CHECK_INT(fake.presents, presents);
+    CHECK_STR(fake.log, log);
+}
+
+TEST(mode_sweep_lands_once)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    /* Two positions before the shell reads the first event. */
+    fake_mode(1);
+    fake_mode(2);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 2);
+    CHECK_STR(pb.trace, "");
+    CHECK_INT(fake.tone_count, 1);
+}
+
+TEST(mode_no_position_keeps_the_tab)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    fake.mode = DX_MODE_NONE;
+    route(&app, DX_UI_MODE, 2);
+    CHECK_INT(app.tab, 0);
+    CHECK_STR(pa.trace, "enter ");
+    CHECK_STR(pb.trace, "");
+    CHECK_INT(fake.tone_count, 0);
+}
+
+TEST(mode_absent_uses_the_event)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    CHECK_INT(fake.mode, DX_MODE_ABSENT);
+    route(&app, DX_UI_MODE, 2);
+    CHECK_INT(app.tab, 2);
+    CHECK_STR(pa.trace, "enter leave ");
+}
+
+TEST(relative_moves_start_from_the_mode_tab)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    fake_mode(2);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 2);
+    CHECK_INT(fake.mode_reads, 1);
+    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: wraps */
+    CHECK_INT(app.tab, 0);
+    route(&app, DX_UI_DIAL, -1); /* wraps back */
+    CHECK_INT(app.tab, 2);
+    route(&app, DX_UI_PAGE_PREV, 0);
+    CHECK_INT(app.tab, 1);
+    CHECK_INT(fake.mode, 2);
+    CHECK_INT(fake.mode_reads, 1);
+}
+
+TEST(mode_past_the_last_tab_keeps_the_tab)
+{
+    static const int positions[] = { 3, 4, 99, -7 };
+    dx_app_t app;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        /* As the read: it wins over the event's value. */
+        probe_start(&app);
+        fake.mode = positions[i];
+        route(&app, DX_UI_MODE, 1);
+        CHECK_INT(app.tab, 0);
+        CHECK_INT(fake.tone_count, 0);
+        /* As the event's value, with no selector. */
+        probe_start(&app);
+        route(&app, DX_UI_MODE, positions[i]);
+        CHECK_INT(app.tab, 0);
+        CHECK_INT(fake.tone_count, 0);
+    }
+}
+
+/* The ROM's table with the content and the default settings, the last
+ * tab saved as `saved`, and the log cleared. */
+static dx_settings_t *start_prep(dx_app_t *app, int saved)
+{
+    fake_reset();
+    dx_app_init(app, dx_rom_screens, dx_rom_screen_count);
+    dx_content_load();
+    dx_content_load_saves(100);
+    dx_settings_set_tab(dx_content_settings(), saved);
+    fake.log[0] = '\0';
+    return dx_content_settings();
+}
+
+TEST(start_tab_absent_opens_on_the_saved_tab)
+{
+    dx_app_t app;
+    dx_settings_t *set = start_prep(&app, 3);
+    uint32_t changes = set->changes;
+
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 3);
+    CHECK(app.notice == NULL);
+    CHECK_INT(set->changes, changes);
+    CHECK_STR(fake.log, "deitrix: start tab=MAP mode=absent\n");
+}
+
+TEST(start_tab_valid_position_wins_and_is_stored)
+{
+    dx_app_t app;
+    dx_settings_t *set = start_prep(&app, 3);
+    uint32_t changes = set->changes;
+
+    fake.mode = 1;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 1);
+    CHECK_INT(set->last_tab, 1);
+    CHECK_INT(set->changes, changes + 1);
+    CHECK(app.notice == NULL);
+    CHECK_STR(fake.log, "deitrix: start tab=INV mode=1\n");
+
+    set = start_prep(&app, 3);
+    fake.mode = 0;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 0);
+    CHECK_INT(set->last_tab, 0);
+
+    set = start_prep(&app, 3);
+    changes = set->changes;
+    fake.mode = 3;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 3);
+    CHECK_INT(set->changes, changes);
+}
+
+TEST(start_tab_no_position_shows_the_notice)
+{
+    dx_app_t app;
+    dx_settings_t *set = start_prep(&app, 2);
+    uint32_t changes = set->changes;
+    const dx_screen_t *s = dx_rom_screens[2];
+    const char *hint;
+    const fake_text_t *t;
+    const dx_ui_event_t back = { DX_UI_BACK, 0, 0 };
+
+    fake.mode = DX_MODE_NONE;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 2);
+    CHECK_INT(set->last_tab, 2);
+    CHECK_INT(set->changes, changes);
+    CHECK_STR(fake.log, "deitrix: start tab=DATA mode=none\n");
+    dx_app_step(&app);
+    hint = s->hint != NULL ? s->hint(s->st) : NULL;
+    if (hint == NULL) {
+        hint = DX_FRAME_HINT;
+    }
+    t = fake_find_text(DX_MODE_NOTICE);
+    CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 220);
+    CHECK(fake_find_text(hint) == NULL);
+    /* A step with no event keeps it. */
+    dx_app_step(&app);
+    CHECK(app.notice != NULL);
+    /* The first event ends it. */
+    dx_app_route(&app, &back);
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK(app.notice == NULL);
+    CHECK(fake_find_text(DX_MODE_NOTICE) == NULL);
+    CHECK(fake_find_text(hint) != NULL);
+}
+
+TEST(start_tab_position_past_the_last_tab)
+{
+    dx_app_t app;
+    dx_settings_t *set;
+    uint32_t changes;
+
+    probe_start(&app);
+    dx_content_load();
+    dx_content_load_saves(100);
+    set = dx_content_settings();
+    dx_settings_set_tab(set, 1);
+    changes = set->changes;
+    fake.log[0] = '\0';
+    fake.mode = 4;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 1);
+    CHECK(app.notice == NULL);
+    CHECK_INT(set->last_tab, 1);
+    CHECK_INT(set->changes, changes);
+    CHECK_STR(fake.log, "deitrix: start tab=BBB mode=4\n");
 }

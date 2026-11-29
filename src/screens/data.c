@@ -68,7 +68,7 @@ void dx_data_log_reset(void)
  * change the tab; BACK is ignored, which plays no tone for a repeat. */
 static unsigned swallow(const dx_ui_event_t *ev)
 {
-    return ev->type == DX_UI_LEFT ? DX_UI_HANDLED : DX_UI_IGNORED;
+    return ev->type == DX_UI_PAGE_PREV ? DX_UI_HANDLED : DX_UI_IGNORED;
 }
 
 static const dx_notes_t *notes(void)
@@ -159,7 +159,7 @@ static unsigned note_event(const dx_ui_event_t *ev)
         data.open = 0;
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
-    if (ev->type == DX_UI_RIGHT) {
+    if (ev->type == DX_UI_PAGE_NEXT) {
         return DX_UI_HANDLED;
     }
     return dx_text_event(&data.text, ev);

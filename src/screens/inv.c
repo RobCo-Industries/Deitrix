@@ -149,7 +149,7 @@ static unsigned list_event(const dx_items_t *it, const dx_ui_event_t *ev)
     dx_list_t l;
     unsigned r;
 
-    if (ev->type == DX_UI_LEFT || ev->type == DX_UI_RIGHT) {
+    if (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT) {
         make_tabs(it, &t);
         r = dx_subtabs_event(&t, ev);
         if (r & DX_UI_HANDLED) {
@@ -207,7 +207,7 @@ static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
         dx_items_toggle_marked(it, s.detail);
         log_line("marked=", NULL, item->marked);
         return DX_UI_HANDLED | DX_UI_DIRTY;
-    case DX_UI_RIGHT:
+    case DX_UI_PAGE_NEXT:
         /* Handled, so it cannot change the tab from the detail. */
         return DX_UI_HANDLED;
     default:
@@ -309,7 +309,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
         clamp(it);
         r = s.detail >= 0 ? detail_event(it, ev) : list_event(it, ev);
     }
-    if (!logged && !(r == DX_UI_IGNORED && (ev->type == DX_UI_LEFT || ev->type == DX_UI_RIGHT))) {
+    if (!logged && !(r == DX_UI_IGNORED && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT))) {
         /* A key that changed nothing. A test waits for this line to
          * know the frame before it is on screen. LEFT or RIGHT that the
          * shell turns into a tab change logs the tab instead. */

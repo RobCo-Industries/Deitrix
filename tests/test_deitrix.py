@@ -61,6 +61,8 @@ def test_first_screen(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert tabs(vm) == [], vm.serial
+        assert controls.START_LINE.findall(vm.serial) == [("STAT", "absent")], vm.serial
+        assert vm.serial.index("deitrix: start ") < vm.serial.index("deitrix: ready"), vm.serial
         golden(screenshot(vm, tmp_path), "stat")
         rom_running(vm)
         no_exception(vm)

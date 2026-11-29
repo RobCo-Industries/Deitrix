@@ -124,6 +124,7 @@ def test_setting_survives_a_reboot(board, kernel_image, card, need_mtools):
                                 r"station=1", l) for l in load_lines(vm)), vm.serial
         # The first frame is RADIO's: no tab line, since no tab changed.
         assert TAB_LINE.findall(vm.serial) == [], vm.serial
+        assert controls.START_LINE.findall(vm.serial) == [("RADIO", "absent")], vm.serial
         controls.to_tab(vm, "STAT")
         wait_line(vm, "deitrix: tab=STAT")
         no_exception(vm)

@@ -65,6 +65,13 @@ uint32_t dx_plat_fg(void)
     return pip_gfx_info(&gi) == 0 ? gi.fg_default : FALLBACK_FG;
 }
 
+/* Pip-OS up to ABI 1.6 has no mode selector and no call that reads
+ * one, so this calls nothing. */
+int dx_plat_mode(void)
+{
+    return DX_MODE_ABSENT;
+}
+
 int dx_plat_time(uint32_t *unix_seconds)
 {
     return pip_get_time(unix_seconds) == 0;

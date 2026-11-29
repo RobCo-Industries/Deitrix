@@ -18,7 +18,7 @@ static void start(dx_app_t *app)
 TEST(tap_gives_one_ui_event_per_control)
 {
     static const int want[FAKE_CONTROLS] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT, DX_UI_SELECT, DX_UI_BACK,
+        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK,
     };
     int c;
 
@@ -126,7 +126,30 @@ TEST(raw_dial_keeps_its_signed_detents)
     CHECK(dx_plat_wait(&ev, 0));
     CHECK(dx_ui_translate(&ev, &ui));
     CHECK_INT(ui.type, DX_UI_DIAL);
-    CHECK_INT(ui.delta, -7);
+    CHECK_INT(ui.value, -7);
+}
+
+TEST(mode_is_absent_after_reset)
+{
+    fake_reset();
+    CHECK_INT(fake.mode_reads, 0);
+    CHECK_INT(dx_plat_mode(), DX_MODE_ABSENT);
+    CHECK_INT(fake.mode_reads, 1);
+}
+
+TEST(fake_mode_queues_one_event)
+{
+    dx_event_t ev;
+    dx_ui_event_t ui;
+
+    fake_reset();
+    CHECK_INT(fake_mode(3), 1);
+    CHECK_INT(dx_plat_mode(), 3);
+    CHECK_INT(fake.event_count, 1);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK(dx_ui_translate(&ev, &ui));
+    CHECK_INT(ui.type, DX_UI_MODE);
+    CHECK_INT(ui.value, 3);
 }
 
 TEST(burst_fills_the_queue)

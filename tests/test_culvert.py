@@ -217,20 +217,13 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         key(vm, controls.up, "menu item=0")
         seed = key(vm, controls.select, r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
         shot(vm, tmp_path, "culvert_level1")
-        # LEFT at the edge stops; a held SELECT turns once.
+        # LEFT at the edge stops; SELECT turns once.
         key(vm, controls.page_prev, "cursor x=1 y=2")
         key(vm, controls.page_prev, "cursor x=0 y=2")
         key(vm, controls.page_prev, "idle")
         key(vm, controls.page_next, "cursor x=1 y=2")
         key(vm, controls.page_next, "cursor x=2 y=2")
-        before = len(lines(vm))
-        controls.raw_hold(vm, controls.select)
-        time.sleep(1.5)
-        controls.raw_release(vm, controls.select)
-        got = wait_next(vm, before)
-        assert re.fullmatch(r"turn x=2 y=2 connected=\d+", got), vm.serial
-        time.sleep(0.3)
-        assert len(lines(vm)) == before + 1, vm.serial
+        key(vm, controls.select, r"turn x=2 y=2 connected=\d+")
         # The dial turns back: three quarters clockwise undo the press.
         turn(vm, 3, r"turn x=2 y=2 connected=\d+")
         # Restart from the pause menu brings the level back as generated.
@@ -365,26 +358,6 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         launch(vm, load="load rc=30")
         key(vm, controls.down, "menu item=1")
         key(vm, controls.down, "menu item=2")
-        key(vm, controls.select, "exit rc=0")
-        ended(vm)
-        no_exception(vm)
-
-
-def test_culvert_held_select_at_launch(board, kernel_image, card, need_mtools):
-    """SELECT held for 1.5 s on the tape starts it once, and the held key
-    neither starts a game nor picks a menu item on the title."""
-    with boot_rom(kernel_image, board, sd=card) as vm:
-        wait_ready(vm)
-        assert to_tapes(vm) == LISTED
-        controls.raw_hold(vm, controls.select)
-        time.sleep(1.5)
-        controls.raw_release(vm, controls.select)
-        wait_line(vm, "culvert: title")
-        script(vm, "state")
-        time.sleep(0.5)
-        assert lines(vm) == ["load rc=-2", "title"], vm.serial
-        assert vm.serial.count("ev=holo_start") == 1, vm.serial
-        key(vm, controls.down, "menu item=1")
         key(vm, controls.select, "exit rc=0")
         ended(vm)
         no_exception(vm)

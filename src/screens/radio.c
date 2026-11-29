@@ -154,7 +154,7 @@ static int volume_step(int v, int up)
 static unsigned volume_key(const dx_ui_event_t *ev)
 {
     dx_settings_t *st = dx_content_settings();
-    int v = volume_step(st->volume, ev->type == DX_UI_RIGHT);
+    int v = volume_step(st->volume, ev->type == DX_UI_PAGE_NEXT);
 
     if (!dx_settings_set_volume(st, v)) {
         log_line("refused volume=", st->volume);
@@ -186,7 +186,7 @@ static unsigned sound_toggle(const dx_ui_event_t *ev)
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
     const dx_radio_t *r = dx_content_radio();
-    int lr = ev->type == DX_UI_LEFT || ev->type == DX_UI_RIGHT;
+    int lr = ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT;
     unsigned res = DX_UI_IGNORED;
 
     (void)st;

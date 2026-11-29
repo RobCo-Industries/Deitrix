@@ -74,6 +74,7 @@ void fake_reset(void)
         fake.levels[i] = 100;
     }
     fake.rate = DX_RATE_LO;
+    fake.mode = DX_MODE_ABSENT;
     for (int i = 0; i < FAKE_HANDLES; i++) {
         fake.handle_file[i] = -1;
     }
@@ -118,6 +119,13 @@ int fake_burst(void)
         n += fake_tap(FAKE_UP);
     }
     return n;
+}
+
+int fake_mode(int position)
+{
+    fake.mode = position;
+    fake_push(DX_EV_MODE, 0, position);
+    return 1;
 }
 
 int fake_raw_dial(int32_t detents)
@@ -860,7 +868,16 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
     fake.au_wait = 0;
     fake.ticks += fake.launch_draw_ms;
     fake.holo_events |= fake.launch_events;
+    if (fake.launch_mode_on) {
+        fake.mode = fake.launch_mode;
+    }
     return fake.launch_rc;
+}
+
+int dx_plat_mode(void)
+{
+    fake.mode_reads++;
+    return fake.mode;
 }
 
 /* Moves the voice to fake.ticks: a waiting sample takes over at the end. */

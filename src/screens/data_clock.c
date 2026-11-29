@@ -113,13 +113,13 @@ static unsigned setter_event(const dx_ui_event_t *ev)
         dx_dt_step(&clk.edit, clk.field, ev->type == DX_UI_UP ? 1 : -1);
         clk.message = NULL;
         return DX_UI_HANDLED | DX_UI_DIRTY;
-    case DX_UI_RIGHT:
+    case DX_UI_PAGE_NEXT:
         if (clk.field + 1 < DX_DT_FIELDS) {
             clk.field++;
             return DX_UI_HANDLED | DX_UI_DIRTY;
         }
         return DX_UI_HANDLED;
-    case DX_UI_LEFT:
+    case DX_UI_PAGE_PREV:
         if (clk.field > 0) {
             clk.field--;
             return DX_UI_HANDLED | DX_UI_DIRTY;

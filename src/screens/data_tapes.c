@@ -269,7 +269,8 @@ static unsigned launch(void)
     tapes.result = result_text(rc, kind);
     /* The back buffer holds what the tape drew: the frame redraws all. */
     dx_data_log_reset();
-    return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
+    /* The mode selector may have moved while the tape ran. */
+    return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_RESYNC | sounded;
 }
 
 unsigned dx_data_tapes_event(const dx_ui_event_t *ev)

@@ -65,7 +65,7 @@ static void key(int type)
     fake_clear_draws();
 
     if (type == DX_UI_DIAL) {
-        ev.delta = 1;
+        ev.value = 1;
     }
     dx_app_route(&app, &ev);
     dx_app_step(&app);
@@ -203,7 +203,7 @@ TEST(detail_and_back)
 {
     const fake_text_t *t;
     int i;
-    static const int backs[2] = { DX_UI_BACK, DX_UI_LEFT };
+    static const int backs[2] = { DX_UI_BACK, DX_UI_PAGE_PREV };
 
     for (i = 0; i < 2; i++) {
         boot(SAMPLE);
@@ -224,7 +224,7 @@ TEST(detail_and_back)
          * handled, the rest deny. */
         fake.tone_count = 0;
         fake.log[0] = '\0';
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
         key(DX_UI_UP);
         key(DX_UI_DOWN);
         key(DX_UI_SELECT);
@@ -244,7 +244,7 @@ TEST(sub_tabs_and_neighbours)
     boot(SAMPLE);
     to_map();
     key(DX_UI_DOWN);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
@@ -252,7 +252,7 @@ TEST(sub_tabs_and_neighbours)
     /* RIGHT on the last sub-tab: RADIO. Back by the dial: this card has
      * no stations, so RADIO's cursor is on Volume and takes LEFT.
      * Back on MAP: WORLD and its place. */
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP + 1);
     fake.log[0] = '\0';
     dial(-1);
@@ -263,9 +263,9 @@ TEST(sub_tabs_and_neighbours)
     key(DX_UI_UP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
     /* LEFT to LOCAL, its place kept, then LEFT to DATA. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP - 1);
 }
 
@@ -301,7 +301,7 @@ TEST(one_map_one_place)
     key(DX_UI_DOWN);
     CHECK_INT(fake.tone_count, 2);
     CHECK_INT(fake.tones[1][0], DENY_HZ);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP + 1);
 }
 
@@ -355,7 +355,7 @@ static void empty_case(const char *file, const char *reason)
     key(DX_UI_BACK);
     CHECK_INT(fake.tone_count, 4);
     CHECK_INT(app.tab, TAB_MAP);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP + 1);
 }
 
@@ -437,7 +437,7 @@ TEST(limits_inside_body)
         CHECK_STR(last_view(), sub == 0 ? "deitrix: map shows LOCAL place=1"
                                         : "deitrix: map shows WORLD place=1");
         CHECK(strlen(hint()) <= DX_HINT_MAX);
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
     }
 }
 
@@ -453,7 +453,7 @@ TEST(hints_fit)
         key(DX_UI_SELECT);
         CHECK(strlen(hint()) <= DX_HINT_MAX);
         key(DX_UI_BACK);
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
         CHECK(strlen(hint()) <= DX_HINT_MAX);
     }
 }
@@ -488,7 +488,7 @@ static void held(dx_app_t *a, int type, int repeats)
  * stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const int backs[2] = { DX_UI_LEFT, DX_UI_BACK };
+    static const int backs[2] = { DX_UI_PAGE_PREV, DX_UI_BACK };
     int i, n;
 
     for (i = 0; i < 2; i++) {
