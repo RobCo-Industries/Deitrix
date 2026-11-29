@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- `test_data_tapes` checks the radio's stop by the kernel's `t_ms`: the stop is no later than the first other sound after LINETEST ends. The kernel prints audio markers from its poll, so the marker could land after the ROM's `data tape rc=42` line on a busy host.
 - RADIO has sound levels on Pip-OS 1.6: SELECT on the Volume row opens a view with Radio tunes, Effects, Recordings and Games, in steps of 5. Each step applies at once and plays its tone at the new level. The autosave asks Pip-OS to store the master and the levels in `PIPOS.SET`, and once at start when the saved master differs from the kernel's. The Volume row's hint changes, so `radio_volume.png` and `radio_empty.png` move. An older Pip-OS shows no view.
 - Deitrix tells Pip-OS the kind of each sound on ABI 1.6: a tune is radio, a recorded station is a recording, and every other sound is an effect. Pip-OS plays each kind at its own level. Every platform call that starts a sound takes a kind. At start Deitrix reads the master with `sound_level` and sets nothing. On an older Pip-OS it behaves as before.
 - `make check-workflows` runs RobCo-Core's workflow guard on `.github/workflows/`. `check-pins` runs it first, so CI runs it too.

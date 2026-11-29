@@ -36,6 +36,7 @@ TAPES_LINE = serial_line(r"deitrix: data tapes sel=(\d+) top=(\d+) count=(-?\d+)
 TAPE_RC = serial_line(r"deitrix: data tape rc=(-?\d+)")
 SHOWN = serial_line(r"deitrix: radio shows (.*?)")
 RADIO_KEY = serial_line(r"deitrix: radio (station=\d+|off)")
+AUDIO_T = serial_line(r"@RC stage=pipos ev=audio op=(\w+) .*?t_ms=(\d+).*?")
 SAMPLE_NOTES = ["GARDEN01.TXT", "RECIPE01.TXT", "SHOP01.TXT", "WALK01.TXT"]
 
 
@@ -160,6 +161,18 @@ def test_data_no_tapes(board, kernel_image, card, tmp_path, need_mtools):
         no_exception(vm)
 
 
+def wait_audio_after(vm, at, want):
+    """Waits for the first audio marker after offset `at` whose op passes
+    `want`. Returns (op, t_ms)."""
+    deadline = time.monotonic() + TIMEOUT
+    while True:
+        for m in AUDIO_T.finditer(vm.serial, at):
+            if want(m[1]):
+                return m[1], int(m[2])
+        assert time.monotonic() < deadline, vm.serial[at:]
+        time.sleep(0.05)
+
+
 def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
     add_tapes(card, tapes, ["linetest", "fault"])
     with boot_rom(kernel_image, board, sd=card) as vm:
@@ -178,7 +191,7 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         wait_line(vm, 'linetest: ready args ""')
         # The ROM stops the radio just before the launch. The kernel
         # prints the stop marker from its audio poll, which can come
-        # after holo_start, so the marker is checked once the tape ends.
+        # after holo_start, so the test reads it by time once the tape ends.
         # test_data.c checks that the stop comes before the call.
         start = vm.serial.index("ev=holo_start", mark)
         assert "deitrix: data launch LINETEST.HTP" in vm.serial[mark:start], vm.serial
@@ -188,8 +201,16 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "2", "Tape ended, status 42.")
         assert TAPE_RC.findall(vm.serial)[-1] == "42", vm.serial
-        assert "op=stop" in vm.serial[mark:vm.serial.index("deitrix: data tape rc=42")], \
-            vm.serial[mark:]
+        # The ROM stops the radio before the launch, and the tape-stop
+        # sound plays after the return. The kernel prints audio markers
+        # from its poll, so the stop marker can land after holo_exit or
+        # after the ROM's rc line. The test reads the kernel's t_ms
+        # instead: the stop comes no later than the first other sound
+        # after the tape's end. LINETEST plays no sound.
+        stop = wait_audio_after(vm, mark, lambda op: op == "stop")
+        ended = vm.serial.index("ev=holo_exit", mark)
+        after_end = wait_audio_after(vm, ended, lambda op: op != "stop")
+        assert stop[1] <= after_end[1], (stop, after_end, vm.serial[mark:])
         golden(settled(vm, tmp_path), "data_tapes_status")
         # The radio did not start again.
         after = vm.serial[vm.serial.index("deitrix: data tape rc=42"):]
