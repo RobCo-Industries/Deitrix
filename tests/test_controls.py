@@ -1,0 +1,135 @@
+"""controls: the verbs send the commands they name, without QEMU.
+
+A fake VM records each command and plays the ROM: a dial event appends
+the tab line of the tab the turn lands on.
+"""
+
+import pytest
+
+import controls
+
+READY = "deitrix: load DEITRIX.SAV ok tab={n} volume=5 sound=1 station=0\r\ndeitrix: ready\r\n"
+
+
+class Reply:
+    status = "ok"
+    lines = []
+
+
+class FakeVM:
+    def __init__(self, serial="", tabs=controls.TABS, lands=None):
+        self.serial = serial
+        self.sent = []
+        self.typed = []
+        self.tabs = tabs
+        self.lands = lands
+
+    def script(self, command, timeout=None):
+        self.sent.append(command)
+        if command.startswith("dial ") and self.lands is not False:
+            here = controls.current_tab(self, self.tabs)
+            name = self.lands or self.tabs[
+                (self.tabs.index(here) + int(command.split()[1])) % len(self.tabs)]
+            self.serial += f"deitrix: tab={name}\r\n"
+        return Reply()
+
+    def send(self, text):
+        self.typed.append(text)
+
+
+def booted(n=0, more="", **kw):
+    return FakeVM(READY.format(n=n) + more, **kw)
+
+
+def test_to_tab_takes_the_short_way():
+    for name, command in (("INV", "dial 1"), ("DATA", "dial 2"),
+                          ("MAP", "dial -2"), ("RADIO", "dial -1")):
+        vm = booted()
+        controls.to_tab(vm, name, timeout=0.5)
+        assert vm.sent == [command], name
+
+
+def test_to_tab_on_the_current_tab_sends_nothing():
+    vm = booted()
+    controls.to_tab(vm, "STAT", timeout=0.5)
+    assert vm.sent == []
+
+
+def test_to_tab_reads_the_load_line():
+    vm = booted(n=4)
+    controls.to_tab(vm, "STAT", timeout=0.5)
+    assert vm.sent == ["dial 1"]
+
+
+def test_last_tab_line_wins():
+    vm = booted(more="deitrix: tab=INV\r\ndeitrix: tab=MAP\r\n")
+    assert controls.current_tab(vm) == "MAP"
+    controls.to_tab(vm, "RADIO", timeout=0.5)
+    assert vm.sent == ["dial 1"]
+
+
+def test_cut_tab_line_does_not_count():
+    vm = booted(more="deitrix: tab=INV\r\ndeitrix: tab=DA")
+    assert controls.current_tab(vm) == "INV"
+
+
+def test_to_tab_fails_on_another_tab():
+    vm = booted(lands="MAP")
+    with pytest.raises(AssertionError):
+        controls.to_tab(vm, "INV", timeout=0.5)
+
+
+def test_to_tab_needs_the_ready_line():
+    vm = FakeVM("deitrix: load DEITRIX.SAV ok tab=0 volume=5 sound=1 station=0\r\n")
+    with pytest.raises(AssertionError):
+        controls.to_tab(vm, "INV", timeout=0.5)
+    assert vm.sent == []
+
+
+def test_to_tab_rejects_an_unknown_name():
+    # Before it reads the log: an empty log raises ValueError too.
+    for vm in (booted(), FakeVM()):
+        with pytest.raises(ValueError):
+            controls.to_tab(vm, "NOPE", timeout=0.5)
+        assert vm.sent == []
+
+
+def test_to_tab_uses_the_given_tabs():
+    gallery = ("LIST", "TEXT", "BAR", "KV", "TABS", "ICON", "FONT")
+    vm = booted(tabs=gallery)
+    controls.to_tab(vm, "TABS", tabs=gallery, timeout=0.5)
+    assert vm.sent == ["dial -3"]
+
+
+def test_verbs_send_a_press_and_a_release():
+    for verb, key in ((controls.up, "up"), (controls.down, "down"),
+                      (controls.select, "select"), (controls.back, "back"),
+                      (controls.page_prev, "left"), (controls.page_next, "right")):
+        vm = booted()
+        verb(vm)
+        assert vm.sent == [f"key {key} 1", f"key {key} 0"], verb.__name__
+    vm = booted()
+    controls.down(vm, 3)
+    assert vm.sent == ["key down 1", "key down 0"] * 3
+
+
+def test_raw_hold_and_release():
+    vm = booted()
+    controls.raw_hold(vm, controls.up)
+    assert vm.sent == ["key up 1"]
+    controls.raw_release(vm, controls.up)
+    assert vm.sent == ["key up 1", "key up 0"]
+    with pytest.raises(ValueError):
+        controls.raw_hold(vm, "up")
+    with pytest.raises(ValueError):
+        controls.raw_release(vm, controls.to_tab)
+
+
+def test_raw_dial_push_and_console():
+    vm = booted(lands=False)
+    controls.raw_dial(vm, -7)
+    assert vm.sent == ["dial -7"]
+    controls.raw_dial_push(vm)
+    assert vm.sent[1:] == ["key dial_push 1", "key dial_push 0"]
+    controls.raw_console(vm, "\x7f")
+    assert vm.typed == ["\x7f"]
