@@ -12,5 +12,5 @@ TITLE     := Culvert
 VERSION   := 1.0.0
 ICON      := icon.pbm
 ABI       := 1.4
-SRCS      := main.c game.c logic.c draw.c
+SRCS      := main.c game.c logic.c draw.c input.c
 include $(PIPOS_SDK)/pipos-app.mk

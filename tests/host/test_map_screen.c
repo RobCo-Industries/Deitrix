@@ -469,32 +469,42 @@ TEST(zz_no_leaks)
     CHECK_INT(fake_live_blocks(), 0);
 }
 
+/* A held key through the shell: one fresh event, then `repeats`
+ * repeats, each routed, then one step. */
+static void held(dx_app_t *a, int type, int repeats)
+{
+    dx_ui_event_t ev = { type, 0, 0 };
+    int i;
+
+    for (i = 0; i <= repeats; i++) {
+        ev.repeat = i > 0;
+        dx_app_route(a, &ev);
+        dx_app_step(a);
+    }
+}
+
 /* The held-key rule through the shell: a held SELECT opens the detail
  * once, a held LEFT or BACK closes it once, and the map and the tab
  * stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const uint32_t backs[2] = { DX_BTN_LEFT, DX_BTN_BACK };
+    static const int backs[2] = { DX_UI_LEFT, DX_UI_BACK };
     int i, n;
 
     for (i = 0; i < 2; i++) {
         boot(SAMPLE);
         to_map();
         fake.log[0] = '\0';
-        for (n = fake_hold(DX_BTN_SELECT, 12); n > 0; n--) {
-            dx_app_step(&app);
-        }
+        held(&app, DX_UI_SELECT, 12);
         CHECK_STR(last_view(), "deitrix: map detail LOCAL place=0");
         CHECK(strstr(fake.log, "detail LOCAL place=0") ==
               strstr(fake.log, "detail LOCAL"));
-        for (n = fake_hold(backs[i], 12); n > 0; n--) {
-            dx_app_step(&app);
-        }
+        held(&app, backs[i], 12);
         CHECK_INT(app.tab, TAB_MAP);
         CHECK_STR(last_view(), "deitrix: map shows LOCAL place=0");
         /* The next fresh LEFT acts again: LOCAL is the first map, so
          * the shell changes the tab. */
-        for (n = fake_hold(DX_BTN_LEFT, 0); n > 0; n--) {
+        for (n = fake_tap(FAKE_PAGE_PREV); n > 0; n--) {
             dx_app_step(&app);
         }
         CHECK_INT(app.tab, TAB_MAP - 1);

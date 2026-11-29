@@ -47,7 +47,7 @@ TEST(many_tabs_shrink_the_pad)
     static const char *const seven[] = { "LIST", "TEXT", "BAR", "KV", "TABS", "ICON", "FONT" };
     int pad = dx_frame_tab_pad(seven, 7);
 
-    /* The gallery's seven tabs keep their full names and a 4 px pad. */
+    /* Seven short labels keep their full names with a 4 px pad. */
     CHECK_EQ(dx_frame_tab_cut(seven, 7), 5);
     CHECK_EQ(pad, 4);
     CHECK(dx_frame_tab_x(seven, 7, 6) + dx_text_width("FONT", 1) + pad <= DX_TAB_RIGHT);

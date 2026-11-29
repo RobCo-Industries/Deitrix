@@ -313,12 +313,6 @@ TEST(mark_back_and_summary)
 }
 
 /* Through the app shell: routing, sounds and the tab change. */
-static void push_key(uint32_t btn)
-{
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_RELEASE);
-}
-
 static void steps(dx_app_t *app, int n)
 {
     while (n-- > 0) {
@@ -326,19 +320,40 @@ static void steps(dx_app_t *app, int n)
     }
 }
 
+/* One UI event routed through the shell, then one step. */
+static void route(dx_app_t *app, int type, int repeat)
+{
+    dx_ui_event_t ev = { type, repeat, 0 };
+
+    dx_app_route(app, &ev);
+    dx_app_step(app);
+}
+
+/* A held key: one fresh event, then `repeats` repeats. */
+static void held(dx_app_t *app, int type, int repeats)
+{
+    int i;
+
+    route(app, type, 0);
+    for (i = 0; i < repeats; i++) {
+        route(app, type, 1);
+    }
+}
+
 TEST(shell_routing_and_leave)
 {
     dx_app_t app;
     int tones;
+    int n;
 
     load(SMALL);
     CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
     dx_app_set_tab(&app, TAB_INV);
-    push_key(DX_BTN_DOWN);
-    push_key(DX_BTN_SELECT);
-    push_key(DX_BTN_RIGHT);  /* stays in the detail */
-    push_key(DX_BTN_UP);
-    steps(&app, 9);
+    n = fake_tap(FAKE_DOWN);
+    n += fake_tap(FAKE_SELECT);
+    n += fake_tap(FAKE_PAGE_NEXT); /* stays in the detail */
+    n += fake_tap(FAKE_UP);
+    steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: inv open=rope\ndeitrix: inv idle\n"
                            "deitrix: inv count=21\n") != NULL);
@@ -346,26 +361,23 @@ TEST(shell_routing_and_leave)
     /* A refused press denies with a tone; a refused repeat is silent. */
     dx_items_set_count(dx_content_items(), 1, 999);
     tones = fake.tone_count;
-    push_key(DX_BTN_UP);
-    steps(&app, 2);
+    steps(&app, fake_tap(FAKE_UP));
     CHECK_INT(fake.tone_count, tones + 1);
-    fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_REPEAT);
-    steps(&app, 1);
+    route(&app, DX_UI_UP, 1);
     CHECK_INT(fake.tone_count, tones + 1);
     /* The dial leaves from the detail; the way back shows the list at
      * the same category and row. */
-    fake_push(DX_EV_DIAL, 0, 1);
-    fake_push(DX_EV_DIAL, 0, -1);
+    n = fake_tab(&app, TAB_INV + 1);
+    n += fake_tab(&app, TAB_INV);
     fake_clear_draws();
-    steps(&app, 3);
+    steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
     CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
     CHECK(fake_find_text("999 m") != NULL);
     CHECK_INT(fake_find_text("Rope")->bg, fake.theme.fg);
     /* LEFT at the first category changes the tab. */
-    push_key(DX_BTN_LEFT);
-    steps(&app, 2);
+    steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, 0);
 }
 
@@ -457,7 +469,7 @@ TEST(limits_stay_inside_the_body)
  * tab stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const uint32_t backs[2] = { DX_BTN_LEFT, DX_BTN_BACK };
+    static const int backs[2] = { DX_UI_LEFT, DX_UI_BACK };
     dx_app_t app;
     int i;
 
@@ -466,17 +478,17 @@ TEST(held_keys_open_and_close_once)
         CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
         dx_app_set_tab(&app, TAB_INV);
         dx_app_step(&app);
-        steps(&app, fake_hold(DX_BTN_RIGHT, 0));
+        steps(&app, fake_tap(FAKE_PAGE_NEXT));
         fake.log[0] = '\0';
-        steps(&app, fake_hold(DX_BTN_SELECT, 12));
+        held(&app, DX_UI_SELECT, 12);
         CHECK_STR(fake.log, "deitrix: inv open=bread\n");
         fake.log[0] = '\0';
-        steps(&app, fake_hold(backs[i], 12));
+        held(&app, backs[i], 12);
         CHECK_INT(app.tab, TAB_INV);
         CHECK_STR(fake.log, "deitrix: inv back row=0\n");
         CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
         /* The next fresh press acts again: FOOD to TOOLS. */
-        steps(&app, fake_hold(DX_BTN_LEFT, 0));
+        steps(&app, fake_tap(FAKE_PAGE_PREV));
         CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
         CHECK_INT(app.tab, TAB_INV);
     }

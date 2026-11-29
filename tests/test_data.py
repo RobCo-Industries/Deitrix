@@ -24,8 +24,9 @@ import pytest
 from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
 from test_stat import count, key, quiet, settled, wait_count
-from pipos_testing import TIMEOUT, minimal_env, no_exception, press, screenshot, script
+from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot, script
 from conftest import serial_line
+import controls
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TAPES = {"linetest": "LINETEST.HTP", "fault": "FAULT.HTP"}
@@ -57,11 +58,11 @@ def holo_files(target):
     return [line.rsplit("/", 1)[-1] for line in out.stdout.split() if line]
 
 
-def to_data(vm, dial="dial 2"):
-    """To DATA with the dial: two detents from STAT by default."""
+def to_data(vm):
+    """To DATA with the dial."""
     before = count(vm, NOTES)
     n = len(tabs(vm))
-    script(vm, dial)
+    controls.to_tab(vm, "DATA")
     assert wait_tabs(vm, n + 1)[-1] == "DATA", vm.serial
     return wait_count(vm, NOTES, before + 1)[-1]
 
@@ -72,38 +73,38 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         assert to_data(vm) == ("0", "0", "4")
         golden(settled(vm, tmp_path), "data_notes")
         # UP at the top and Back at the top level do nothing.
-        press(vm, "up")
-        press(vm, "back")
+        controls.up(vm)
+        controls.back(vm)
         quiet(vm, NOTES)
         for i in range(1, 4):
-            assert key(vm, "down", NOTES) == (str(i), "0", "4")
-        press(vm, "down")
+            assert key(vm, controls.down, NOTES) == (str(i), "0", "4")
+        controls.down(vm)
         quiet(vm, NOTES)
-        assert key(vm, "up", NOTES) == ("2", "0", "4")
+        assert key(vm, controls.up, NOTES) == ("2", "0", "4")
 
         # SELECT opens SHOP01; RIGHT, UP and DOWN stay in it.
-        name, top, lines, cut = key(vm, "select", NOTE)
+        name, top, lines, cut = key(vm, controls.select, NOTE)
         assert (name, top, cut) == ("SHOP01.TXT", "0", ""), vm.serial
         golden(settled(vm, tmp_path), "data_note")
-        for k in ("right", "up", "down"):
-            press(vm, k)
+        for k in (controls.page_next, controls.up, controls.down):
+            k(vm)
         quiet(vm, NOTES)
         assert tabs(vm) == ["DATA"], vm.serial
         # LEFT goes back with the same note selected.
-        assert key(vm, "left", NOTES) == ("2", "0", "4")
+        assert key(vm, controls.page_prev, NOTES) == ("2", "0", "4")
         # So does the Back button.
-        key(vm, "select", NOTE)
-        assert key(vm, "back", NOTES) == ("2", "0", "4")
+        key(vm, controls.select, NOTE)
+        assert key(vm, controls.back, NOTES) == ("2", "0", "4")
         # The dial leaves with a note open; the return shows the list.
-        key(vm, "select", NOTE)
-        script(vm, "dial 1")
+        key(vm, controls.select, NOTE)
+        controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, 2) == ["DATA", "MAP"], vm.serial
         before = count(vm, NOTES)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 3) == ["DATA", "MAP", "DATA"], vm.serial
         assert wait_count(vm, NOTES, before + 1)[-1] == ("2", "0", "4")
         # LEFT on NOTES goes to INV.
-        press(vm, "left")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 4)[-1] == "INV", vm.serial
         no_exception(vm)
 
@@ -115,7 +116,7 @@ def test_data_no_notes(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         assert to_data(vm) == ("0", "0", "0")
         golden(settled(vm, tmp_path), "data_notes_empty")
-        press(vm, "select")
+        controls.select(vm)
         quiet(vm, NOTE)
         no_exception(vm)
 
@@ -144,10 +145,10 @@ def add_tapes(card, tapes, names):
         mtools("mcopy", "-o", "-i", target, str(tapes[name]), f"::PIPBOY/HOLO/{TAPES[name]}")
 
 
-def to_tapes(vm, dial="dial 2"):
-    to_data(vm, dial)
+def to_tapes(vm):
+    to_data(vm)
     before = count(vm, TAPES_LINE)
-    press(vm, "right")
+    controls.page_next(vm)
     return wait_count(vm, TAPES_LINE, before + 1)[-1]
 
 
@@ -156,7 +157,7 @@ def test_data_no_tapes(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == ("0", "0", "0", "")
         golden(settled(vm, tmp_path), "data_tapes_empty")
-        press(vm, "select")
+        controls.select(vm)
         quiet(vm, TAPE_RC)
         no_exception(vm)
 
@@ -178,16 +179,16 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         # The radio plays first: RADIO is one detent back from STAT.
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         wait_line(vm, "deitrix: tab=RADIO")
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio station=1")
-        assert to_tapes(vm, "dial 3") == ("0", "0", "2", "")
+        assert to_tapes(vm) == ("0", "0", "2", "")
         golden(settled(vm, tmp_path), "data_tapes")
 
         # LINETEST runs, draws, and ends with status 42 on SELECT.
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, 'linetest: ready args ""')
         # The ROM stops the radio just before the launch. The kernel
         # prints the stop marker from its audio poll, which can come
@@ -197,7 +198,7 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         assert "deitrix: data launch LINETEST.HTP" in vm.serial[mark:start], vm.serial
         assert TAPE_RC.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "2", "Tape ended, status 42.")
         assert TAPE_RC.findall(vm.serial)[-1] == "42", vm.serial
@@ -217,9 +218,9 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         assert "op=seq" not in after, after
 
         # FAULT is stopped by the kernel; the ROM goes on and redraws.
-        assert key(vm, "down", TAPES_LINE) == ("1", "0", "2", "")
+        assert key(vm, controls.down, TAPES_LINE) == ("1", "0", "2", "")
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("1", "0", "2", "Tape was stopped by the system.")
         assert "faulttest: fault now" in vm.serial, vm.serial
@@ -229,18 +230,18 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
         rom_running(vm)
 
         # The line goes when the selection moves.
-        assert key(vm, "up", TAPES_LINE) == ("0", "0", "2", "")
+        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         # RADIO shows nothing on air: "Radio off.", not a failure.
         launched = vm.serial.index("deitrix: data launch LINETEST.HTP")
         before = count(vm, SHOWN)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "RADIO")
         assert wait_count(vm, SHOWN, before + 1)[-1] == "Off", vm.serial
         assert "deitrix: radio shows Cannot play" not in vm.serial[launched:], vm.serial
         # The service agrees: SELECT on station 1 starts it again
         # instead of stopping it, and a second SELECT stops it.
-        assert key(vm, "select", RADIO_KEY) == "station=1", vm.serial
+        assert key(vm, controls.select, RADIO_KEY) == "station=1", vm.serial
         assert wait_count(vm, SHOWN, before + 2)[-1].startswith("Playing "), vm.serial
-        assert key(vm, "select", RADIO_KEY) == "off", vm.serial
+        assert key(vm, controls.select, RADIO_KEY) == "off", vm.serial
         assert wait_count(vm, SHOWN, before + 3)[-1] == "Off", vm.serial
         no_exception(vm)
 
@@ -251,10 +252,10 @@ RTC_DEVICE = ["-device", "ds1338,bus=i2c-bus.1,address=0x68"]
 SET_NOTE = "Time set."
 
 
-def to_clock(vm, dial="dial 2"):
-    to_tapes(vm, dial)
+def to_clock(vm):
+    to_tapes(vm)
     before = count(vm, CLOCK)
-    press(vm, "right")
+    controls.page_next(vm)
     return wait_count(vm, CLOCK, before + 1)[-1]
 
 
@@ -263,42 +264,42 @@ def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools
         wait_ready(vm)
         assert to_clock(vm) == ("none", "")
         golden(settled(vm, tmp_path), "data_clock_none")
-        for k in ("up", "down", "back"):
-            press(vm, k)
+        for k in (controls.up, controls.down, controls.back):
+            k(vm)
         quiet(vm, SETTER)
 
         # The setter starts at 2026-01-01 00:00 without a clock.
-        assert key(vm, "select", SETTER) == ("0", "2026-01-01 00:00", "")
+        assert key(vm, controls.select, SETTER) == ("0", "2026-01-01 00:00", "")
         # LEFT on the first field cancels.
-        assert key(vm, "left", CLOCK) == ("none", "")
+        assert key(vm, controls.page_prev, CLOCK) == ("none", "")
         # So does Back, from any field.
-        key(vm, "select", SETTER)
-        assert key(vm, "right", SETTER) == ("1", "2026-01-01 00:00", "")
-        assert key(vm, "up", SETTER) == ("1", "2026-02-01 00:00", "")
-        assert key(vm, "back", CLOCK) == ("none", "")
+        key(vm, controls.select, SETTER)
+        assert key(vm, controls.page_next, SETTER) == ("1", "2026-01-01 00:00", "")
+        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 00:00", "")
+        assert key(vm, controls.back, CLOCK) == ("none", "")
         assert "data set_time" not in vm.serial, vm.serial
 
         # A known state for the golden: month active, 2026-02-01 07:00.
-        key(vm, "select", SETTER)
-        for k in ("right", "right", "right"):
+        key(vm, controls.select, SETTER)
+        for k in (controls.page_next, controls.page_next, controls.page_next):
             key(vm, k, SETTER)
         for _ in range(7):
-            key(vm, "up", SETTER)
-        assert key(vm, "left", SETTER) == ("2", "2026-01-01 07:00", "")
-        key(vm, "left", SETTER)
-        assert key(vm, "up", SETTER) == ("1", "2026-02-01 07:00", "")
+            key(vm, controls.up, SETTER)
+        assert key(vm, controls.page_prev, SETTER) == ("2", "2026-01-01 07:00", "")
+        key(vm, controls.page_prev, SETTER)
+        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 07:00", "")
         golden(settled(vm, tmp_path), "data_setter")
         # RIGHT on the last field stays in the setter and in the tab.
         for field in ("2", "3", "4"):
-            assert key(vm, "right", SETTER)[0] == field
+            assert key(vm, controls.page_next, SETTER)[0] == field
         n = len(tabs(vm))
-        press(vm, "right")
+        controls.page_next(vm)
         quiet(vm, SETTER)
         assert len(tabs(vm)) == n, vm.serial
 
         # SELECT stores it: without a chip the clock runs from there.
         before = count(vm, CLOCK)
-        press(vm, "select")
+        controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]
         assert "deitrix: data set_time 1769929200 rc=0" in vm.serial, vm.serial
         assert re.fullmatch(r"07:00:0\d 2026-02-01 Sunday", when), when
@@ -318,11 +319,11 @@ def test_data_clock_with_rtc(board, kernel_image, card, tmp_path, need_mtools):
         assert re.fullmatch(r"09:30:\d\d 2026-11-23 Monday", when), when
         assert note == ""
         # The setter starts from the clock; one year up, then store.
-        assert key(vm, "select", SETTER)[1] in ("2026-11-23 09:30", "2026-11-23 09:31")
-        _, start, _ = key(vm, "up", SETTER)
+        assert key(vm, controls.select, SETTER)[1] in ("2026-11-23 09:30", "2026-11-23 09:31")
+        _, start, _ = key(vm, controls.up, SETTER)
         assert start.startswith("2027-11-23 09:3"), start
         before = count(vm, CLOCK)
-        press(vm, "select")
+        controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]
         assert note == SET_NOTE
         assert when.startswith(start[11:] + ":0") and when.endswith("2027-11-23 Tuesday"), when
@@ -342,13 +343,13 @@ HOLO_START = serial_line(r"[^\n]*\bev=holo_start name=(\S+)[^\n]*?")
 RTC_SET = serial_line(r"[^\n]*\bev=rtc_set[^\n]*?")
 
 
-def hold(vm, name):
+def hold(vm, verb):
     """Holds a key for HOLD_S, then waits until the DATA lines stop:
     repeats queued before the release still arrive."""
-    script(vm, f"key {name} 1")
+    controls.raw_hold(vm, verb)
     held = time.monotonic()
     time.sleep(HOLD_S)
-    script(vm, f"key {name} 0")
+    controls.raw_release(vm, verb)
     assert time.monotonic() - held >= HOLD_S
     seen = -1
     while count(vm, DATA_LINE) != seen:
@@ -361,7 +362,7 @@ def test_data_held_select_runs_a_tape_once(board, kernel_image, card, need_mtool
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert to_tapes(vm) == ("0", "0", "1", "")
-        hold(vm, "select")
+        hold(vm, controls.select)
         assert HOLO_START.findall(vm.serial) == ["FAULT.HTP"], vm.serial
         assert TAPE_RC.findall(vm.serial) == ["-14"], vm.serial
         assert TAPES_LINE.findall(vm.serial)[-1] == \
@@ -382,13 +383,13 @@ def test_data_tapes_failed_save(board, kernel_image, card, tmp_path, need_mtools
         wait_ready(vm)
         assert to_tapes(vm) == ("0", "0", "1", "")
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Save failed. SELECT again runs it.")
         assert "deitrix: save DEITRIX.SAV failed" in vm.serial, vm.serial
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape was stopped by the system.")
         assert HOLO_START.findall(vm.serial) == ["FAULT.HTP"], vm.serial
@@ -429,13 +430,13 @@ def test_data_tapes_save_gave_up(board, kernel_image, card, tmp_path, need_mtool
         quiet(vm, TAPES_LINE)
         assert count(vm, GAVE_UP) == 1, vm.serial
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Save failed. SELECT again runs it.")
         quiet(vm, TAPES_LINE)
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape was stopped by the system.")
         assert HOLO_START.findall(vm.serial) == ["FAULT.HTP"], vm.serial
@@ -448,7 +449,7 @@ def test_data_held_select_opens_the_setter_once(board, kernel_image, card, need_
         wait_ready(vm)
         assert to_clock(vm) == ("none", "")
         before = count(vm, CLOCK)
-        hold(vm, "select")
+        hold(vm, controls.select)
         # One setter line, no page line after it, and nothing stored.
         assert count(vm, SETTER) == 1, vm.serial
         assert count(vm, CLOCK) == before, vm.serial
@@ -506,7 +507,7 @@ def test_no_unsaved_mark_on_a_healthy_card(board, kernel_image, card, tmp_path, 
         start = time.monotonic()
         n = 0
         while time.monotonic() - start < MARK_S + 4:
-            script(vm, "dial 1")
+            controls.to_tab(vm, controls.TABS[(n + 1) % len(controls.TABS)])
             n += 1
             wait_tabs(vm, n)
             assert mark_pixels(vm, tmp_path) == 0

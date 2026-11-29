@@ -10,7 +10,7 @@
 
 #include "logic.h"
 
-/* Input, with the kernel's numbers. */
+/* The game's own inputs. input.c maps the kernel's events to them. */
 #define CV_EV_BUTTON  1
 #define CV_EV_DIAL    2
 #define CV_RELEASE    0

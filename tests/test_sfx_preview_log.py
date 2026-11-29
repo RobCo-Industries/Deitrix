@@ -24,7 +24,8 @@ import time
 
 import pytest
 
-from pipos_testing import TIMEOUT, no_exception, press, script
+from pipos_testing import TIMEOUT, no_exception
+import controls
 from test_boot_sound_log import CFG, CFG_PATH
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
@@ -53,16 +54,18 @@ def sounded(vm, what, act):
     time.sleep(GAP_S)
 
 
-def dial(vm, n, tab, count):
-    sounded(vm, f"dial {n}", lambda: script(vm, f"dial {n}"))
+def dial(vm, tab, count):
+    sounded(vm, f"to {tab}", lambda: controls.to_tab(vm, tab))
     assert wait_tabs(vm, count)[-1] == tab, vm.serial
 
 
-def keyed(vm, name, line):
+def keyed(vm, verb, line):
     """Taps a key, waits for the ROM's line and for a sound."""
+    name = verb.__name__
+
     def act():
         before = vm.serial.count(line)
-        press(vm, name)
+        verb(vm)
         wait_for(vm, f"no {line!r} after {name}", lambda: vm.serial.count(line) > before)
     sounded(vm, name, act)
 
@@ -82,38 +85,38 @@ def test_save_session_log(request, board, kernel_image, card, tmp_path, need_mto
         start = len(vm.serial)
         # The other four modes.
         for i, tab in enumerate(("INV", "DATA", "MAP", "RADIO"), 1):
-            dial(vm, 1, tab, i)
+            dial(vm, tab, i)
         time.sleep(GAP_S)
         # A station on and off. The radio blocks the UI sounds while it plays.
-        keyed(vm, "select", "deitrix: radio station=1")
+        keyed(vm, controls.select, "deitrix: radio station=1")
         time.sleep(STATION_S)
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio off")
         wait_for(vm, "no stop after the station", lambda: "op=stop" in vm.serial[mark:])
         time.sleep(GAP_S * 2)
         # Five rows down.
         for row in range(1, 6):
-            keyed(vm, "down", f"deitrix: radio row={row}")
+            keyed(vm, controls.down, f"deitrix: radio row={row}")
         time.sleep(GAP_S)
         # A sub-tab, SELECT and BACK on INV.
-        dial(vm, 2, "INV", 5)
-        keyed(vm, "right", "deitrix: inv cat=1")
-        keyed(vm, "select", "deitrix: inv open=")
-        keyed(vm, "back", "deitrix: inv back")
+        dial(vm, "INV", 5)
+        keyed(vm, controls.page_next, "deitrix: inv cat=1")
+        keyed(vm, controls.select, "deitrix: inv open=")
+        keyed(vm, controls.back, "deitrix: inv back")
         time.sleep(GAP_S)
         # A tape launched and left: Quit on its title.
-        dial(vm, 1, "DATA", 6)
-        keyed(vm, "right", "deitrix: data tapes ")
+        dial(vm, "DATA", 6)
+        keyed(vm, controls.page_next, "deitrix: data tapes ")
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "culvert: title")
         assert "ev=holo_start" in vm.serial[mark:], vm.serial[mark:]
         time.sleep(GAP_S * 2)
-        press(vm, "down")
+        controls.down(vm)
         wait_line(vm, "culvert: menu item=1")
         time.sleep(GAP_S)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: data tape rc=0")
         back = vm.serial.index("deitrix: data tape rc=0", mark)
         wait_for(vm, "no hum after the tape", lambda: ("pcm", "HUM_1") in audio(vm, back))

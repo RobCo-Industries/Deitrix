@@ -12,10 +12,11 @@ import re
 import time
 
 from conftest import serial_line
-from pipos_testing import no_exception, press, script
+from pipos_testing import no_exception
+import controls
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import wait_line
-from test_radio_tab import ROW_SOUND, ROW_VOLUME, SAVE_OK, key, to_radio, walk
+from test_radio_tab import ROW_SOUND, ROW_VOLUME, SAVE_OK, key, walk
 from test_sfx import TABLES, inv_key, wait_for
 from test_weep import WEEP_CRC, sound_on, write_settings
 
@@ -79,11 +80,11 @@ def test_a_row_move_plays_the_head_then_the_rest(board, kernel_image, card, tmp_
         wait_line(vm, LOADED)
         wait_hum_start(vm, 0)
         mark = len(vm.serial)
-        script(vm, "dial 1")
+        controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1)[-1] == "INV", vm.serial
         wait_for(vm, "no mode head", lambda: ("pcm", "MODE_HEAD") in audio(vm, mark))
         mark = len(vm.serial)
-        inv_key(vm, "down", "cat=0 row=1")
+        inv_key(vm, controls.down, "cat=0 row=1")
         wait_for(vm, "no scroll rest", lambda: ("pcm_next", "SCROLL_REST") in audio(vm, mark))
         got = [a for a in audio(vm, mark) if a[1] != "?"]
         head = got.index(("pcm", "SCROLL_HEAD"))
@@ -101,10 +102,10 @@ def test_a_station_stops_the_hum_and_its_end_brings_it_back(board, kernel_image,
         wait_ready(vm)
         wait_line(vm, LOADED)
         wait_hum_start(vm, 0)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio station=1")
         # The tuner plays plain, then the tune: many tones, more than a
         # second of top-ups.
@@ -115,7 +116,7 @@ def test_a_station_stops_the_hum_and_its_end_brings_it_back(board, kernel_image,
         assert ("pcm", "TUNER_HEAD") not in audio(vm, mark), vm.serial[mark:]
         # SELECT stops the station: the tuner, then the hum again.
         stop = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: radio off")
         wait_hum_start(vm, stop)
         got = [a for a in audio(vm, stop) if a[1] != "?"]
@@ -129,13 +130,13 @@ def test_a_tape_stops_the_hum_and_its_return_brings_it_back(board, kernel_image,
         wait_ready(vm)
         wait_line(vm, LOADED)
         wait_hum_start(vm, 0)
-        script(vm, "dial 2")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 1)[-1] == "DATA", vm.serial
         mark = len(vm.serial)
-        press(vm, "right")
+        controls.page_next(vm)
         wait_for(vm, "no tapes line", lambda: "deitrix: data tapes " in vm.serial[mark:])
         mark = len(vm.serial)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "culvert: title")
         start = vm.serial.index("ev=holo_start", mark)
         # The start sound plays plain and ends before the tape.
@@ -144,9 +145,9 @@ def test_a_tape_stops_the_hum_and_its_return_brings_it_back(board, kernel_image,
         assert "op=pcm_end" in vm.serial[vm.serial.index("len=%d " % TABLES["TAPE_START"][0],
                                                          mark):start]
         assert hum_lines(vm, vm.serial.index("len=%d " % TABLES["TAPE_START"][0], mark)) == []
-        press(vm, "down")
+        controls.down(vm)
         wait_line(vm, "culvert: menu item=1")
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, "deitrix: data tape rc=0")
         back = vm.serial.index("deitrix: data tape rc=0", mark)
         wait_hum_start(vm, back)
@@ -168,12 +169,12 @@ def test_leaving_full_hum_stops_the_hum_at_once(board, kernel_image, card, tmp_p
         wait_ready(vm)
         wait_line(vm, LOADED)
         wait_hum_start(vm, 0)
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         walk(vm, 0, ROW_VOLUME)
-        key(vm, "down", f"row={ROW_SOUND}")
+        key(vm, controls.down, f"row={ROW_SOUND}")
         # The move's head and the hum's rest play under the row.
         mark = len(vm.serial)
-        key(vm, "select", "sound=0")
+        key(vm, controls.select, "sound=0")
         wait_for(vm, "no left line", lambda: LEFT.search(vm.serial, mark))
         left = LEFT.search(vm.serial, mark)
         left_t = int(left[1])

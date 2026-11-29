@@ -7,6 +7,7 @@
 | Host unit tests | `make test-host` | Pure code in `src/model/`, `src/ui/`, `src/screens/`, `src/services/`, the content loader and the app shell, against a fake platform; `tools/pbm2c.py` |
 | Pin checks | `make check-pins`, part of `test-host` | The workflow guard of `make check-workflows`, the CI workflow pins and the commit links in the docs |
 | Environment guard | `tests/test_env_hygiene.py`, part of `test-target` | No test or tool copies `os.environ` |
+| Input verbs and screenshot diff | `tests/test_controls.py` and `tests/test_golden_diff.py`, part of `test-target` | The verbs of `tests/controls.py` send the commands they name, no test file sends raw input, and `tests/tools/golden_diff.py` compares two screenshots by region. Neither boots QEMU |
 | Content check | `make check-content`, part of `test-host` | `build/card/` follows [CONTENT.md](CONTENT.md) |
 | Tool tests | `make tools-test`, part of `test-host` | `tools/check_content.py`, `tools/tun2notes.py`, `tools/mkpcm.py`, `tools/mkweep.py`, the workflow guard and the sound effect tables: `--check --full`, `sfx_check.py` on the dumped tables, and the stale check on the paths of `make`, `make sdimage` and `make run` |
 | Weep table check | `make weep-table-check`, part of `all` and `test-host` | `src/services/weep_table.c` and `.h` match what `tools/mkweep.py` writes |
@@ -18,7 +19,7 @@
 
 ## Host tests
 
-Each `tests/host/test_<name>.c` builds into one program with RobCo-Core's `mk/host.mk`: `-Werror`, AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them. Every program links all of `src/` except `src/platform/`, the generated `build/gen/icons.c`, `tests/host/fake_platform.c` and RobCo-Core's `src/lib/`, which holds the `ini.c` and `crc32.c` that libpip wraps. The fake records draw calls, log lines, tones and audio calls, and plays back scripted events, clock readings and ticks. It can also move its clock and tick counter forward at each `present`, to play a slow draw. It holds an in-memory card, a save store that can fail on purpose, and one audio voice that plays against its tick counter: a queued sample takes over when the one before ends.
+Each `tests/host/test_<name>.c` builds into one program with RobCo-Core's `mk/host.mk`: `-Werror`, AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them. Every program links all of `src/` except `src/platform/`, the generated `build/gen/icons.c`, `tests/host/fake_platform.c` and RobCo-Core's `src/lib/`, which holds the `ini.c` and `crc32.c` that libpip wraps. The fake records draw calls, log lines, tones and audio calls, and plays back scripted events, clock readings and ticks. Tests queue input through the fake's verbs, which say what a test does to the device: `fake_tap()` taps a control, `fake_tab()` moves to a tab, `fake_burst()` fills the queue and `fake_raw_dial()` sends dial detents for a test of the dial itself. A test of a held key builds the UI events, a fresh one and its repeats, and routes them with `dx_app_route()`. It can also move its clock and tick counter forward at each `present`, to play a slow draw. It holds an in-memory card, a save store that can fail on purpose, and one audio voice that plays against its tick counter: a queued sample takes over when the one before ends.
 
 `tests/host/gen_expect.py` writes `build/gen/expect.h` before the host tests build. It holds the notes `tools/tun2notes.py` makes of each sample tune and of about 50 edge cases, or the line of the error. It also holds every broken tree of `tests/tools/test_check_content.py`, as the files each one changes.
 
@@ -37,6 +38,7 @@ For other GCC-only warnings, CI is the check. If a GCC is installed, run `make C
 | File | Covers |
 |---|---|
 | `test_nav.c` | Next and previous, wrap, several detents both ways, extreme deltas, any tab count |
+| `test_fake.c` | The input verbs: each control's tap gives one UI event, in order; a tab move from every tab to every other, two moves in a row, a move to the tab shown that changes nothing; the dial's signed detents; a burst fills the queue and no more |
 | `test_clock.c` | `00:00`, `23:59`, `--:--`, the minute of the day, the wait to the next minute |
 | `test_ui.c` | The theme shades, event translation with button 6 as BACK, `dx_ui_is_back()`, the sound for each outcome, the table `Full` picks for every event, result and pair of flags, the INV category change as `tab`, the tones, number text, cut text; the held-key latch |
 | `test_frame.c` | The header and footer draw lists, the active-tab block, the tab pad with many tabs, every label left of the clock for 1 to 8 tabs of 1 to 5 letters, the cut labels, the refused tables, the ROM's screen table |
@@ -68,6 +70,7 @@ For other GCC-only warnings, CI is the check. If a GCC is installed, run `make C
 | `test_radio_tab.c` | The RADIO tab: the first view's draw list, start, stop and a switch with the audio calls, the station's kind under what plays, the block through a track's wrap and end, a station with nothing to play, the volume to both limits, a held SELECT that starts and stops once, the UI sounds with held keys, LEFT and RIGHT on a station and on a setting, the cursor at the last station, no file, a broken file, every draw inside the body; a held LEFT changes the tab once on a station and steps the volume on each repeat; on `Full` the station waits for the tuner to end or the 300 ms limit, and a file gone before the delayed start logs `deitrix: radio cannot play` and ends as an immediate failed start |
 | `test_culvert_logic.c` | Culvert's pure logic: every rotation; levels 1 to 200 are spanning trees with no opening into a wall, not solved when scrambled, the same twice and different from the level before; the solved test after any single quarter turn; leaks; the flood fill against a slow reference; the timer across the tick wrap; the save record pinned as hex, every single-byte change, every wrong length, an old version |
 | `test_culvert_game.c` | Culvert's state machine: the title menu and quit, title to play, the cursor at the edges, a held SELECT turns once, the dial push as SELECT in every state and held, the dial both ways, a two-step and a three-step dial event that stop at the solve, a fast spin applied modulo 4, a multi-step turn that solves nothing, the turn sounds, a scripted solve and the next level, Continue from a save, a corrupt save, pause, resume, restart and quit, pause after a solve, the clock across the tick wrap |
+| `test_culvert_input.c` | Culvert's input mapping: each of the seven buttons with release, press and repeat; the dial both ways with its value; other event types, an unknown button code and an unknown value map to nothing and leave the input as it was; through the game, the dial push starts level 1 and a tape event leaves the title |
 | `test_notice.c` | The footer notice queue: empty, the order and the 3 s of each, the tick wrap, a full queue, the same text twice. The tape slot service: no slot, a 1.3 or 1.2 kernel and a failed `sys_info` make no call; each bit's notice and its end; several bits with the removal first; the poll after a launch |
 | `test_content.c` | The sample card's load log, line for line; a card without data; read errors; the saves at start; every broken tree of the checker's table, with the log lines it changes, in `test_content_expect.inc` |
 
@@ -106,7 +109,21 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 `tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_radio_levels.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/15ff867e855f9610ee01f3da45e9a498aabfae2b/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
 
 - `booted(..., wait="jump")` boots the card. Deitrix never exits, so the kernel prints `ev=jump` but never `ev=ready`. Each test then waits for `deitrix: ready` on serial.
-- `script()` sends one script-channel command and checks it answered `ok`. `press()` presses and releases a button.
+- Tests send input through `tests/controls.py`, as `import controls`. A test says what it does to the device, not which key does it:
+
+  | Verb | What it sends |
+  |---|---|
+  | `to_tab(vm, name, tabs=TABS)` | Nothing when the ROM is on `name`, else one `dial <d>`, the shortest signed way round, then it waits for the tab line |
+  | `up(vm, n=1)`, `down(vm, n=1)` | `n` times `key up 1`, `key up 0`, or the same with `down` |
+  | `select(vm)`, `back(vm)` | `key select 1`, `key select 0`, or the same with `back` |
+  | `page_prev(vm, n=1)`, `page_next(vm, n=1)` | `n` times `key left 1`, `key left 0`, or the same with `right` |
+  | `raw_hold(vm, verb)`, `raw_release(vm, verb)` | `key <name> 1` or `key <name> 0` for the key of `verb` |
+  | `raw_dial(vm, steps)` | `dial <steps>` |
+  | `raw_dial_push(vm)` | `key dial_push 1`, `key dial_push 0` |
+  | `raw_console(vm, text)` | `text` on the serial console |
+
+  `to_tab` reads the current tab from the log: the last whole `deitrix: tab=` line, or with none the `tab=<n>` of the `deitrix: load DEITRIX.SAV` line. A test that changes the tab another way waits for that tab line first. The `raw_` verbs are for tests whose subject is the control itself. `tests/test_controls.py` checks the verbs without QEMU and fails on a raw input command in any other test file.
+- `script()` sends one script-channel command and checks it answered `ok`. Tests use it for `state`, `rtc` and `holo`, which send no input.
 - `serial_line()`, from `tests/conftest.py`, builds the regex for a serial log line. It matches only whole lines: the serial buffer can end in the middle of one, and a cut line must not be parsed. `tests/test_serial_line.py` checks it without QEMU.
 - `check_golden(..., update_var="DEITRIX_UPDATE_GOLDEN")` compares a screenshot with its golden.
 
@@ -186,9 +203,9 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_culvert_quit_from_title` | Quit on the title ends the tape with status 0 and TAPES shows the result |
 | `test_culvert_dial_quit_from_pause` | One dial event of two steps moves the pause menu from Resume to Quit, and the dial push ends the tape with status 0 |
 | `test_whole_chain_pipboy` | One card through the whole road: one kernel `ev=load`, `ev=jump`, a fresh load and `golden/stat.png`; five dial detents give INV, DATA, MAP, RADIO and STAT, with `golden/inv.png` after the first; Culvert starts from TAPES with `ev=holo_start name=CULVERT.HTP` and leaves through the pause menu with no level solved, `ev=holo_exit status=0` and no `holo_kill`; station 1 on RADIO and one more autosave of DEITRIX.SAV; a second boot of the same card loads `tab=4` and `station=1`, logs no tab line before a key, and the dial leads to STAT. A nightly run elsewhere picks it with `-k whole_chain` |
-| `test_gallery_screens` | Each gallery screen matches its golden, `golden/gallery_<name>.png`; RIGHT moves through the sub-tabs before it leaves TABS; RIGHT on FONT wraps to LIST; the dial goes back to TABS, which kept its last sub-tab |
+| `test_gallery_screens` | Each gallery screen matches its golden, `golden/gallery_<name>.png`; RIGHT moves through the sub-tabs before it leaves TABS; the ICON and FONT sub-tabs match `golden/gallery_icon.png` and `golden/gallery_font.png`; RIGHT on the last sub-tab wraps to LIST; the dial goes back to TABS, which kept its last sub-tab |
 | `test_gallery_list_and_text` | The list moves down to its last row and back, with the window at each step; DOWN at the end and UP at the top do not move it; the text scrolls to its end and back; LIST keeps its state across a tab change; goldens at both ends |
-| `test_gallery_detail` | SELECT on a list row opens its detail, which matches `golden/gallery_detail.png`; RIGHT stays inside it; LEFT goes back to the list with its selection; LEFT at the top level changes the tab |
+| `test_gallery_detail` | SELECT on a list row opens its detail, which matches `golden/gallery_detail.png`; RIGHT stays inside it; LEFT goes back to the list with its selection; LEFT at the top level changes the tab to TABS |
 | `test_gallery_back_button` | The Back button, from `key back 1` and `key back 0` and from Backspace on the console, leaves the detail for the list like LEFT; at the top level Back does not change the tab |
 | `test_gallery_hold_repeats` | DOWN held for 1.6 s moves the list one row at a time, at least 5 rows, never past the end |
 
@@ -231,7 +248,7 @@ Deliberate breaks tried once each, and the tests that failed:
 
 The first two tests boot without an RTC, so the header shows `--:--` and the goldens do not depend on the time. The goldens are 640x480 QEMU screenshots, or crops of them, and must match on every board pixel for pixel.
 
-The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event.
+The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event. On TABS that key is UP, which logs `gallery: sub idle=<n>` with the sub-tab shown.
 
 `test_gallery_hold_repeats` depends on timing. Pip-OS repeats a held key 500 ms after the press, then every 100 ms, so 1.6 s gives the press and about 11 repeats. After a stall the kernel restarts the schedule, so the test asks for 5 rows only.
 
@@ -587,3 +604,13 @@ make test-target
 ```
 
 Look at each changed PNG before you commit it.
+
+To prove that a change stayed in one band of the screen, keep the old PNG, write the new one, then compare them:
+
+```sh
+cp tests/golden/stat.png /tmp/stat-old.png
+DEITRIX_UPDATE_GOLDEN=1 .venv/bin/pytest tests/test_deitrix.py --board raspi2b
+.venv/bin/python tests/tools/golden_diff.py --allow header /tmp/stat-old.png tests/golden/stat.png
+```
+
+`--allow` takes a band, `header`, `subtabs`, `body` or `footer`, or a box `x0,y0,x1,y1` in picture pixels, and can repeat. The bands follow `src/ui/ui.h` and `src/ui/subtabs.h`, doubled for the 640x480 screenshot. The tool prints the changed pixels in all, in each band and outside the allowed regions, with the box around those. It exits 0 when no changed pixel lies outside the allowed regions, 1 when one does, and 2 on bad arguments, a file it cannot read, two sizes, or a band name for a picture that is not 640x480. It needs Pillow, so it runs with `.venv`. It proves only where the pixels changed, not that the new pixels are right: look at the picture too.

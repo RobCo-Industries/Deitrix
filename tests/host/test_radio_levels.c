@@ -155,10 +155,25 @@ static void step(dx_app_t *app)
     }
 }
 
-static void push_key(uint32_t btn)
+static void steps(dx_app_t *app, int n)
 {
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, btn, DX_PRESS_RELEASE);
+    while (n-- > 0) {
+        step(app);
+    }
+}
+
+/* A held key through the shell: one fresh event, then `repeats`
+ * repeats, each routed, then one step. */
+static void held(dx_app_t *app, int type, int repeats)
+{
+    dx_ui_event_t ev = { type, 0, 0 };
+    int i;
+
+    for (i = 0; i <= repeats; i++) {
+        ev.repeat = i > 0;
+        dx_app_route(app, &ev);
+        step(app);
+    }
 }
 
 /* ---- Opening and closing ------------------------------------------------ */
@@ -416,14 +431,11 @@ TEST(limits_refuse_with_one_deny)
 TEST(held_left_in_the_view_never_changes_the_tab)
 {
     dx_app_t app;
-    int n;
 
     load_at(NULL, DX_ABI_1_6);
     shell_start(&app);
-    push_key(DX_BTN_SELECT);
-    for (n = 2 + fake_hold(DX_BTN_LEFT, 30); n > 0; n--) {
-        step(&app);
-    }
+    steps(&app, fake_tap(FAKE_SELECT));
+    held(&app, DX_UI_LEFT, 30);
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(dx_radio_levels_is_open());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 0);
@@ -519,30 +531,24 @@ TEST(no_tone_while_a_station_plays)
 TEST(the_dial_changes_the_tab_and_closes_the_view)
 {
     dx_app_t app;
+    int n;
 
     load_at(NULL, DX_ABI_1_6);
     shell_start(&app);
-    push_key(DX_BTN_SELECT);
-    push_key(DX_BTN_LEFT);
-    step(&app);
-    step(&app);
-    step(&app);
-    step(&app);
+    n = fake_tap(FAKE_SELECT);
+    n += fake_tap(FAKE_PAGE_PREV);
+    steps(&app, n);
     CHECK(dx_radio_levels_is_open());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
-    fake_push(DX_EV_DIAL, 0, 1);
-    step(&app);
+    steps(&app, fake_tab(&app, 0));
     CHECK(app.tab != TAB_RADIO);
     CHECK(!dx_radio_levels_is_open());
-    fake_push(DX_EV_DIAL, 0, -1);
-    step(&app);
+    steps(&app, fake_tab(&app, TAB_RADIO));
     CHECK_INT(app.tab, TAB_RADIO);
     CHECK(!dx_radio_levels_is_open());
     CHECK_STR(radio->hint(radio->st), HINT_VOLUME);
     fake.log[0] = '\0';
-    push_key(DX_BTN_UP);
-    step(&app);
-    step(&app);
+    steps(&app, fake_tap(FAKE_UP));
     CHECK(strstr(fake.log, "deitrix: radio row=") != NULL ||
           strstr(fake.log, "deitrix: radio end row=") != NULL);
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);

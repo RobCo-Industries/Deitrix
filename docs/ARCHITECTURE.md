@@ -271,7 +271,7 @@ The list, text, gauge, key and value, and sub-tab widgets are structs the screen
 
 ### The widget gallery
 
-`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/` with one screen per widget, so the same app shell runs it: LIST, TEXT, BAR, KV, TABS, ICON and FONT. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or LEFT comes back. Each list and text move and each detail key logs a `gallery:` line for the tests.
+`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or LEFT comes back. Each list and text move and each detail key logs a `gallery:` line for the tests.
 
 ## The data model
 
@@ -573,10 +573,11 @@ Culvert is a pipe-turning puzzle, a game tape of about 14 KiB. Its save `CULVERT
 | `logic.c`, `logic.h` | Pieces, the level generator, the flood fill, the solved test, the seed, the timer and the save record. Pure. |
 | `game.c`, `game.h` | The state machine: title, play, pause, solved, exit. Pure. |
 | `draw.c`, `draw.h` | The screens, through the drawing calls |
+| `input.c`, `input.h` | Maps one kernel event to the game's input: a button through a table of keys, a dial with its value. Any other event maps to nothing. Pure. |
 | `main.c` | `pip_main()`, the event loop, the log lines, the sounds and the save calls |
 | `icon.pbm` | The 32x32 META icon, a pipe elbow |
 
-The pure files make no system call and keep no global, so the host tests link them. `game.c` takes an event or a tick and sets effect bits and one log code: what to draw, which sound to play, whether to save or exit. `main.c` acts on them. It waits with `wait_event` and a timeout that ends at the next change on screen: the next second of the clock while a level runs, the next flourish frame after a solve, forever on the title and the pause menu.
+The pure files make no system call and keep no global, so the host tests link them. `game.c` takes an event or a tick and sets effect bits and one log code: what to draw, which sound to play, whether to save or exit. `main.c` acts on them. It maps each kernel event with `cv_input_map()` and gives the game the input as many times as the count says, 0 or 1 today. `main.c` also checks the kernel's numbers in `input.h` against the SDK's header with `_Static_assert`. It waits with `wait_event` and a timeout that ends at the next change on screen: the next second of the clock while a level runs, the next flourish frame after a solve, forever on the title and the pause menu.
 
 A piece is a 4-bit mask of its openings: north 1, east 2, south 4, west 8. A clockwise quarter turn rotates the mask one bit left.
 

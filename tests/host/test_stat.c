@@ -461,17 +461,27 @@ TEST(zz_no_leaks)
     CHECK_INT(fake_live_blocks(), 0);
 }
 
+/* A held key through the shell: one fresh event, then `repeats`
+ * repeats, each routed, then one step. */
+static void held(dx_app_t *a, int type, int repeats)
+{
+    dx_ui_event_t ev = { type, 0, 0 };
+    int i;
+
+    for (i = 0; i <= repeats; i++) {
+        ev.repeat = i > 0;
+        dx_app_route(a, &ev);
+        dx_app_step(a);
+    }
+}
+
 /* The held-key rule through the shell. STAT has no nested view, so a
  * held LEFT on the first page changes the tab once and stays there, and
  * a held RIGHT moves one page per event as before. */
 TEST(held_left_changes_the_tab_once)
 {
-    int n;
-
     boot(FULL);
-    for (n = fake_hold(DX_BTN_LEFT, 12); n > 0; n--) {
-        dx_app_step(&app);
-    }
+    held(&app, DX_UI_LEFT, 12);
     CHECK_INT(app.tab, dx_rom_screen_count - 1);
     CHECK_STR(fake.log, "deitrix: tab=RADIO\n");
 }

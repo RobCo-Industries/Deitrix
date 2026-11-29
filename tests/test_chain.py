@@ -11,7 +11,8 @@ import re
 import time
 
 from conftest import serial_line
-from pipos_testing import TIMEOUT, no_exception, screenshot, script
+import controls
+from pipos_testing import TIMEOUT, no_exception, screenshot
 from test_culvert import ended, key, launch, quit_from_play
 from test_data import to_tapes
 from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
@@ -46,11 +47,11 @@ def test_whole_chain_pipboy(board, kernel_image, card, tmp_path, need_mtools):
         golden(screenshot(vm, tmp_path), "stat")
 
         # The five tabs, one detent at a time.
-        script(vm, "dial 1")
+        controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         golden(screenshot(vm, tmp_path), "inv")
         for n in range(2, 6):
-            script(vm, "dial 1")
+            controls.to_tab(vm, controls.TABS[n % len(controls.TABS)])
             wait_tabs(vm, n)
         assert tabs(vm) == ["INV", "DATA", "MAP", "RADIO", "STAT"], vm.serial
 
@@ -59,7 +60,7 @@ def test_whole_chain_pipboy(board, kernel_image, card, tmp_path, need_mtools):
         assert wait_tabs(vm, 6)[-1] == "DATA", vm.serial
         launch(vm)
         assert HOLO_START.findall(vm.serial) == ["CULVERT.HTP"], vm.serial
-        key(vm, "select", r"level n=1 .*")
+        key(vm, controls.select, r"level n=1 .*")
         quit_from_play(vm)
         ended(vm)
         assert "@RC stage=pipos ev=holo_exit status=0" in vm.serial, vm.serial
@@ -69,7 +70,7 @@ def test_whole_chain_pipboy(board, kernel_image, card, tmp_path, need_mtools):
         # A save: station 1 on RADIO, then the autosave. The launch and
         # the tab change can each write DEITRIX.SAV before the station
         # changes, so wait for a save logged after the station line.
-        script(vm, "dial 2")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 7)[-1] == "RADIO", vm.serial
         select(vm, "deitrix: radio station=1")
         wait_saved_after(vm, "deitrix: radio station=1")
@@ -81,7 +82,7 @@ def test_whole_chain_pipboy(board, kernel_image, card, tmp_path, need_mtools):
         assert any(re.fullmatch(r"deitrix: load DEITRIX\.SAV ok tab=4 volume=\d+ sound=1 "
                                 r"station=1", l) for l in load_lines(vm)), vm.serial
         assert TAB_LINE.findall(vm.serial) == [], vm.serial
-        script(vm, "dial 1")
+        controls.to_tab(vm, "STAT")
         wait_line(vm, "deitrix: tab=STAT")
         rom_running(vm)
         no_exception(vm)

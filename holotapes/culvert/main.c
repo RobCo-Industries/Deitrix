@@ -6,6 +6,15 @@
 
 #include "draw.h"
 #include "game.h"
+#include "input.h"
+
+_Static_assert(CV_K_EV_BUTTON == PIP_EV_BUTTON && CV_K_EV_DIAL == PIP_EV_DIAL, "event types");
+_Static_assert(CV_K_RELEASE == PIP_EV_RELEASE && CV_K_PRESS == PIP_EV_PRESS, "press");
+_Static_assert(CV_K_REPEAT == PIP_EV_REPEAT, "press");
+_Static_assert(CV_K_BTN_UP == PIP_BTN_UP && CV_K_BTN_DOWN == PIP_BTN_DOWN, "buttons");
+_Static_assert(CV_K_BTN_LEFT == PIP_BTN_LEFT && CV_K_BTN_RIGHT == PIP_BTN_RIGHT, "buttons");
+_Static_assert(CV_K_BTN_SELECT == PIP_BTN_SELECT && CV_K_BTN_DIAL == PIP_BTN_DIAL, "buttons");
+_Static_assert(CV_K_BTN_BACK == PIP_BTN_BACK && CV_K_BTN_COUNT == PIP_BTN_COUNT, "buttons");
 
 static cv_game_t game;
 
@@ -113,10 +122,14 @@ int pip_main(const pipos_startup_t *startup)
         int32_t rc = pip_wait_event(&ev, wait == CV_WAIT_FOREVER ? PIP_WAIT_FOREVER : wait);
 
         if (rc == 1) {
-            cv_input_t in = { ev.type, ev.code, ev.value };
+            cv_kernel_event_t kev = { ev.type, ev.code, ev.value };
+            cv_input_t in;
+            int n = cv_input_map(&kev, &in);
 
-            cv_game_event(&game, &in, pip_ticks_ms());
-            apply(&game);
+            while (n-- > 0 && game.st != CV_ST_EXIT) {
+                cv_game_event(&game, &in, pip_ticks_ms());
+                apply(&game);
+            }
             if (game.st == CV_ST_EXIT) {
                 break;
             }

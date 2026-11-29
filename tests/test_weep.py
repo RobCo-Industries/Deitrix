@@ -18,7 +18,8 @@ import zlib
 from conftest import ROOT, serial_line
 from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot
 from test_deitrix import boot_rom, golden, wait_ready
-from test_model import card_target, down_to, mtools, select, to_radio, wait_line
+from test_model import card_target, down_to, mtools, select, wait_line
+import controls
 
 sys.path.insert(0, str(ROOT) + "/tools")
 import mkweep  # noqa: E402
@@ -78,7 +79,7 @@ def test_weep_after_the_first_frame(board, kernel_image, card, tmp_path, need_mt
         weeps = [p for p in plays(vm) if p[:2] == (37500, 5250)]
         assert weeps == [(37500, 5250, WEEP_CRC)], vm.serial
         # A PCM station plays at 8000 Hz: the rate came back.
-        to_radio(vm)
+        controls.to_tab(vm, "RADIO")
         down_to(vm, 3)
         mark = len(vm.serial)
         select(vm, "deitrix: radio station=4")

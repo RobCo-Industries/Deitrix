@@ -1,7 +1,8 @@
 /*
- * The widget gallery: a test-only ROM with one screen per widget and
- * fixed sample data. It replaces src/screens/ and runs on the same app
- * shell. It logs "gallery: ..." lines the QEMU tests wait for.
+ * The widget gallery: a test-only ROM that shows every widget with
+ * fixed sample data. It has five tabs, as the ROM has, and shows the
+ * icons and the font as pages of its TABS screen. It replaces
+ * src/screens/ and runs on the same app shell. It logs "gallery: ..." lines the QEMU tests wait for.
  */
 #include "platform/platform.h"
 #include "screens/screens.h"
@@ -305,14 +306,53 @@ static const dx_screen_t s_kv = {
     "KV", NULL, NULL, NULL, NULL, kv_draw, NULL, NULL,
 };
 
+/* ---- ICON and FONT, pages of TABS ------------------------------------- */
+
+static void icon_page(const dx_ctx_t *ctx, dx_rect_t area)
+{
+    int cell = area.w / (dx_icon_count > 0 ? dx_icon_count : 1);
+    int i;
+
+    caption(ctx, area, "Icons from assets/, 24x24");
+    for (i = 0; i < dx_icon_count; i++) {
+        const dx_icon_t *ic = &dx_icons[i];
+        dx_rect_t box = { area.x + i * cell, area.y + 50, cell, 40 };
+        int nw = dx_text_width(ic->name, 1);
+
+        ctx->gfx->rect(box.x + cell / 2 - 24, box.y - 4, 48, 48, ctx->theme.faint, 0);
+        dx_icon_draw(ic, ctx, (dx_rect_t){ box.x, box.y, cell, 40 }, ctx->theme.fg);
+        ctx->gfx->text(box.x + (cell - nw) / 2, box.y + 56, ic->name, ctx->theme.dim,
+                       DX_COLOR_NONE, 1);
+    }
+}
+
+static void centred(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *s, int unit,
+                    uint32_t color)
+{
+    /* The last advance holds a gap after the glyph: leave it out. */
+    int w = dx_vfont_width(s, unit) - 2 * unit;
+
+    dx_vfont_draw(ctx, area.x + (area.w - w) / 2, y, s, unit, color);
+}
+
+/* Rows tight enough to fit under the sub-tab row: the last ends at row 169. */
+static void font_page(const dx_ctx_t *ctx, dx_rect_t area)
+{
+    centred(ctx, area, area.y + 4, "ABCDEFGHIJKLM", 4, ctx->theme.fg);
+    centred(ctx, area, area.y + 32, "NOPQRSTUVWXYZ", 4, ctx->theme.fg);
+    centred(ctx, area, area.y + 60, "0123456789", 4, ctx->theme.fg);
+    centred(ctx, area, area.y + 88, ": - . / % #", 4, ctx->theme.dim);
+    centred(ctx, area, area.y + 120, "12:45", 8, ctx->theme.fg);
+}
+
 /* ---- TABS --------------------------------------------------------------- */
 
-static const char *const sub_labels[] = { "ALL", "TOOLS", "FOOD", "MISC" };
+enum { SUB_ICON = 2, SUB_FONT = 3 };
+
+static const char *const sub_labels[] = { "ALL", "TOOLS", "ICON", "FONT" };
 static const char *const sub_text[] = {
     "Everything you carry.",
     "Things that fix other things.",
-    "What keeps you going.",
-    "The rest, sorted later.",
 };
 
 static dx_subtabs_t subs;
@@ -332,14 +372,27 @@ static unsigned tabs_event(void *st, const dx_ui_event_t *ev)
     (void)st;
     if (r & DX_UI_HANDLED) {
         log2("sub", subs.active, "", -1);
+    } else if (ev->type == DX_UI_UP || ev->type == DX_UI_DOWN) {
+        /* Changes nothing: a test waits for it to know the frame is shown. */
+        log2("sub idle", subs.active, "", -1);
     }
     return r;
 }
 
 static void tabs_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
 {
+    dx_rect_t page = { area.x, area.y + DX_SUBTABS_H, area.w, area.h - DX_SUBTABS_H };
+
     (void)st;
     dx_subtabs_draw(&subs, ctx, area);
+    if (subs.active == SUB_ICON) {
+        icon_page(ctx, page);
+        return;
+    }
+    if (subs.active == SUB_FONT) {
+        font_page(ctx, page);
+        return;
+    }
     ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 12, sub_text[subs.active], ctx->theme.fg,
                    DX_COLOR_NONE, 1);
     ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 44, "LEFT at the first and RIGHT at",
@@ -352,60 +405,10 @@ static const dx_screen_t s_tabs = {
     "TABS", tabs_enter, NULL, tabs_event, NULL, tabs_draw, NULL, NULL,
 };
 
-/* ---- ICON --------------------------------------------------------------- */
-
-static void icon_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
-{
-    int cell = area.w / (dx_icon_count > 0 ? dx_icon_count : 1);
-    int i;
-
-    (void)st;
-    caption(ctx, area, "Icons from assets/, 24x24");
-    for (i = 0; i < dx_icon_count; i++) {
-        const dx_icon_t *ic = &dx_icons[i];
-        dx_rect_t box = { area.x + i * cell, area.y + 50, cell, 40 };
-        int nw = dx_text_width(ic->name, 1);
-
-        ctx->gfx->rect(box.x + cell / 2 - 24, box.y - 4, 48, 48, ctx->theme.faint, 0);
-        dx_icon_draw(ic, ctx, (dx_rect_t){ box.x, box.y, cell, 40 }, ctx->theme.fg);
-        ctx->gfx->text(box.x + (cell - nw) / 2, box.y + 56, ic->name, ctx->theme.dim,
-                       DX_COLOR_NONE, 1);
-    }
-}
-
-static const dx_screen_t s_icon = {
-    "ICON", NULL, NULL, NULL, NULL, icon_draw, NULL, NULL,
-};
-
-/* ---- FONT --------------------------------------------------------------- */
-
-static void centred(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *s, int unit,
-                    uint32_t color)
-{
-    /* The last advance holds a gap after the glyph: leave it out. */
-    int w = dx_vfont_width(s, unit) - 2 * unit;
-
-    dx_vfont_draw(ctx, area.x + (area.w - w) / 2, y, s, unit, color);
-}
-
-static void font_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
-{
-    (void)st;
-    centred(ctx, area, area.y + 6, "ABCDEFGHIJKLM", 4, ctx->theme.fg);
-    centred(ctx, area, area.y + 36, "NOPQRSTUVWXYZ", 4, ctx->theme.fg);
-    centred(ctx, area, area.y + 66, "0123456789", 4, ctx->theme.fg);
-    centred(ctx, area, area.y + 96, ": - . / % #", 4, ctx->theme.dim);
-    centred(ctx, area, area.y + 132, "12:45", 8, ctx->theme.fg);
-}
-
-static const dx_screen_t s_font = {
-    "FONT", NULL, NULL, NULL, NULL, font_draw, NULL, NULL,
-};
-
 /* ---- The table ---------------------------------------------------------- */
 
 const dx_screen_t *const dx_rom_screens[] = {
-    &s_list, &s_text, &s_bar, &s_kv, &s_tabs, &s_icon, &s_font,
+    &s_list, &s_text, &s_bar, &s_kv, &s_tabs,
 };
 
 const int dx_rom_screen_count = sizeof(dx_rom_screens) / sizeof(dx_rom_screens[0]);

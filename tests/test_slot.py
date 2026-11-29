@@ -27,8 +27,9 @@ from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_t
 from test_data import TAPE_RC, TAPES, TAPES_LINE, add_tapes, card, tapes, to_tapes  # noqa: F401
 from test_model import card_target, mtools, wait_line
 from test_stat import count, key, quiet, settled, wait_count
-from pipos_testing import TIMEOUT, make_card, minimal_env, no_exception, press, script
+from pipos_testing import TIMEOUT, make_card, minimal_env, no_exception
 from conftest import serial_line
+import controls
 
 CARD_BASE = 0x02000000
 CARD_STRIDE = 0x00800000
@@ -137,7 +138,7 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
         wait_notice(vm, IN)
         golden(settled(vm, tmp_path), "data_tapes_slot_notice")
         # A key works while the notice shows.
-        assert key(vm, "up", TAPES_LINE) == ("0", "0", "2", "")
+        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         wait_notice(vm, "-")
         golden(settled(vm, tmp_path), "data_tapes_slot")
 
@@ -151,7 +152,7 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
 
         # On MAP: the notices show there, the tab stays.
         n = len(tabs(vm))
-        script(vm, "dial 1")
+        controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, n + 1)[-1] == "MAP"
         insert(vm, 0)
         assert wait_bits(vm, 3) == 1
@@ -159,9 +160,9 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
         assert tabs(vm)[-1] == "MAP" and len(tabs(vm)) == n + 1, vm.serial
         # Back on DATA, TAPES lists the slot tape.
         before = count(vm, TAPES_LINE)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, n + 2)[-1] == "DATA"
-        press(vm, "right")
+        controls.page_next(vm)
         wait_count(vm, TAPES_LINE, before + 1)
         wait_list(vm, ["FAULT.HTP*", "LINETEST.HTP"])
         rom_running(vm)
@@ -180,10 +181,10 @@ def test_slot_tape_shadows_a_boot_tape(board, holotest_kernel, card, tmp_path, n
         wait_ready(vm)
         to_tapes(vm)
         # The boot LINETEST runs and ends on SELECT: its result line.
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, 'linetest: ready args ""')
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape ended, status 42.")
         before = count(vm, TAPES_LINE)
@@ -194,7 +195,7 @@ def test_slot_tape_shadows_a_boot_tape(board, holotest_kernel, card, tmp_path, n
         # The slot tape is another tape: the result line goes.
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "1", "")
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape was stopped by the system.")
         assert "faulttest: fault now" in vm.serial, vm.serial
@@ -235,15 +236,15 @@ def test_slot_tape_pulled_while_it_runs(board, holotest_kernel, card, tmp_path, 
         wait_bits(vm, 1)
         wait_list(vm, ["LINETEST.HTP*", "FAULT.HTP"])
         # FAULT kept the selection: up to the slot tape.
-        assert key(vm, "up", TAPES_LINE) == ("0", "0", "2", "")
+        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         wait_line(vm, 'linetest: ready args ""')
         holo(vm, "pull")
         # LINETEST sleeps in wait_event: Pip-OS ends it at its next
         # syscall, which a key other than SELECT brings.
         vm.wait_for(re.compile(r"ev=holo_slot state=empty"), timeout=TIMEOUT)
-        press(vm, "up")
+        controls.up(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape pulled while running.")
         assert TAPE_RC.findall(vm.serial)[-1] == "-41", vm.serial
@@ -253,7 +254,7 @@ def test_slot_tape_pulled_while_it_runs(board, holotest_kernel, card, tmp_path, 
         wait_notice(vm, OUT)
         # DATA works on: FAULT runs and its own result shows.
         before = count(vm, TAPES_LINE)
-        press(vm, "select")
+        controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
             ("0", "0", "1", "Tape was stopped by the system.")
         rom_running(vm)
@@ -276,8 +277,8 @@ def test_slot_slow_attach(board, holotest_kernel, card, tmp_path, need_mtools, t
         insert(vm, 0)
         vm.wait_for(re.compile(r"ev=holo_attach_start"), timeout=TIMEOUT)
         # Keys during the attach: each one answers at once.
-        assert key(vm, "down", TAPES_LINE) == ("1", "0", "2", "")
-        assert key(vm, "up", TAPES_LINE) == ("0", "0", "2", "")
+        assert key(vm, controls.down, TAPES_LINE) == ("1", "0", "2", "")
+        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         reply = holo(vm, "pending")
         pending = reply.lines[0].startswith("attaching=1")
         assert count(vm, BITS) == 0 or not pending, vm.serial
@@ -302,7 +303,7 @@ def test_slot_off_shows_nothing(board, holotest_kernel, card, tmp_path, need_mto
         assert "deitrix: tape slot off" in vm.serial, vm.serial
         to_tapes(vm)
         vm.script("holo insert 0 " + str(CARD_BLOCKS), timeout=TIMEOUT)
-        press(vm, "down")
+        controls.down(vm)
         quiet(vm, BITS)
         assert count(vm, NOTICE) == 0, vm.serial
         assert all("*" not in files for _, files in LIST.findall(vm.serial)), vm.serial

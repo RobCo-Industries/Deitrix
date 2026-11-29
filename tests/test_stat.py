@@ -18,8 +18,9 @@ import time
 
 from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
-from pipos_testing import TIMEOUT, no_exception, press, screenshot, script
+from pipos_testing import TIMEOUT, no_exception, screenshot, script
 from conftest import serial_line
+import controls
 
 ATTRS = serial_line(r"deitrix: stat shows ATTRS sel=(\d+) top=(\d+)")
 STATUS = serial_line(r"deitrix: stat shows STATUS")
@@ -46,10 +47,10 @@ def wait_count(vm, pattern, n):
     return pattern.findall(vm.serial)
 
 
-def key(vm, name, pattern):
+def key(vm, verb, pattern):
     """Taps a key, waits for one more line of pattern, returns the last."""
     before = count(vm, pattern)
-    press(vm, name)
+    verb(vm)
     return wait_count(vm, pattern, before + 1)[-1]
 
 
@@ -92,27 +93,27 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         golden(settled(vm, tmp_path), "stat")
         # STATUS ignores UP, DOWN, SELECT and Back.
-        for name in ("up", "down", "select", "back"):
-            press(vm, name)
+        for name in (controls.up, controls.down, controls.select, controls.back):
+            name(vm)
         quiet(vm, ATTRS)
         assert tabs(vm) == [], vm.serial
 
         # ATTRS: down to the last row, DOWN there does nothing, then up.
-        assert key(vm, "right", ATTRS) == ("0", "0")
+        assert key(vm, controls.page_next, ATTRS) == ("0", "0")
         golden(settled(vm, tmp_path), "stat_attrs")
         for i in range(1, SAMPLE_ATTRS):
-            assert key(vm, "down", ATTRS) == (str(i), "0")
-        press(vm, "down")
-        press(vm, "select")
+            assert key(vm, controls.down, ATTRS) == (str(i), "0")
+        controls.down(vm)
+        controls.select(vm)
         quiet(vm, ATTRS)
         golden(settled(vm, tmp_path), "stat_attrs_end")
         for i in range(SAMPLE_ATTRS - 2, -1, -1):
-            assert key(vm, "up", ATTRS) == (str(i), "0")
-        press(vm, "up")
+            assert key(vm, controls.up, ATTRS) == (str(i), "0")
+        controls.up(vm)
         quiet(vm, ATTRS)
 
         # ABOUT: the device rows, refreshed every second.
-        line = key(vm, "right", ABOUT)
+        line = key(vm, controls.page_next, ABOUT)
         f = about_fields(line)
         assert f["Deitrix"] == "0.1.0", line
         assert re.fullmatch(r"\d+\.\d+\.\d+", f["Pip-OS"]), line
@@ -128,31 +129,31 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         assert count(vm, ABOUT) - n <= (1 if first % 60 >= 57 else 0), vm.serial
         # Back to ATTRS and to ABOUT again: a new line, the uptime 2 to
         # 4 s later.
-        assert key(vm, "left", ATTRS) == ("0", "0")
-        later = about_fields(key(vm, "right", ABOUT))
+        assert key(vm, controls.page_prev, ATTRS) == ("0", "0")
+        later = about_fields(key(vm, controls.page_next, ABOUT))
         assert uptime_s(later["Uptime"]) - first in (2, 3, 4), (line, later)
         img = settled_about(vm, tmp_path)
         golden(img.crop(ABOUT_TOP), "stat_about_top")
         golden(img.crop(ABOUT_BOTTOM), "stat_about_bottom")
 
         # RIGHT on the last sub-tab moves to INV; back on STAT, ABOUT stays.
-        press(vm, "right")
+        controls.page_next(vm)
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         n = count(vm, ABOUT)
-        press(vm, "left")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 2) == ["INV", "STAT"], vm.serial
         wait_count(vm, ABOUT, n + 1)
         # The tick stops on another sub-tab: no more about lines.
-        assert key(vm, "left", ATTRS) == ("0", "0")
+        assert key(vm, controls.page_prev, ATTRS) == ("0", "0")
         n = count(vm, ABOUT)
         time.sleep(2.5)
         assert count(vm, ABOUT) == n, vm.serial
         before = count(vm, STATUS)
-        press(vm, "left")
+        controls.page_prev(vm)
         wait_count(vm, STATUS, before + 1)
         golden(settled(vm, tmp_path), "stat")
         # LEFT on the first sub-tab of the first tab wraps to RADIO.
-        press(vm, "left")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 3) == ["INV", "STAT", "RADIO"], vm.serial
         no_exception(vm)
 
@@ -176,10 +177,10 @@ def test_stat_no_profile(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         assert "deitrix: load PROFILE.INI missing" in vm.serial, vm.serial
         golden(settled(vm, tmp_path), "stat_empty")
-        assert key(vm, "right", ATTRS) == ("0", "0")
+        assert key(vm, controls.page_next, ATTRS) == ("0", "0")
         golden(settled(vm, tmp_path), "stat_empty_attrs")
-        press(vm, "down")
+        controls.down(vm)
         quiet(vm, ATTRS)
-        f = about_fields(key(vm, "right", ABOUT))
+        f = about_fields(key(vm, controls.page_next, ABOUT))
         assert f["Deitrix"] == "0.1.0" and f["SoC"] == SOC[board], vm.serial
         no_exception(vm)

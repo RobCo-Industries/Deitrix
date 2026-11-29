@@ -456,15 +456,12 @@ TEST(sfx_drain_counts_time_not_rounds)
 {
     static const dx_note_t long_note[] = { { 440, 2000 } };
     uint32_t t0;
-    int i;
 
     /* A key burst: every round returns at once after 1 ms. The wait
      * still lasts 500 ms by the clock, far past 100 rounds. */
     setup();
     fake.tick_step = 1;
-    for (i = 0; i < FAKE_MAX_EVENTS; i++) {
-        fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_DOWN);
-    }
+    fake_burst();
     t0 = fake.ticks;
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(1);
@@ -473,9 +470,7 @@ TEST(sfx_drain_counts_time_not_rounds)
     /* The status turns 0 within a burst: the wait ends then. */
     setup();
     fake.tick_step = 1;
-    for (i = 0; i < FAKE_MAX_EVENTS; i++) {
-        fake_push(DX_EV_BUTTON, DX_BTN_UP, DX_PRESS_DOWN);
-    }
+    fake_burst();
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
     t0 = fake.ticks;
     CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
