@@ -138,7 +138,7 @@ static int32_t level_step(int32_t v, int up)
  * so the user hears the new level. */
 static unsigned step(const dx_ui_event_t *ev)
 {
-    int32_t v = level_step(levels[row], ev->type == DX_UI_RIGHT);
+    int32_t v = level_step(levels[row], ev->type == DX_UI_PAGE_NEXT);
     int32_t rc;
 
     if (v == levels[row]) {
@@ -171,8 +171,8 @@ unsigned dx_radio_levels_event(const dx_ui_event_t *ev)
     case DX_UI_UP:
     case DX_UI_DOWN:
         return move(ev->type == DX_UI_UP ? -1 : 1);
-    case DX_UI_LEFT:
-    case DX_UI_RIGHT:
+    case DX_UI_PAGE_PREV:
+    case DX_UI_PAGE_NEXT:
         return step(ev);
     case DX_UI_SELECT:
     case DX_UI_BACK:

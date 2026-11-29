@@ -112,7 +112,7 @@ static unsigned detail_event(const dx_ui_event_t *ev)
     }
     log2("detail", detail, "", -1);
     /* RIGHT stays inside the level: no tab change. */
-    return ev->type == DX_UI_RIGHT ? DX_UI_HANDLED : DX_UI_IGNORED;
+    return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
 }
 
 static unsigned list_event(void *st, const dx_ui_event_t *ev)

@@ -18,7 +18,7 @@ static void start(dx_app_t *app)
 TEST(tap_gives_one_ui_event_per_control)
 {
     static const int want[FAKE_CONTROLS] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT, DX_UI_SELECT, DX_UI_BACK,
+        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK,
     };
     int c;
 

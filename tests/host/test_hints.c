@@ -143,7 +143,7 @@ static void reset_screens(void)
 /* A fixed pseudo-random walk of `n` keys from the first tab. */
 static int walk(uint32_t seed, int n)
 {
-    static const int ui[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_LEFT, DX_UI_RIGHT,
+    static const int ui[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT,
                               DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL };
     dx_app_t app;
     int i;

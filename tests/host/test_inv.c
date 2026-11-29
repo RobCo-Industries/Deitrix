@@ -109,11 +109,11 @@ TEST(no_file)
     CHECK(inv->hint(inv->st) == NULL);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: inv idle");
     /* LEFT and RIGHT that change the tab log nothing here. */
     fake.log[0] = '\0';
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
 }
 
@@ -154,9 +154,9 @@ TEST(first_view_draw_list)
 TEST(categories_and_empty_category)
 {
     load(SMALL);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=1 row=0");
     draw();
     /* A count of 0 is dim. No weight in the category: entries only. */
@@ -166,7 +166,7 @@ TEST(categories_and_empty_category)
               "text 12 48 \"Rye bread\" bg dim s1\n"
               "line 0 193 319 193 faint\n"
               "text 12 197 \"1 entry\" dim none s1\n");
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     draw();
     CHECK(has_text("Nothing here."));
     CHECK(!has_text("0 entries"));
@@ -175,13 +175,13 @@ TEST(categories_and_empty_category)
     /* Nothing to open, nothing to move. */
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: inv idle");
     CHECK_STR(fake.log, "deitrix: inv cat=1 row=0\ndeitrix: inv cat=2 row=0\n"
                         "deitrix: inv idle\ndeitrix: inv end row=0\ndeitrix: inv idle\n");
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
 }
 
@@ -196,8 +196,8 @@ TEST(list_moves_and_ends)
     CHECK_STR(last_log(), "deitrix: inv end row=1");
     CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
     /* Each category keeps its row. */
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=0 row=1");
     draw();
     CHECK(strstr(fake.draws, "text 12 64 \"Rope\" bg fg s1\n") != NULL);
@@ -225,7 +225,7 @@ TEST(detail_view)
     CHECK_STR(inv->hint(inv->st), "UP/DOWN: +/-  SELECT: mark  BACK: list");
     /* An item without weight or note: no Weight row, no note. */
     CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     draw();
     CHECK(!has_text("Weight"));
@@ -292,11 +292,11 @@ TEST(mark_back_and_summary)
     CHECK(has_text("Yes"));
     CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY);
     /* RIGHT is handled and changes nothing. */
-    CHECK_INT(key(DX_UI_RIGHT), DX_UI_HANDLED);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: inv idle");
     CHECK_INT(key(DX_UI_DIAL), DX_UI_IGNORED);
     /* LEFT goes back, with the same row selected. */
-    CHECK_INT(key(DX_UI_LEFT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_STR(last_log(), "deitrix: inv back row=1");
     draw();
     /* The row shows the mark and the new count; the weight stays. */
@@ -478,7 +478,7 @@ TEST(limits_stay_inside_the_body)
         }
         draw();
         CHECK(inside_body());
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
     }
     /* The last category, UVWXY, holds two items. */
     CHECK_STR(last_log(), "deitrix: inv end row=1");
@@ -489,7 +489,7 @@ TEST(limits_stay_inside_the_body)
  * tab stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const int backs[2] = { DX_UI_LEFT, DX_UI_BACK };
+    static const int backs[2] = { DX_UI_PAGE_PREV, DX_UI_BACK };
     dx_app_t app;
     int i;
 

@@ -1007,7 +1007,7 @@ static unsigned master_key(int type)
 TEST(levels_master_change_stores_on_1_6)
 {
     master_setup(DX_ABI_1_6);
-    master_key(DX_UI_LEFT);
+    master_key(DX_UI_PAGE_PREV);
     CHECK_INT(dx_content_settings()->volume, 70);
     run_ticks(DX_SAVE_QUIET_MS + 1000);
     CHECK(fake_find_save("DEITRIX") != NULL);
@@ -1019,7 +1019,7 @@ TEST(levels_master_change_stores_on_1_6)
 TEST(levels_master_change_saves_only_on_1_5)
 {
     master_setup(DX_ABI_1_5);
-    master_key(DX_UI_LEFT);
+    master_key(DX_UI_PAGE_PREV);
     run_ticks(DX_SAVE_QUIET_MS + 1000);
     CHECK(fake_find_save("DEITRIX") != NULL);
     CHECK_INT(fake.level_calls, 0);

@@ -86,7 +86,7 @@ TEST(tab_change_redraws_and_logs)
     dx_app_step(&app); /* nothing, takes dial -2 */
     dx_app_step(&app); /* MAP, takes dial +5: the same tab */
     /* A RIGHT repeat, routed as the shell gets it. */
-    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_RIGHT, 1, 0 });
+    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
     dx_app_step(&app); /* RADIO */
     CHECK_INT(app.tab, 4);
     CHECK_EQ(fake.presents, 5);
@@ -298,14 +298,14 @@ TEST(route_left_right_ignored_change_tab)
     dx_app_t app;
 
     probe_start(&app);
-    route(&app, DX_UI_RIGHT, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 1);
     CHECK_STR(pa.trace, "enter R leave ");
-    route(&app, DX_UI_LEFT, 0);
+    route(&app, DX_UI_PAGE_PREV, 0);
     CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_LEFT, 0); /* wraps */
+    route(&app, DX_UI_PAGE_PREV, 0); /* wraps */
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_RIGHT, 0); /* a screen with no event handler */
+    route(&app, DX_UI_PAGE_NEXT, 0); /* a screen with no event handler */
     CHECK_INT(app.tab, 0);
 }
 
@@ -314,10 +314,10 @@ TEST(route_left_right_handled_stay)
     dx_app_t app;
 
     probe_start(&app);
-    pa.answer[DX_UI_LEFT] = DX_UI_HANDLED | DX_UI_DIRTY;
-    pa.answer[DX_UI_RIGHT] = DX_UI_HANDLED;
-    route(&app, DX_UI_LEFT, 0);
-    route(&app, DX_UI_RIGHT, 0);
+    pa.answer[DX_UI_PAGE_PREV] = DX_UI_HANDLED | DX_UI_DIRTY;
+    pa.answer[DX_UI_PAGE_NEXT] = DX_UI_HANDLED;
+    route(&app, DX_UI_PAGE_PREV, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 0);
     CHECK_INT(app.dirty, 1);
     CHECK_STR(pa.trace, "enter L R ");
@@ -984,11 +984,11 @@ TEST(relative_moves_start_from_the_mode_tab)
     dx_app_step(&app);
     CHECK_INT(app.tab, 2);
     CHECK_INT(fake.mode_reads, 1);
-    route(&app, DX_UI_RIGHT, 0); /* CCC ignores it: wraps */
+    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: wraps */
     CHECK_INT(app.tab, 0);
     route(&app, DX_UI_DIAL, -1); /* wraps back */
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_LEFT, 0);
+    route(&app, DX_UI_PAGE_PREV, 0);
     CHECK_INT(app.tab, 1);
     CHECK_INT(fake.mode, 2);
     CHECK_INT(fake.mode_reads, 1);

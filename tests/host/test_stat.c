@@ -183,7 +183,7 @@ TEST(attrs_full_list_scrolls)
     int i;
 
     boot(FULL);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, 0);
     CHECK_STR(fake.log, "deitrix: stat shows ATTRS sel=0 top=0\n");
     CHECK_STR(hint(), "UP/DOWN: move");
@@ -227,9 +227,9 @@ TEST(about_full_profile)
 {
     boot(FULL);
     fake.ticks = 90061500u;
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     fake.log[0] = '\0';
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_STR(fake.log, "deitrix: stat about Deitrix=0.1.0 | Pip-OS=7.1.0 | ABI=1.2 | "
                         "SoC=BCM2836 | RAM=960 MiB | Uptime=1d 01:01:01 | Time=no clock\n");
     CHECK_STR(hint(), "LEFT/RIGHT: page");
@@ -245,7 +245,7 @@ TEST(about_full_profile)
                   DX_BODY_BOTTOM,
               1);
     /* RIGHT on the last sub-tab: the shell moves to INV. */
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, 1);
 }
 
@@ -256,8 +256,8 @@ TEST(about_clock_and_no_sysinfo)
     fake.clock_valid = 1;
     fake.clock = 3402208025u;
     fake.ticks = 5000;
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     CHECK(strstr(fake.log, "Pip-OS=unknown | ABI=unknown | SoC=unknown | RAM=unknown | "
                            "Uptime=0d 00:00:05 | Time=2077-10-23 09:47:05 UTC\n") != NULL);
     draw_body();
@@ -273,7 +273,7 @@ TEST(minimal_profile)
     CHECK(body_inside());
     CHECK(fake_find_text("Kit") == NULL); /* the stroke font draws it */
     CHECK(strstr(fake.draws, "line 4 102") == NULL);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     draw_body();
     CHECK(fake_find_text("No attributes in the profile.") != NULL);
     CHECK_STR(hint(), "LEFT/RIGHT: page");
@@ -292,11 +292,11 @@ TEST(no_profile)
     CHECK(t != NULL && t->fg == fake.theme.dim);
     CHECK_INT(t->x, (320 - 23 * 8) / 2);
     CHECK(body_inside());
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     draw_body();
     CHECK(fake_find_text("No profile on the card.") != NULL);
     CHECK(fake_find_text("No attributes in the profile.") == NULL);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     draw_body();
     CHECK(fake_find_text("BCM2836") != NULL);
 }
@@ -326,7 +326,7 @@ TEST(status_ignores_keys)
     CHECK_INT(fake.tone_count, 4);
     CHECK_INT(app.tab, 0);
     /* LEFT on the first sub-tab: the shell wraps to the last tab. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, 4);
 }
 
@@ -335,7 +335,7 @@ TEST(sub_tab_kept_across_tabs)
     dx_ui_event_t back = { DX_UI_DIAL, 0, -1 };
 
     boot(FULL);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     key(DX_UI_DOWN);
     key(DX_UI_DIAL); /* to INV */
     CHECK_INT(app.tab, 1);
@@ -346,7 +346,7 @@ TEST(sub_tab_kept_across_tabs)
     CHECK_STR(fake.log, "deitrix: stat shows ATTRS sel=1 top=0\ndeitrix: tab=STAT\n");
     /* Back to STATUS from another sub-tab logs it. */
     fake.log[0] = '\0';
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_STR(fake.log, "deitrix: stat shows STATUS\n");
 }
 
@@ -360,8 +360,8 @@ TEST(about_tick)
     CHECK_INT(flags, 0);
     CHECK_INT(app.wake_on, 0);
     fake.ticks = 1500;
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     /* The shell ticked after the event: wake at the next whole second. */
     CHECK_INT(app.wake_on, 1);
     CHECK_INT(app.wake, 2000);
@@ -394,11 +394,11 @@ TEST(about_tick)
     dx_app_step(&app);
     CHECK_INT(fake.presents, 2);
     /* Another sub-tab stops the tick. */
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     CHECK_INT(app.wake_on, 0);
     CHECK_INT(fake.last_timeout, DX_WAIT_FOREVER);
     /* Back on ABOUT it starts again; another tab stops it. */
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.wake_on, 1);
     key(DX_UI_DIAL);
     CHECK_INT(app.tab, 1);
@@ -411,8 +411,8 @@ TEST(about_day_and_tick_wrap)
 
     boot(FULL);
     fake.ticks = 86399500u;
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     CHECK(fake_find_text("0d 23:59:59") != NULL);
     CHECK_INT(app.wake, 86400000u);
     fake.ticks = 86400000u;
@@ -423,9 +423,9 @@ TEST(about_day_and_tick_wrap)
      * wraps, so the uptime goes on past 24.8 days. */
     /* Days later: a new visit to ABOUT, just before the wrap. */
     fake.ticks = 0x7fffffffu - 100;
-    key(DX_UI_LEFT);
+    key(DX_UI_PAGE_PREV);
     fake_clear_draws();
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
     CHECK(fake_find_text("24d 20:31:23") != NULL);
     CHECK_INT(app.wake, dx_ticks_add(0x7fffffffu - 100, 1000 - (0x7fffffffu - 100) % 1000));
     CHECK_INT(app.wake, 352);
@@ -451,7 +451,7 @@ TEST(every_view_inside_body)
             CHECK(body_inside());
             key(DX_UI_DOWN);
         }
-        key(DX_UI_RIGHT);
+        key(DX_UI_PAGE_NEXT);
     }
 }
 
@@ -481,7 +481,7 @@ static void held(dx_app_t *a, int type, int repeats)
 TEST(held_left_changes_the_tab_once)
 {
     boot(FULL);
-    held(&app, DX_UI_LEFT, 12);
+    held(&app, DX_UI_PAGE_PREV, 12);
     CHECK_INT(app.tab, dx_rom_screen_count - 1);
     CHECK_STR(fake.log, "deitrix: tab=RADIO\n");
 }
@@ -506,8 +506,8 @@ TEST(about_logs_on_entry_and_each_minute)
 
     boot(FULL);
     fake.ticks = 1500;
-    key(DX_UI_RIGHT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(about_lines(), 1);
     /* 58 more frames in the same minute: no line. */
     for (t = 2000; t < 60000; t += 1000) {
@@ -527,7 +527,7 @@ TEST(about_logs_on_entry_and_each_minute)
     dx_app_step(&app);
     CHECK_INT(about_lines(), 2);
     /* Leaving and coming back in the same minute logs again. */
-    key(DX_UI_LEFT);
-    key(DX_UI_RIGHT);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
     CHECK_INT(about_lines(), 3);
 }

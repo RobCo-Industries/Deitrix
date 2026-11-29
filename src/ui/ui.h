@@ -42,8 +42,8 @@ dx_theme_t dx_theme_from_fg(uint32_t fg);
 enum {
     DX_UI_UP,
     DX_UI_DOWN,
-    DX_UI_LEFT,
-    DX_UI_RIGHT,
+    DX_UI_PAGE_PREV,
+    DX_UI_PAGE_NEXT,
     DX_UI_SELECT,
     DX_UI_BACK, /* the Back button, new in ABI 1.2: see below */
     DX_UI_DIAL,
@@ -74,7 +74,7 @@ typedef struct dx_ui_event {
  * than ABI 1.2 never sends Back: LEFT still works there.
  */
 
-/* 1 for DX_UI_BACK and DX_UI_LEFT, repeats too, else 0. */
+/* 1 for DX_UI_BACK and DX_UI_PAGE_PREV, repeats too, else 0. */
 int dx_ui_is_back(const dx_ui_event_t *ev);
 
 /*
