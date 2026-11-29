@@ -288,7 +288,7 @@ TEST(block_follows_the_track_and_its_wrap)
     shell_start(&app);
     n = fake_tap(FAKE_DOWN);
     n += fake_tap(FAKE_SELECT);
-    steps(&app, n);
+    steps(&app, n + 1); /* one more step draws the click */
     CHECK_INT(dx_radio_current(), 1);
     CHECK(fake_find_text("Playing Hearth") != NULL);
     CHECK(fake_find_text("recording") != NULL);
@@ -308,7 +308,7 @@ TEST(block_follows_the_track_and_its_wrap)
      * step that saw it end. */
     n = fake_tap(FAKE_DOWN);
     n += fake_tap(FAKE_SELECT);
-    steps(&app, n);
+    steps(&app, n + 1); /* one more step draws the click */
     CHECK(fake_find_text("Playing Once") != NULL);
     for (i = 0; i < 40 && dx_radio_state() != DX_RADIO_OFF; i++) {
         fake_clear_draws();

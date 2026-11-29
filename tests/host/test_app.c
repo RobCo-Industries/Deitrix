@@ -208,6 +208,7 @@ TEST(scheme_colour_used)
 
 typedef struct probe {
     char trace[256];
+    char reps[64];      /* the repeat flag of each event, '0' or '1' */
     unsigned answer[8]; /* per DX_UI_* type */
     uint32_t next_wake;
     int ticks;
@@ -232,11 +233,16 @@ static void p_leave(void *st)
 
 static unsigned p_event(void *st, const dx_ui_event_t *ev)
 {
-    static const char *const n[] = { "U", "D", "L", "R", "S", "B", "J" };
+    static const char *const n[] = { "U", "D", "L", "R", "S", "B", "M" };
     probe_t *p = st;
+    size_t r = strlen(p->reps);
 
     note(p, n[ev->type]);
     note(p, " ");
+    if (r + 1 < sizeof(p->reps)) {
+        p->reps[r] = ev->repeat ? '1' : '0';
+        p->reps[r + 1] = '\0';
+    }
     return p->answer[ev->type];
 }
 
@@ -274,23 +280,6 @@ static void route(dx_app_t *app, int type, int32_t delta)
     dx_ui_event_t ev = { type, 0, delta };
 
     dx_app_route(app, &ev);
-}
-
-TEST(route_dial_skips_the_screen)
-{
-    dx_app_t app;
-
-    probe_start(&app);
-    route(&app, DX_UI_DIAL, 1);
-    CHECK_INT(app.tab, 1);
-    CHECK_STR(pa.trace, "enter leave ");
-    CHECK_STR(pb.trace, "enter ");
-    route(&app, DX_UI_DIAL, -2);
-    CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_DIAL, 3); /* back to the same tab: nothing */
-    CHECK_INT(app.tab, 2);
-    CHECK_STR(pb.trace, "enter leave ");
-    CHECK_INT(fake.tone_count, 2); /* two MOVE tones */
 }
 
 TEST(route_page_events_ignored_do_nothing)
@@ -340,6 +329,80 @@ TEST(route_back_and_others_ignored_do_nothing)
     CHECK_STR(pa.trace, "enter B U S ");
     /* Each is a DENY. */
     CHECK_INT(fake.tone_count, 3);
+}
+
+static void input(dx_app_t *app, uint32_t type, uint32_t code, int32_t value)
+{
+    dx_event_t ev = { type, code, value };
+
+    dx_app_input(app, &ev);
+}
+
+TEST(input_routes_each_detent)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 3);
+    CHECK_STR(pa.trace, "enter D D D ");
+    CHECK_STR(pa.reps, "011");
+    /* The probe ignores them: one deny tone, for the fresh step. */
+    CHECK_INT(fake.tone_count, 1);
+}
+
+TEST(input_caps_a_long_turn)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 100);
+    CHECK_INT(strlen(pa.reps), DX_TURN_MAX);
+    CHECK_STR(pa.reps, "01111111");
+}
+
+TEST(input_click_and_long_push)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK);
+    CHECK_STR(pa.trace, "enter S ");
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    CHECK_STR(pa.trace, "enter S B ");
+    CHECK_STR(pa.reps, "00");
+}
+
+TEST(input_mode_sets_the_tab)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    fake_mode(2);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 2);
+    CHECK_STR(pa.trace, "enter leave ");
+    CHECK_STR(pb.trace, "");
+    CHECK_STR(pa.reps, "");
+}
+
+TEST(input_tuner_and_system_do_nothing)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    app.notice = "NOTICE";
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, 2);
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, -1);
+    input(&app, DX_EV_SYSTEM, 0, 1);
+    input(&app, DX_EV_SYSTEM, 1, 0);
+    CHECK_STR(pa.trace, "enter ");
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(app.dirty, 0);
+    CHECK_STR(app.notice, "NOTICE");
 }
 
 TEST(hint_and_tick)
@@ -977,25 +1040,6 @@ TEST(mode_absent_uses_the_event)
     route(&app, DX_UI_MODE, 2);
     CHECK_INT(app.tab, 2);
     CHECK_STR(pa.trace, "enter leave ");
-}
-
-TEST(the_dial_moves_from_the_mode_tab)
-{
-    dx_app_t app;
-
-    probe_start(&app);
-    fake_mode(2);
-    dx_app_step(&app);
-    CHECK_INT(app.tab, 2);
-    CHECK_INT(fake.mode_reads, 1);
-    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: the tab stays */
-    CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_DIAL, -1);
-    CHECK_INT(app.tab, 1);
-    route(&app, DX_UI_PAGE_PREV, 0); /* BBB ignores it: the tab stays */
-    CHECK_INT(app.tab, 1);
-    CHECK_INT(fake.mode, 2);
-    CHECK_INT(fake.mode_reads, 1);
 }
 
 TEST(mode_past_the_last_tab_keeps_the_tab)

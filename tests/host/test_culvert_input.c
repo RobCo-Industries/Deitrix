@@ -20,86 +20,84 @@ static void give(cv_game_t *g, uint32_t type, uint32_t code, int32_t value, cv_i
     }
 }
 
-TEST(culvert_input_buttons)
+/* One kernel event: the count, and a key press of `key` in *out. */
+static void check_key(uint32_t type, uint32_t code, int32_t value, uint32_t key, int times)
 {
-    static const uint32_t keys[CV_K_BTN_COUNT] = {
-        CV_KEY_UP,     CV_KEY_DOWN, CV_KEY_LEFT, CV_KEY_RIGHT,
-        CV_KEY_SELECT, CV_KEY_DIAL, CV_KEY_BACK,
-    };
-    static const int32_t kvals[3] = { CV_K_RELEASE, CV_K_PRESS, CV_K_REPEAT };
-    static const int32_t vals[3] = { CV_RELEASE, CV_PRESS, CV_REPEAT };
-    uint32_t b;
-    int v;
-
-    for (b = 0; b < CV_K_BTN_COUNT; b++) {
-        for (v = 0; v < 3; v++) {
-            cv_kernel_event_t kev = { CV_K_EV_BUTTON, CV_K_BTN_UP + b, kvals[v] };
-            cv_input_t in = filled;
-
-            CHECK_INT(cv_input_map(&kev, &in), 1);
-            CHECK_INT(in.type, CV_EV_BUTTON);
-            CHECK_INT(in.code, keys[b]);
-            CHECK_INT(in.value, vals[v]);
-        }
-    }
-}
-
-TEST(culvert_input_dial)
-{
-    cv_kernel_event_t up = { CV_K_EV_DIAL, 0, 3 };
-    cv_kernel_event_t down = { CV_K_EV_DIAL, 0, -1 };
+    cv_kernel_event_t kev = { type, code, value };
     cv_input_t in = filled;
 
-    CHECK_INT(cv_input_map(&up, &in), 1);
-    CHECK_INT(in.type, CV_EV_DIAL);
-    CHECK_INT(in.code, 0);
-    CHECK_INT(in.value, 3);
-    in = filled;
-    CHECK_INT(cv_input_map(&down, &in), 1);
-    CHECK_INT(in.type, CV_EV_DIAL);
-    CHECK_INT(in.code, 0);
-    CHECK_INT(in.value, -1);
+    CHECK_INT(cv_input_map(&kev, &in), times);
+    CHECK_INT(in.type, CV_EV_BUTTON);
+    CHECK_INT(in.code, key);
+    CHECK_INT(in.value, CV_PRESS);
 }
 
-TEST(culvert_input_other_types_dropped)
+/* One kernel event that maps to nothing: 0, and *out as it was. */
+static void check_dropped(uint32_t type, uint32_t code, int32_t value)
 {
-    static const uint32_t types[3] = { 0, 3, 99 };
-    int i;
-
-    for (i = 0; i < 3; i++) {
-        cv_kernel_event_t kev = { types[i], CV_K_BTN_SELECT, CV_K_PRESS };
-        cv_input_t in = filled;
-
-        CHECK_INT(cv_input_map(&kev, &in), 0);
-        CHECK_INT(in.type, filled.type);
-        CHECK_INT(in.code, filled.code);
-        CHECK_INT(in.value, filled.value);
-    }
-}
-
-TEST(culvert_input_unknown_button_dropped)
-{
-    cv_kernel_event_t code7 = { CV_K_EV_BUTTON, CV_K_BTN_COUNT, CV_K_PRESS };
-    cv_kernel_event_t value3 = { CV_K_EV_BUTTON, CV_K_BTN_SELECT, 3 };
+    cv_kernel_event_t kev = { type, code, value };
     cv_input_t in = filled;
 
-    CHECK_INT(cv_input_map(&code7, &in), 0);
-    CHECK_INT(in.type, filled.type);
-    CHECK_INT(in.code, filled.code);
-    CHECK_INT(in.value, filled.value);
-    CHECK_INT(cv_input_map(&value3, &in), 0);
+    CHECK_INT(cv_input_map(&kev, &in), 0);
     CHECK_INT(in.type, filled.type);
     CHECK_INT(in.code, filled.code);
     CHECK_INT(in.value, filled.value);
 }
 
-TEST(culvert_input_dial_push_starts_level)
+TEST(culvert_input_knob_and_wheel)
+{
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_LIST, 1, CV_KEY_DOWN, 1);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_LIST, -1, CV_KEY_UP, 1);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_LIST, 3, CV_KEY_DOWN, 3);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_LIST, 20, CV_KEY_DOWN, CV_TURN_MAX);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_LIST, INT32_MIN, CV_KEY_UP, CV_TURN_MAX);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_SUB, 1, CV_KEY_RIGHT, 1);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_SUB, -1, CV_KEY_LEFT, 1);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_SUB, 3, CV_KEY_RIGHT, 3);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_SUB, 20, CV_KEY_RIGHT, CV_TURN_MAX);
+    check_key(CV_K_EV_DIAL, CV_K_DIAL_SUB, INT32_MIN, CV_KEY_LEFT, CV_TURN_MAX);
+    check_dropped(CV_K_EV_DIAL, CV_K_DIAL_LIST, 0);
+    check_dropped(CV_K_EV_DIAL, CV_K_DIAL_SUB, 0);
+}
+
+TEST(culvert_input_tuner)
+{
+    cv_kernel_event_t kev = { CV_K_EV_DIAL, CV_K_DIAL_TUNE, -2 };
+    cv_input_t in = filled;
+
+    CHECK_INT(cv_input_map(&kev, &in), 1);
+    CHECK_INT(in.type, CV_EV_DIAL);
+    CHECK_INT(in.code, 0);
+    CHECK_INT(in.value, -2);
+}
+
+TEST(culvert_input_push)
+{
+    check_key(CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_CLICK, CV_KEY_SELECT, 1);
+    check_key(CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_LONG, CV_KEY_BACK, 1);
+    check_dropped(CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_PRESS);
+    check_dropped(CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_RELEASE);
+}
+
+TEST(culvert_input_rest_dropped)
+{
+    check_dropped(4, 0, 2);      /* a mode event */
+    check_dropped(5, 0, 1);      /* a system event */
+    check_dropped(3, 0, 1);      /* a slot event */
+    check_dropped(CV_K_EV_DIAL, 3, 1); /* an unknown dial */
+    check_dropped(0, 0, 0);
+}
+
+TEST(culvert_input_click_starts_level)
 {
     static cv_game_t g;
     cv_input_t in = filled;
 
     cv_game_init(&g, 0, 0);
-    give(&g, CV_K_EV_BUTTON, CV_K_BTN_DIAL, CV_K_PRESS, &in);
+    give(&g, CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_PRESS, &in);
+    give(&g, CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_RELEASE, &in);
+    CHECK_INT(g.st, CV_ST_TITLE);
+    give(&g, CV_K_EV_BUTTON, CV_K_BTN_PUSH, CV_K_CLICK, &in);
     CHECK_INT(g.st, CV_ST_PLAY);
     CHECK_INT(g.log, CV_LOG_LEVEL);
     CHECK_INT(g.lv.level, 1);
@@ -111,6 +109,6 @@ TEST(culvert_input_tape_event_leaves_title)
     cv_input_t in = { CV_EV_BUTTON, CV_KEY_SELECT, CV_PRESS };
 
     cv_game_init(&g, 0, 0);
-    give(&g, 3, CV_K_BTN_SELECT, CV_K_PRESS, &in);
+    give(&g, 3, CV_K_BTN_PUSH, CV_K_CLICK, &in);
     CHECK_INT(g.st, CV_ST_TITLE);
 }

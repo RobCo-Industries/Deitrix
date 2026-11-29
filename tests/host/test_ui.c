@@ -75,45 +75,72 @@ static int tr(uint32_t type, uint32_t code, int32_t value, dx_ui_event_t *out)
     return dx_ui_translate(&ev, out);
 }
 
-TEST(translate_buttons)
+/* One turn on `dial`: the steps, the type and a fresh event of value 0. */
+static void check_turn(uint32_t dial, int32_t n, int type, int steps)
 {
-    static const struct {
-        uint32_t code;
-        int type;
-    } map[] = {
-        { DX_BTN_UP, DX_UI_UP },         { DX_BTN_DOWN, DX_UI_DOWN },
-        { DX_BTN_LEFT, DX_UI_PAGE_PREV },     { DX_BTN_RIGHT, DX_UI_PAGE_NEXT },
-        { DX_BTN_SELECT, DX_UI_SELECT }, { DX_BTN_DIAL, DX_UI_SELECT },
-        { DX_BTN_BACK, DX_UI_BACK },
-    };
-    dx_ui_event_t e;
-    unsigned i;
+    dx_ui_event_t e = { -1, 7, 7 };
 
-    for (i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
-        CHECK_INT(tr(DX_EV_BUTTON, map[i].code, DX_PRESS_DOWN, &e), 1);
-        CHECK_INT(e.type, map[i].type);
-        CHECK_INT(e.repeat, 0);
-        CHECK_INT(tr(DX_EV_BUTTON, map[i].code, DX_PRESS_REPEAT, &e), 1);
-        CHECK_INT(e.type, map[i].type);
-        CHECK_INT(e.repeat, 1);
-        CHECK_INT(tr(DX_EV_BUTTON, map[i].code, DX_PRESS_RELEASE, &e), 0);
-    }
+    CHECK_INT(tr(DX_EV_DIAL, dial, n, &e), steps);
+    CHECK_INT(e.type, type);
+    CHECK_INT(e.repeat, 0);
+    CHECK_INT(e.value, 0);
 }
 
-TEST(translate_dial_and_unknown)
+TEST(translate_list_knob)
 {
     dx_ui_event_t e;
 
-    CHECK_INT(tr(DX_EV_DIAL, 0, 3, &e), 1);
-    CHECK_INT(e.type, DX_UI_DIAL);
-    CHECK_INT(e.value, 3);
-    CHECK_INT(tr(DX_EV_DIAL, 0, -1, &e), 1);
-    CHECK_INT(e.value, -1);
-    CHECK_INT(tr(DX_EV_DIAL, 0, 0, &e), 0);
-    CHECK_INT(tr(DX_EV_BUTTON, 7, DX_PRESS_DOWN, &e), 0);
-    CHECK_INT(tr(DX_EV_BUTTON, 0xffffffffu, DX_PRESS_DOWN, &e), 0);
-    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_UP, 3, &e), 0);
-    CHECK_INT(tr(7, DX_BTN_UP, DX_PRESS_DOWN, &e), 0);
+    check_turn(DX_DIAL_LIST, 1, DX_UI_DOWN, 1);
+    check_turn(DX_DIAL_LIST, -1, DX_UI_UP, 1);
+    check_turn(DX_DIAL_LIST, 3, DX_UI_DOWN, 3);
+    check_turn(DX_DIAL_LIST, -3, DX_UI_UP, 3);
+    check_turn(DX_DIAL_LIST, 20, DX_UI_DOWN, DX_TURN_MAX);
+    check_turn(DX_DIAL_LIST, INT32_MIN, DX_UI_UP, DX_TURN_MAX);
+    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_LIST, 0, &e), 0);
+}
+
+TEST(translate_submenu_wheel)
+{
+    dx_ui_event_t e;
+
+    check_turn(DX_DIAL_SUB, 1, DX_UI_PAGE_NEXT, 1);
+    check_turn(DX_DIAL_SUB, -1, DX_UI_PAGE_PREV, 1);
+    check_turn(DX_DIAL_SUB, 3, DX_UI_PAGE_NEXT, 3);
+    check_turn(DX_DIAL_SUB, -3, DX_UI_PAGE_PREV, 3);
+    check_turn(DX_DIAL_SUB, 20, DX_UI_PAGE_NEXT, DX_TURN_MAX);
+    check_turn(DX_DIAL_SUB, INT32_MIN, DX_UI_PAGE_PREV, DX_TURN_MAX);
+    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_SUB, 0, &e), 0);
+}
+
+TEST(translate_push)
+{
+    dx_ui_event_t e;
+
+    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK, &e), 1);
+    CHECK_INT(e.type, DX_UI_SELECT);
+    CHECK_INT(e.repeat, 0);
+    CHECK_INT(e.value, 0);
+    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG, &e), 1);
+    CHECK_INT(e.type, DX_UI_BACK);
+    CHECK_INT(e.repeat, 0);
+    CHECK_INT(e.value, 0);
+    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN, &e), 0);
+    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE, &e), 0);
+    CHECK_INT(tr(DX_EV_BUTTON, DX_BTN_PUSH, 4, &e), 0);
+    CHECK_INT(tr(DX_EV_BUTTON, 1, DX_PRESS_CLICK, &e), 0);
+}
+
+TEST(translate_drops_the_rest)
+{
+    dx_ui_event_t e;
+
+    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_TUNE, 1, &e), 0);
+    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_TUNE, -2, &e), 0);
+    CHECK_INT(tr(DX_EV_SYSTEM, 0, 1, &e), 0);
+    CHECK_INT(tr(DX_EV_SYSTEM, 1, 1, &e), 0);
+    CHECK_INT(tr(DX_EV_TAPE, 0, 1, &e), 0);
+    CHECK_INT(tr(7, 0, 1, &e), 0);
+    CHECK_INT(tr(DX_EV_DIAL, 3, 1, &e), 0);
     CHECK_INT(tr(DX_EV_NONE, 0, 0, &e), 0);
 }
 
@@ -144,9 +171,9 @@ TEST(sound_for_outcome)
 {
     const unsigned hd = DX_UI_HANDLED | DX_UI_DIRTY;
 
-    CHECK_INT(snd(DX_UI_DIAL, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
     CHECK_INT(snd(DX_UI_PAGE_PREV, 0, DX_UI_IGNORED, 1), DX_SND_MOVE);
-    CHECK_INT(snd(DX_UI_DIAL, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_MODE, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
     CHECK_INT(snd(DX_UI_DOWN, 0, hd, 0), DX_SND_MOVE);
     CHECK_INT(snd(DX_UI_DOWN, 1, hd, 0), DX_SND_MOVE);
     CHECK_INT(snd(DX_UI_DOWN, 0, DX_UI_HANDLED, 0), DX_SND_NONE);
@@ -203,7 +230,7 @@ TEST(sound_for_a_mode_event)
 TEST(sound_table_for_every_event)
 {
     static const int types[] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL,
+        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK, DX_UI_MODE,
     };
     const unsigned hd = DX_UI_HANDLED | DX_UI_DIRTY;
     unsigned t;
@@ -324,7 +351,7 @@ TEST(text_cut)
 TEST(is_back)
 {
     static const int yes[] = { DX_UI_BACK, DX_UI_PAGE_PREV };
-    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_DIAL };
+    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
     unsigned i;
     int rep;
 
@@ -375,8 +402,8 @@ TEST(latch_swallows_the_repeats_of_a_level_change)
     CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 1);
     /* Only that key's. */
     CHECK_INT(swallowed(&l, DX_UI_UP, 1), 0);
-    /* A fresh event of any key ends it, the dial too. */
-    CHECK_INT(swallowed(&l, DX_UI_DIAL, 0), 0);
+    /* A fresh event of any key ends it. */
+    CHECK_INT(swallowed(&l, DX_UI_DOWN, 0), 0);
     CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 0);
     /* A tab change latches as well. */
     CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 0), 0);
@@ -386,7 +413,7 @@ TEST(latch_swallows_the_repeats_of_a_level_change)
     CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 1), 0);
 }
 
-TEST(latch_ignores_repeats_and_the_dial)
+TEST(latch_ignores_repeats)
 {
     dx_latch_t l;
 
@@ -394,7 +421,5 @@ TEST(latch_ignores_repeats_and_the_dial)
     /* A repeat that changed the level does not latch: only a press. */
     noted(&l, DX_UI_SELECT, 1, DX_UI_HANDLED | DX_UI_LEVEL, 0);
     CHECK_INT(swallowed(&l, DX_UI_SELECT, 1), 0);
-    /* The dial has no repeats to drop. */
-    noted(&l, DX_UI_DIAL, 0, DX_UI_IGNORED, 1);
     CHECK_INT(l.on, 0);
 }

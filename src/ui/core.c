@@ -35,36 +35,52 @@ int dx_ticks_due(uint32_t now, uint32_t wake)
     return dx_ticks_since(wake, now) <= (DX_TICKS_MASK >> 1);
 }
 
+/* The unit steps of a turn of n detents, at most DX_TURN_MAX. n may be
+ * INT32_MIN: the size is taken with no negation. */
+static int turn_steps(int32_t n)
+{
+    if (n > DX_TURN_MAX || n < -DX_TURN_MAX) {
+        return DX_TURN_MAX;
+    }
+    return n < 0 ? (int)-n : (int)n;
+}
+
 int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
 {
-    static const int buttons[] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_SELECT, DX_UI_BACK,
-    };
-
     out->repeat = 0;
     out->value = 0;
-    if (ev->type == DX_EV_DIAL) {
+    switch (ev->type) {
+    case DX_EV_DIAL:
         if (ev->value == 0) {
             return 0;
         }
-        out->type = DX_UI_DIAL;
-        out->value = ev->value;
+        if (ev->code == DX_DIAL_LIST) {
+            out->type = ev->value < 0 ? DX_UI_UP : DX_UI_DOWN;
+        } else if (ev->code == DX_DIAL_SUB) {
+            out->type = ev->value < 0 ? DX_UI_PAGE_PREV : DX_UI_PAGE_NEXT;
+        } else {
+            return 0; /* the tuner, or a dial this ROM does not know */
+        }
+        return turn_steps(ev->value);
+    case DX_EV_BUTTON:
+        if (ev->code != DX_BTN_PUSH) {
+            return 0;
+        }
+        if (ev->value == DX_PRESS_CLICK) {
+            out->type = DX_UI_SELECT;
+        } else if (ev->value == DX_PRESS_LONG) {
+            out->type = DX_UI_BACK;
+        } else {
+            return 0; /* a press or a release means nothing to the UI */
+        }
         return 1;
-    }
-    if (ev->type == DX_EV_MODE) {
+    case DX_EV_MODE:
         out->type = DX_UI_MODE;
         out->value = ev->value;
         return 1;
-    }
-    if (ev->type != DX_EV_BUTTON || ev->code > DX_BTN_BACK) {
+    default:
         return 0;
     }
-    if (ev->value != DX_PRESS_DOWN && ev->value != DX_PRESS_REPEAT) {
-        return 0;
-    }
-    out->type = buttons[ev->code];
-    out->repeat = ev->value == DX_PRESS_REPEAT;
-    return 1;
 }
 
 int dx_ui_is_back(const dx_ui_event_t *ev)

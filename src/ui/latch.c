@@ -17,7 +17,7 @@ int dx_latch_swallow(dx_latch_t *l, const dx_ui_event_t *ev)
 
 void dx_latch_note(dx_latch_t *l, const dx_ui_event_t *ev, unsigned result, int tab_changed)
 {
-    if (ev->repeat || ev->type == DX_UI_DIAL) {
+    if (ev->repeat) {
         return;
     }
     if ((result & DX_UI_LEVEL) || tab_changed) {

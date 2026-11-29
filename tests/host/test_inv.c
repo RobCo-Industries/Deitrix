@@ -294,7 +294,6 @@ TEST(mark_back_and_summary)
     /* RIGHT is handled and changes nothing. */
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
     CHECK_STR(last_log(), "deitrix: inv idle");
-    CHECK_INT(key(DX_UI_DIAL), DX_UI_IGNORED);
     /* LEFT goes back, with the same row selected. */
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_STR(last_log(), "deitrix: inv back row=1");
@@ -514,4 +513,28 @@ TEST(held_keys_open_and_close_once)
         CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
         CHECK_INT(app.tab, TAB_INV);
     }
+}
+
+/* A turn of three detents back on the submenu wheel: the first closes
+ * the detail, the two further ones are swallowed, so the category
+ * stays. */
+TEST(wheel_turn_closes_the_detail_once)
+{
+    dx_app_t app;
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, -3 };
+
+    load(SMALL);
+    CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(&app, TAB_INV);
+    dx_app_step(&app);
+    steps(&app, fake_tap(FAKE_PAGE_NEXT) + fake_tap(FAKE_SELECT));
+    CHECK_STR(last_log(), "deitrix: inv open=bread");
+    fake.log[0] = '\0';
+    dx_app_input(&app, &ev);
+    CHECK_STR(fake.log, "deitrix: inv back row=0\n");
+    CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+    CHECK_INT(app.tab, TAB_INV);
+    /* Still FOOD: the next fresh turn back goes to TOOLS. */
+    steps(&app, fake_tap(FAKE_PAGE_PREV));
+    CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
 }

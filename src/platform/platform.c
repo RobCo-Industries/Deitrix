@@ -4,25 +4,30 @@
 #include <pipos/pip.h>
 
 #include "app.h"
+#include "model/mode.h"
 #include "platform/platform.h"
 
 /* The fallback when gfx_info fails, which Pip-OS does not do today. */
 #define FALLBACK_FG 0x33e066u
 
 _Static_assert(DX_EV_BUTTON == PIP_EV_BUTTON && DX_EV_DIAL == PIP_EV_DIAL, "event types");
-_Static_assert(DX_EV_TAPE == PIP_EV_TAPE, "event types");
+_Static_assert(DX_EV_TAPE == PIP_EV_TAPE && DX_EV_MODE == PIP_EV_MODE, "event types");
+_Static_assert(DX_EV_SYSTEM == PIP_EV_SYSTEM, "event types");
 _Static_assert(DX_HW_RTC == PIP_HW_RTC && DX_HW_AUDIO == PIP_HW_AUDIO && DX_HW_TAPE == PIP_HW_TAPE,
                "hw_flags");
-_Static_assert(DX_HW_AUDIO_MID == PIP_HW_AUDIO_MID, "hw_flags");
+_Static_assert(DX_HW_AUDIO_MID == PIP_HW_AUDIO_MID && DX_HW_CONTROLS == PIP_HW_CONTROLS,
+               "hw_flags");
 _Static_assert(DX_RATE_LO == PIP_SAMPLE_RATE && DX_RATE_HI == PIP_SAMPLE_RATE_HI, "rates");
 _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                    DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
-_Static_assert(DX_BTN_LEFT == PIP_BTN_LEFT && DX_BTN_RIGHT == PIP_BTN_RIGHT, "buttons");
-_Static_assert(DX_BTN_SELECT == PIP_BTN_SELECT && DX_BTN_DIAL == PIP_BTN_DIAL, "buttons");
-_Static_assert(DX_BTN_BACK == PIP_BTN_BACK, "buttons");
-_Static_assert(DX_PRESS_RELEASE == PIP_EV_RELEASE && DX_PRESS_REPEAT == PIP_EV_REPEAT, "press");
+_Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
+_Static_assert(DX_PRESS_RELEASE == PIP_EV_RELEASE && DX_PRESS_DOWN == PIP_EV_PRESS, "press");
+_Static_assert(DX_PRESS_LONG == PIP_EV_LONG && DX_PRESS_CLICK == PIP_EV_CLICK, "press");
+_Static_assert(DX_DIAL_LIST == PIP_DIAL_LIST && DX_DIAL_SUB == PIP_DIAL_SUB &&
+                   DX_DIAL_TUNE == PIP_DIAL_TUNE, "dials");
+_Static_assert(DX_MODE_POSITIONS == PIP_MODE_COUNT, "mode positions");
 _Static_assert(DX_FONT_W == PIP_FONT_W && DX_FONT_H == PIP_FONT_H, "font");
 _Static_assert(DX_COLOR_NONE == PIP_COLOR_NONE, "colour none");
 _Static_assert(DX_SCALE_MAX == PIP_SCALE_MAX, "text scale");
@@ -65,11 +70,13 @@ uint32_t dx_plat_fg(void)
     return pip_gfx_info(&gi) == 0 ? gi.fg_default : FALLBACK_FG;
 }
 
-/* Pip-OS up to ABI 1.6 has no mode selector and no call that reads
- * one, so this calls nothing. */
+/* The hw_flags of sys_info, read once in pip_main. 0 when the call
+ * failed. */
+static uint32_t hw_flags;
+
 int dx_plat_mode(void)
 {
-    return DX_MODE_ABSENT;
+    return dx_mode_from(pip_read_mode(), hw_flags);
 }
 
 int dx_plat_time(uint32_t *unix_seconds)
@@ -508,6 +515,9 @@ const dx_gfx_t *dx_plat_gfx(void)
 
 int pip_main(const pipos_startup_t *startup)
 {
+    pip_sys_info_t si;
+
     has_levels = startup->abi_version >= DX_ABI_1_6;
+    hw_flags = pip_sys_info(&si) == 0 ? si.hw_flags : 0;
     dx_main();
 }

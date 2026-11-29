@@ -43,49 +43,55 @@ enum {
     DX_UI_UP,
     DX_UI_DOWN,
     /*
-     * The previous and the next sub-page. LEFT and RIGHT send them. When
-     * the screen ignores one, nothing happens.
+     * The previous and the next sub-page. The submenu wheel sends them.
+     * When the screen ignores one, nothing happens.
      */
     DX_UI_PAGE_PREV,
     DX_UI_PAGE_NEXT,
     DX_UI_SELECT,
-    DX_UI_BACK, /* the Back button, new in ABI 1.2: see below */
-    DX_UI_DIAL,
+    DX_UI_BACK, /* the long push of the list knob */
     DX_UI_MODE, /* the mode selector moved: value is its position */
 };
 
+/* The unit steps the UI takes from one turn event, at most. */
+#define DX_TURN_MAX 8
+
 typedef struct dx_ui_event {
     int type;      /* DX_UI_* */
-    int repeat;    /* 1 for a held button's repeat */
-    int32_t value; /* DX_UI_DIAL: signed detents */
+    int repeat;    /* 1 for a further detent of one turn */
+    int32_t value; /* DX_UI_MODE: the position. Else 0 */
 } dx_ui_event_t;
 
 /*
  * Navigation:
- * - In a detail view or any nested level, BACK and LEFT both mean "back
- *   one level". The screen handles them, and RIGHT too.
- * - At the top level of a tab, LEFT and RIGHT move between
- *   sub-tabs: they send DX_UI_PAGE_PREV and DX_UI_PAGE_NEXT. When the
- *   screen ignores them, nothing happens. The shell ignores BACK too.
- *   The device's tab comes from a selector with one position per tab,
- *   and its sub-pages from a wheel.
- * - The dial push is SELECT. The dial turn always changes the tab.
- * - A mode event never reaches a screen: the shell shows the tab at
- *   the selector's position.
+ * - The list knob's turn sends UP and DOWN, one per detent. Its click
+ *   is SELECT, its long push BACK.
+ * - The submenu wheel sends DX_UI_PAGE_PREV and DX_UI_PAGE_NEXT. At the
+ *   top level of a tab they move between sub-tabs. When the screen
+ *   ignores them, nothing happens. The shell ignores BACK too.
+ * - In a detail view or any nested level, BACK and PAGE_PREV both mean
+ *   "back one level". The screen handles them, and PAGE_NEXT too.
+ * - The mode selector sends the mode event. It never reaches a screen:
+ *   the shell shows the tab at the selector's position.
+ * - The tuner sends nothing yet.
  * A screen returns DX_UI_LEVEL with an event that opens or closes a
- * level; the shell then swallows that key's repeats (ui/latch.h).
- * A screen with levels tests dx_ui_is_back(), so the Back button, the
- * QEMU console's Backspace and LEFT all work the same. A Pip-OS older
- * than ABI 1.2 never sends Back: LEFT still works there.
+ * level; the shell then swallows the further detents of that turn
+ * (ui/latch.h). A screen with levels tests dx_ui_is_back(), so the long
+ * push, the QEMU console's Backspace and the wheel's turn back all work
+ * the same.
  */
 
-/* 1 for DX_UI_BACK and DX_UI_PAGE_PREV, repeats too, else 0. */
+/* 1 for DX_UI_BACK and DX_UI_PAGE_PREV, further detents too, else 0. */
 int dx_ui_is_back(const dx_ui_event_t *ev);
 
 /*
- * 1 and *out for a press, a repeat, a dial turn or a mode event. 0 for a
- * release or an unknown event. The dial push is SELECT, button 6 is
- * BACK. A mode event keeps its value as it is: the shell judges it.
+ * The number of unit steps of a platform event, 0 for none, and in *out
+ * the UI event of one step. A turn of the list knob is UP or DOWN, of
+ * the submenu wheel PAGE_PREV or PAGE_NEXT: one step per detent, at
+ * most DX_TURN_MAX. The click of the push is SELECT and its long push
+ * BACK, one step each. A mode event is one step and keeps its value as
+ * it is: the shell judges it. The tuner, a press, a release, a system
+ * event, a slot event and anything unknown give 0.
  */
 int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 
@@ -95,7 +101,8 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 #define DX_UI_HANDLED 1u
 #define DX_UI_DIRTY   2u
 /* Set with DX_UI_HANDLED when the event opened or closed a nested view.
- * The shell then swallows the repeats of that key: see ui/latch.h. */
+ * The shell then swallows the further detents of that turn: see
+ * ui/latch.h. */
 #define DX_UI_LEVEL   4u
 /* Set with DX_UI_HANDLED when the highlighted row of a list moved. With
  * UI sounds on FULL the shell then plays the scroll table. */

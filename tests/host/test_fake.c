@@ -117,17 +117,59 @@ TEST(tab_to_the_tab_shown_changes_nothing)
     dx_app_stop_services(&app);
 }
 
-TEST(raw_dial_keeps_its_signed_detents)
+TEST(turn_keeps_its_dial_and_detents)
 {
     dx_event_t ev;
     dx_ui_event_t ui;
 
     fake_reset();
-    CHECK_INT(fake_raw_dial(-7), 1);
+    CHECK_INT(fake_turn(DX_DIAL_SUB, -7), 1);
     CHECK(dx_plat_wait(&ev, 0));
-    CHECK(dx_ui_translate(&ev, &ui));
-    CHECK_INT(ui.type, DX_UI_DIAL);
-    CHECK_INT(ui.value, -7);
+    CHECK_INT(ev.type, DX_EV_DIAL);
+    CHECK_INT(ev.code, DX_DIAL_SUB);
+    CHECK_INT(ev.value, -7);
+    CHECK_INT(dx_ui_translate(&ev, &ui), 7);
+    CHECK_INT(ui.type, DX_UI_PAGE_PREV);
+}
+
+/* Every event of one tap, as the kernel sends that control. */
+TEST(tap_queues_the_control_events)
+{
+    static const struct {
+        int n;
+        dx_event_t ev[3];
+    } want[FAKE_CONTROLS] = {
+        [FAKE_UP] = { 1, { { DX_EV_DIAL, DX_DIAL_LIST, -1 } } },
+        [FAKE_DOWN] = { 1, { { DX_EV_DIAL, DX_DIAL_LIST, 1 } } },
+        [FAKE_PAGE_PREV] = { 1, { { DX_EV_DIAL, DX_DIAL_SUB, -1 } } },
+        [FAKE_PAGE_NEXT] = { 1, { { DX_EV_DIAL, DX_DIAL_SUB, 1 } } },
+        [FAKE_SELECT] = { 3,
+                          { { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN },
+                            { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE },
+                            { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK } } },
+        [FAKE_BACK] = { 3,
+                        { { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN },
+                          { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG },
+                          { DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE } } },
+    };
+    int c, i;
+
+    for (c = 0; c < FAKE_CONTROLS; c++) {
+        fake_reset();
+        CHECK_INT(fake_tap(c), want[c].n);
+        CHECK_INT(fake.event_count, want[c].n);
+        for (i = 0; i < want[c].n; i++) {
+            CHECK_INT(fake.events[i].type, want[c].ev[i].type);
+            CHECK_INT(fake.events[i].code, want[c].ev[i].code);
+            CHECK_INT(fake.events[i].value, want[c].ev[i].value);
+        }
+    }
+    /* A burst fills the queue with list knob turns. */
+    fake_reset();
+    CHECK_INT(fake_burst(), FAKE_MAX_EVENTS);
+    CHECK_INT(fake.event_count, FAKE_MAX_EVENTS);
+    CHECK_INT(fake.events[FAKE_MAX_EVENTS - 1].type, DX_EV_DIAL);
+    CHECK_INT(fake.events[FAKE_MAX_EVENTS - 1].value, -1);
 }
 
 TEST(mode_is_absent_after_reset)

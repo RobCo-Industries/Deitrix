@@ -509,8 +509,8 @@ TEST(held_keys_open_and_close_once)
         held(&app, backs[i], 12);
         CHECK_INT(app.tab, TAB_MAP);
         CHECK_STR(last_view(), "deitrix: map shows LOCAL place=0");
-        /* A fresh press acts again, on the page. */
-        for (n = fake_tap(FAKE_PAGE_NEXT); n > 0; n--) {
+        /* A fresh press acts again, on the page. One more step draws it. */
+        for (n = fake_tap(FAKE_PAGE_NEXT) + 1; n > 0; n--) {
             dx_app_step(&app);
         }
         CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
