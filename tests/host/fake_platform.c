@@ -89,9 +89,6 @@ void fake_push(uint32_t type, uint32_t code, int32_t value)
     ev->value = value;
 }
 
-/* The fake's own event type for a tab move, outside DX_EV_*. */
-#define FAKE_EV_TAB 0x100u
-
 /* The button behind each control, in the order of FAKE_UP... */
 static const uint32_t control_btn[FAKE_CONTROLS] = {
     DX_BTN_UP, DX_BTN_DOWN, DX_BTN_LEFT, DX_BTN_RIGHT, DX_BTN_SELECT, DX_BTN_BACK,
@@ -106,9 +103,8 @@ int fake_tap(int control)
 
 int fake_tab(const struct dx_app *app, int tab)
 {
-    fake.event_app[fake.event_count] = app;
-    fake_push(FAKE_EV_TAB, 0, tab);
-    return 1;
+    (void)app;
+    return fake_mode(tab);
 }
 
 int fake_burst(void)
@@ -387,12 +383,6 @@ int dx_plat_wait(dx_event_t *ev, uint32_t timeout_ms)
         return 0;
     }
     *ev = fake.events[fake.event_next];
-    if (ev->type == FAKE_EV_TAB) {
-        const dx_app_t *app = fake.event_app[fake.event_next];
-
-        ev->type = DX_EV_DIAL;
-        ev->value -= app->tab;
-    }
     fake.event_next++;
     return 1;
 }

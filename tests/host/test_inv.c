@@ -365,10 +365,10 @@ TEST(shell_routing_and_leave)
     CHECK_INT(fake.tone_count, tones + 1);
     route(&app, DX_UI_UP, 1);
     CHECK_INT(fake.tone_count, tones + 1);
-    /* The dial leaves from the detail; the way back shows the list at
+    /* A tab move leaves from the detail; the way back shows the list at
      * the same category and row. */
-    n = fake_tab(&app, TAB_INV + 1);
-    n += fake_tab(&app, TAB_INV);
+    steps(&app, fake_tab(&app, TAB_INV + 1));
+    n = fake_tab(&app, TAB_INV);
     fake_clear_draws();
     steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);

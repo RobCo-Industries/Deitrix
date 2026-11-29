@@ -64,19 +64,17 @@ static void key(int type)
 
     fake_clear_draws();
 
-    if (type == DX_UI_DIAL) {
-        ev.value = 1;
-    }
     dx_app_route(&app, &ev);
     dx_app_step(&app);
 }
 
-static void dial(int32_t delta)
+/* Moves the mode selector to tab `n`, then runs a step. */
+static void tab(int n)
 {
-    dx_ui_event_t ev = { DX_UI_DIAL, 0, delta };
+    dx_ui_event_t ev = { DX_UI_MODE, 0, n };
 
+    fake.mode = n;
     fake_clear_draws();
-
     dx_app_route(&app, &ev);
     dx_app_step(&app);
 }
@@ -84,7 +82,7 @@ static void dial(int32_t delta)
 /* STAT to MAP, the log cleared. */
 static void to_map(void)
 {
-    dial(TAB_MAP);
+    tab(TAB_MAP);
     CHECK_INT(app.tab, TAB_MAP);
 }
 
@@ -254,11 +252,11 @@ TEST(sub_tabs_and_their_ends)
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "");
-    /* To RADIO and back by the dial: WORLD and its place. */
-    dial(1);
+    /* To RADIO and back by the mode selector: WORLD and its place. */
+    tab(TAB_MAP + 1);
     CHECK_INT(app.tab, TAB_MAP + 1);
     fake.log[0] = '\0';
-    dial(-1);
+    tab(TAB_MAP);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "");
     key(DX_UI_DOWN);
@@ -274,17 +272,17 @@ TEST(sub_tabs_and_their_ends)
     CHECK_STR(last_view(), "");
 }
 
-TEST(dial_leaves_the_detail)
+TEST(tab_move_leaves_the_detail)
 {
     boot(SAMPLE);
     to_map();
     key(DX_UI_DOWN);
     key(DX_UI_SELECT);
     CHECK_STR(last_view(), "deitrix: map detail LOCAL place=1");
-    dial(1);
+    tab(TAB_MAP + 1);
     CHECK_INT(app.tab, TAB_MAP + 1);
     fake.log[0] = '\0';
-    dial(-1);
+    tab(TAB_MAP);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "");
     CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");

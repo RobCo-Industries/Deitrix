@@ -69,7 +69,7 @@ TEST(tab_reaches_every_tab_from_every_tab)
     }
 }
 
-TEST(two_tab_moves_in_a_row_both_land)
+TEST(two_tab_moves_queued_land_once)
 {
     dx_app_t app;
     int n;
@@ -81,9 +81,10 @@ TEST(two_tab_moves_in_a_row_both_land)
     n += fake_tab(&app, 1);
     CHECK_INT(n, 2);
     dx_app_step(&app);
-    CHECK_INT(app.tab, 2);
+    CHECK_INT(app.tab, 1);
     dx_app_step(&app);
     CHECK_INT(app.tab, 1);
+    CHECK_INT(fake.mode, 1);
     dx_app_stop_services(&app);
 }
 

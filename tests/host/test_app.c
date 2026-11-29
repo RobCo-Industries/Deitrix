@@ -767,7 +767,7 @@ TEST(radio_end_redraws_another_tab_once)
 
     radio_start(&app, 4);
     route(&app, DX_UI_SELECT, 0);
-    route(&app, DX_UI_DIAL, -4); /* to STAT, the radio plays on */
+    route(&app, DX_UI_MODE, 0); /* to STAT, the radio plays on */
     radio_step(&app);
     CHECK_INT(app.tab, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
@@ -920,7 +920,7 @@ TEST(mode_same_position_does_nothing)
     int tones, presents;
 
     mode_start(&app);
-    route(&app, DX_UI_DIAL, 1);
+    route(&app, DX_UI_MODE, 1);
     dx_app_step(&app);
     dx_app_step(&app);
     CHECK_INT(app.tab, 1);

@@ -99,9 +99,16 @@ static void key(int type)
 {
     dx_ui_event_t ev = { type, 0, 0 };
 
-    if (type == DX_UI_DIAL) {
-        ev.value = 1;
-    }
+    dx_app_route(&app, &ev);
+    dx_app_step(&app);
+}
+
+/* Moves the mode selector to tab `n`, then runs a step. */
+static void tab(int n)
+{
+    dx_ui_event_t ev = { DX_UI_MODE, 0, n };
+
+    fake.mode = n;
     dx_app_route(&app, &ev);
     dx_app_step(&app);
 }
@@ -336,14 +343,15 @@ TEST(status_ignores_keys)
 
 TEST(sub_tab_kept_across_tabs)
 {
-    dx_ui_event_t back = { DX_UI_DIAL, 0, -1 };
+    dx_ui_event_t back = { DX_UI_MODE, 0, 0 };
 
     boot(FULL);
     key(DX_UI_PAGE_NEXT);
     key(DX_UI_DOWN);
-    key(DX_UI_DIAL); /* to INV */
+    tab(1); /* to INV */
     CHECK_INT(app.tab, 1);
     fake.log[0] = '\0';
+    fake.mode = 0;
     dx_app_route(&app, &back);
     dx_app_step(&app);
     CHECK_INT(app.tab, 0);
@@ -404,7 +412,7 @@ TEST(about_tick)
     /* Back on ABOUT it starts again; another tab stops it. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.wake_on, 1);
-    key(DX_UI_DIAL);
+    tab(1);
     CHECK_INT(app.tab, 1);
     CHECK_INT(app.wake_on, 0);
 }
