@@ -141,7 +141,7 @@ def test_holotape_plays_as_games(board, kernel_image, card, tmp_path, need_mtool
     assert (games_vol, games_tail) == ("7", " gain=720")
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_tapes(vm, "dial 2")
+        to_tapes(vm)
         launch(vm)
         start = vm.serial.index("ev=holo_start")
         tape_key(vm, "select", r"level n=1 .*")
@@ -217,7 +217,7 @@ def test_stock_card_plays_the_built_in_levels(board, kernel_image, card, need_mt
         tone = stop_and_tone(vm, 3)
         assert (tone[1], tone[3]) == sfx, tone
         # Culvert, from RADIO to DATA.
-        to_tapes(vm, "dial 3")
+        to_tapes(vm)
         launch(vm)
         start = vm.serial.index("ev=holo_start")
         tape_key(vm, "select", r"level n=1 .*")

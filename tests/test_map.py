@@ -17,7 +17,8 @@ import re
 from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
 from test_stat import count, key, quiet, settled, wait_count
-from pipos_testing import no_exception, press, script
+from pipos_testing import no_exception
+import controls
 
 SHOWS = re.compile(r"^deitrix: map shows (LOCAL|WORLD) place=(-?\d+)\r?\n", re.M)
 DETAIL = re.compile(r"^deitrix: map detail (LOCAL|WORLD) place=(-?\d+)\r?\n", re.M)
@@ -31,12 +32,6 @@ TOP = (0, 0, 640, 2 * 42)
 FOOTER = (0, 2 * 215, 640, 480)
 
 
-def to_map(vm):
-    """STAT to MAP: three dial detents."""
-    script(vm, "dial 3")
-    assert wait_tabs(vm, 1) == ["MAP"], vm.serial
-
-
 def card_with(card, tmp_path, text):
     path = tmp_path / "MAP.INI"
     path.write_text(text)
@@ -46,56 +41,57 @@ def card_with(card, tmp_path, text):
 def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_map(vm)
+        controls.to_tab(vm, "MAP")
+        assert wait_tabs(vm, 1) == ["MAP"], vm.serial
         golden(settled(vm, tmp_path), "map_local")
 
         # DOWN through every place and round to the first; UP wraps back.
         for i in list(range(1, LOCAL_PLACES)) + [0]:
-            assert key(vm, "down", SHOWS) == ("LOCAL", str(i))
-        assert key(vm, "up", SHOWS) == ("LOCAL", str(LOCAL_PLACES - 1))
+            assert key(vm, controls.down, SHOWS) == ("LOCAL", str(i))
+        assert key(vm, controls.up, SHOWS) == ("LOCAL", str(LOCAL_PLACES - 1))
         golden(settled(vm, tmp_path), "map_local_place")
 
         # The detail: RIGHT, UP, DOWN and SELECT do nothing there.
-        assert key(vm, "select", DETAIL) == ("LOCAL", "6")
+        assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
         golden(settled(vm, tmp_path), "map_detail")
-        for name in ("right", "up", "down", "select"):
-            press(vm, name)
+        for name in (controls.page_next, controls.up, controls.down, controls.select):
+            name(vm)
         quiet(vm, SHOWS)
         assert count(vm, DETAIL) == 1 and tabs(vm) == ["MAP"], vm.serial
         # Back, then LEFT: each returns to the map with the place kept.
-        assert key(vm, "back", SHOWS) == ("LOCAL", "6")
-        assert key(vm, "select", DETAIL) == ("LOCAL", "6")
-        assert key(vm, "left", SHOWS) == ("LOCAL", "6")
+        assert key(vm, controls.back, SHOWS) == ("LOCAL", "6")
+        assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
+        assert key(vm, controls.page_prev, SHOWS) == ("LOCAL", "6")
         assert tabs(vm) == ["MAP"], vm.serial
 
         # WORLD, then out to RADIO and back: the sub-tab and places stay.
-        assert key(vm, "right", SHOWS) == ("WORLD", "0")
+        assert key(vm, controls.page_next, SHOWS) == ("WORLD", "0")
         golden(settled(vm, tmp_path), "map_world")
-        assert key(vm, "down", SHOWS) == ("WORLD", "1")
-        press(vm, "right")
+        assert key(vm, controls.down, SHOWS) == ("WORLD", "1")
+        controls.page_next(vm)
         assert wait_tabs(vm, 2) == ["MAP", "RADIO"], vm.serial
-        press(vm, "left")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 3) == ["MAP", "RADIO", "MAP"], vm.serial
         settled(vm, tmp_path)
-        assert key(vm, "up", SHOWS) == ("WORLD", "0")
-        assert key(vm, "left", SHOWS) == ("LOCAL", "6")
-        press(vm, "left")
+        assert key(vm, controls.up, SHOWS) == ("WORLD", "0")
+        assert key(vm, controls.page_prev, SHOWS) == ("LOCAL", "6")
+        controls.page_prev(vm)
         assert wait_tabs(vm, 4)[-1] == "DATA", vm.serial
 
         # The dial leaves from the detail; coming back shows the map.
         # RIGHT on DATA changes its sub-tab, so the dial goes back.
-        script(vm, "dial 1")
+        controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, 5)[-1] == "MAP", vm.serial
         settled(vm, tmp_path)
-        assert key(vm, "select", DETAIL) == ("LOCAL", "6")
+        assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
         settled(vm, tmp_path)
-        script(vm, "dial 1")
+        controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 6)[-1] == "RADIO", vm.serial
         settled(vm, tmp_path)
-        script(vm, "dial -1")
+        controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, 7)[-1] == "MAP", vm.serial
         golden(settled(vm, tmp_path), "map_local_place")
-        assert key(vm, "down", SHOWS) == ("LOCAL", "0")
+        assert key(vm, controls.down, SHOWS) == ("LOCAL", "0")
         no_exception(vm)
 
 
@@ -104,14 +100,15 @@ def test_map_no_file(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert "deitrix: load MAP.INI missing" in vm.serial, vm.serial
-        to_map(vm)
+        controls.to_tab(vm, "MAP")
+        assert wait_tabs(vm, 1) == ["MAP"], vm.serial
         golden(settled(vm, tmp_path), "map_empty")
-        for name in ("up", "down", "select", "back"):
-            press(vm, name)
+        for name in (controls.up, controls.down, controls.select, controls.back):
+            name(vm)
         quiet(vm, SHOWS)
         assert tabs(vm) == ["MAP"] and count(vm, NONE) == 0, vm.serial
         # No sub-tabs: RIGHT changes the tab.
-        press(vm, "right")
+        controls.page_next(vm)
         assert wait_tabs(vm, 2) == ["MAP", "RADIO"], vm.serial
         no_exception(vm)
 
@@ -130,10 +127,11 @@ def test_map_no_places(board, kernel_image, card, tmp_path, need_mtools):
     card_with(card, tmp_path, NO_PLACES)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_map(vm)
+        controls.to_tab(vm, "MAP")
+        assert wait_tabs(vm, 1) == ["MAP"], vm.serial
         golden(settled(vm, tmp_path), "map_no_places")
-        for name in ("up", "down", "select", "back"):
-            press(vm, name)
+        for name in (controls.up, controls.down, controls.select, controls.back):
+            name(vm)
         quiet(vm, DETAIL)
         assert count(vm, SHOWS) == 0 and tabs(vm) == ["MAP"], vm.serial
         no_exception(vm)
@@ -168,10 +166,11 @@ def shot_of(kernel_image, board, card, tmp_path, text, downs):
     card_with(card, tmp_path, text)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        to_map(vm)
+        controls.to_tab(vm, "MAP")
+        assert wait_tabs(vm, 1) == ["MAP"], vm.serial
         settled(vm, tmp_path)
         for i in range(downs):
-            assert key(vm, "down", SHOWS) == ("LOCAL", str(i + 1))
+            assert key(vm, controls.down, SHOWS) == ("LOCAL", str(i + 1))
         img = settled(vm, tmp_path)
         no_exception(vm)
         return img
@@ -210,10 +209,11 @@ def test_map_redraw_cost(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert "deitrix: load MAP.INI maps=2 lines=128 places=48" in vm.serial, vm.serial
-        to_map(vm)
+        controls.to_tab(vm, "MAP")
+        assert wait_tabs(vm, 1) == ["MAP"], vm.serial
         settled(vm, tmp_path)
         for i in range(1, 6):
-            assert key(vm, "down", SHOWS) == ("LOCAL", str(i))
+            assert key(vm, controls.down, SHOWS) == ("LOCAL", str(i))
         wait_count(vm, DREW, 5)
         times = [int(t) for t in DREW.findall(vm.serial)]
         print(f"map redraw on {board}: {times} ms")

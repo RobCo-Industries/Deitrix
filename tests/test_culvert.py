@@ -196,7 +196,7 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         wait_line(vm, "deitrix: tab=RADIO")
         press(vm, "select")
         wait_line(vm, "deitrix: radio station=1")
-        assert to_tapes(vm, "dial 3") == LISTED
+        assert to_tapes(vm) == LISTED
         golden(settled(vm, tmp_path), "culvert_tapes")
         mark = len(vm.serial)
         launch(vm, tmp_path=tmp_path)
@@ -313,7 +313,7 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         for row in range(1, ROW_SOUND + 1):
             radio_key(vm, "down", f"row={row}")
         radio_key(vm, "select", "sound=0")
-        assert to_tapes(vm, "dial 3") == LISTED
+        assert to_tapes(vm) == LISTED
         launch(vm)
         # The launch flushed both of Deitrix's saves first.
         launched = vm.serial.index("deitrix: data launch CULVERT.HTP")

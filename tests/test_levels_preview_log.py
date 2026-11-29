@@ -148,7 +148,7 @@ def level_session(vm, solver):
              lambda: "ev=audio op=pcm rate=8000 " in vm.serial[at:])
     time.sleep(STATION_S)
     # Culvert. The launch stops the radio, then the tape start plays.
-    to_tapes(vm, "dial 3")
+    to_tapes(vm)
     launch(vm)
     tape_key(vm, "select", r"level n=1 .*")
     solve_level_1(vm, solver)
