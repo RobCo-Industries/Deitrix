@@ -25,6 +25,7 @@ SUB = serial_line(r"gallery: sub=(\d+)")
 SUB_IDLE = serial_line(r"gallery: sub idle=(\d+)")
 DETAIL = serial_line(r"gallery: detail=(\d+)")
 BACK = serial_line(r"gallery: back=(\d+)")
+DENY = serial_line(r"@RC stage=pipos ev=audio op=tone hz=180\b.*?")
 
 GALLERY_TABS = ("LIST", "TEXT", "BAR", "KV", "TABS")
 LIST_ROWS = 12
@@ -158,10 +159,11 @@ def wait_back(vm, before):
     return wait_count(vm, BACK, before + 1)[-1]
 
 
-def test_gallery_back_button(board, kernel_image, gallery_card, tmp_path, need_mtools):
-    """The Back button, ABI 1.2's button 6, goes back like LEFT: from the
-    script channel and from Backspace on the console. At the top level
-    it does not change the tab."""
+def test_gallery_long_push_and_console_back(board, kernel_image, gallery_card, tmp_path,
+                                            need_mtools):
+    """The long push of the list knob goes back, and so does Backspace on
+    the console. At the top level the shell takes BACK, plays the deny
+    tone and does not change the tab."""
     with boot_rom(kernel_image, board, sd=gallery_card) as vm:
         wait_ready(vm)
         assert key(vm, controls.down, SEL) == ("1", "0")
@@ -176,11 +178,11 @@ def test_gallery_back_button(board, kernel_image, gallery_card, tmp_path, need_m
         controls.raw_console(vm, "\x7f")
         assert wait_back(vm, 1) == "0"
         assert tabs(vm) == [], vm.serial
-        # At the top level the shell ignores Back. UP at row 0 logs the
-        # list end after it, so the Back press was taken by then.
-        controls.back(vm)
+        # At the top level the shell ignores BACK: its deny tone shows it
+        # took it. UP at row 0 then logs the list end.
+        key(vm, controls.back, DENY)
         assert key(vm, controls.up, LIST_END) == "0"
-        controls.raw_console(vm, "\x7f")
+        key(vm, lambda vm: controls.raw_console(vm, "\x7f"), DENY)
         assert key(vm, controls.up, LIST_END) == "0"
         assert tabs(vm) == [], vm.serial
         assert len(BACK.findall(vm.serial)) == 2, vm.serial

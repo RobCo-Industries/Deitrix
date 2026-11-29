@@ -1,6 +1,7 @@
 /*
  * A test holotape for the DATA tab. It draws a frame, a line and its
- * name, logs "linetest: ready", waits for SELECT and exits with 42.
+ * name, logs "linetest: ready", waits for a click of the list knob
+ * and exits with 42.
  */
 #include <pipos/pip.h>
 
@@ -22,7 +23,7 @@ int pip_main(const pipos_startup_t *startup)
     pip_printf("linetest: ready args \"%s\"\n", startup->args);
     for (;;) {
         if (pip_wait_event(&ev, PIP_WAIT_FOREVER) == 1 && ev.type == PIP_EV_BUTTON &&
-            ev.value == PIP_EV_PRESS && ev.code == PIP_BTN_SELECT) {
+            ev.value == PIP_EV_CLICK && ev.code == PIP_BTN_PUSH) {
             break;
         }
     }

@@ -76,9 +76,10 @@ def key(vm, verb, want):
 
 
 def turn(vm, steps, want):
-    """Turns the dial `steps` detents, then checks the tape's next line
-    as key() does."""
-    return _next_line(vm, f"turn {steps}", lambda: controls.raw_dial(vm, steps), want)
+    """Turns the tuner `steps` detents in one event, then checks the
+    tape's next line as key() does."""
+    return _next_line(vm, f"turn {steps}",
+                      lambda: controls.raw_turn(vm, steps, dial=controls.TUNE), want)
 
 
 def _next_line(vm, name, act, want):
@@ -200,7 +201,7 @@ def finish(vm):
 def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        # A station plays first: RADIO is one detent back from STAT.
+        # A station plays first, on RADIO.
         controls.to_tab(vm, "RADIO")
         wait_line(vm, "deitrix: tab=RADIO")
         controls.select(vm)
@@ -224,7 +225,7 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         key(vm, controls.page_next, "cursor x=1 y=2")
         key(vm, controls.page_next, "cursor x=2 y=2")
         key(vm, controls.select, r"turn x=2 y=2 connected=\d+")
-        # The dial turns back: three quarters clockwise undo the press.
+        # The tuner turns back: three quarters clockwise undo the press.
         turn(vm, 3, r"turn x=2 y=2 connected=\d+")
         # Restart from the pause menu brings the level back as generated.
         key(vm, controls.back, "pause")
@@ -263,9 +264,9 @@ def test_culvert_play(board, kernel_image, card, solver, tmp_path, need_mtools):
         no_exception(vm)
 
 
-def test_culvert_dial_solve(board, kernel_image, card, solver, need_mtools):
-    """Level 1 played with the dial: the push starts the game, the first
-    tile turns by a dial event, and the last tile gets a two-step event
+def test_culvert_tuner_solve(board, kernel_image, card, solver, need_mtools):
+    """Level 1 played with the tuner: the push starts the game, the first
+    tile turns by a tuner event, and the last tile gets a two-step event
     whose first quarter solves the level. The second step is dropped. The
     push then starts level 2."""
     (w, h, sx, sy), turns = solution(solver, 1)
@@ -273,7 +274,7 @@ def test_culvert_dial_solve(board, kernel_image, card, solver, need_mtools):
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm)
-        key(vm, controls.raw_dial_push, r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.select, r"level n=1 w=5 h=4 seed=0x[0-9a-f]{8}")
         pos = (sx, sy)
         moves = 0
         for i, (x, y, n) in enumerate(turns):
@@ -295,7 +296,7 @@ def test_culvert_dial_solve(board, kernel_image, card, solver, need_mtools):
         solved = vm.serial.rindex("culvert: solved")
         tune_after(vm, solved)
         finish(vm)
-        key(vm, controls.raw_dial_push, r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
+        key(vm, controls.select, r"level n=2 w=5 h=4 seed=0x[0-9a-f]{8}")
         quit_from_play(vm)
         ended(vm)
         no_exception(vm)
@@ -395,16 +396,16 @@ def test_culvert_quit_from_title(board, kernel_image, card, need_mtools):
         no_exception(vm)
 
 
-def test_culvert_dial_quit_from_pause(board, kernel_image, card, need_mtools):
-    """One dial event of two steps moves the pause menu from Resume to Quit,
-    and the dial push quits."""
+def test_culvert_tuner_quit_from_pause(board, kernel_image, card, need_mtools):
+    """One tuner event of two steps moves the pause menu from Resume to
+    Quit, and the push quits."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
         launch(vm)
-        key(vm, controls.raw_dial_push, r"level n=1 .*")
+        key(vm, controls.select, r"level n=1 .*")
         key(vm, controls.back, "pause")
         turn(vm, 2, "menu item=2")
-        key(vm, controls.raw_dial_push, "exit rc=0")
+        key(vm, controls.select, "exit rc=0")
         ended(vm)
         no_exception(vm)

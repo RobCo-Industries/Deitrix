@@ -156,7 +156,7 @@ def test_no_data_folder(board, kernel_image, card, need_mtools):
             "deitrix: load INV.SAV missing",
         ])
         # Every tab draws its empty state. SELECT on RADIO plays nothing:
-        # the dial after it is the sync point, as the ROM takes events in order.
+        # the tab change after it is the sync point, as the ROM takes events in order.
         for name in ("INV", "DATA", "MAP", "RADIO"):
             controls.to_tab(vm, name)
             wait_line(vm, f"deitrix: tab={name}")

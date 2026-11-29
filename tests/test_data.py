@@ -59,7 +59,7 @@ def holo_files(target):
 
 
 def to_data(vm):
-    """To DATA with the dial."""
+    """To DATA with the mode selector."""
     before = count(vm, NOTES)
     n = len(tabs(vm))
     controls.to_tab(vm, "DATA")
@@ -92,10 +92,10 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         assert tabs(vm) == ["DATA"], vm.serial
         # LEFT goes back with the same note selected.
         assert key(vm, controls.page_prev, NOTES) == ("2", "0", "4")
-        # So does the Back button.
+        # So does the long push.
         key(vm, controls.select, NOTE)
         assert key(vm, controls.back, NOTES) == ("2", "0", "4")
-        # The dial leaves with a note open; the return shows the list.
+        # The mode selector leaves with a note open; the return shows the list.
         key(vm, controls.select, NOTE)
         controls.to_tab(vm, "MAP")
         assert wait_tabs(vm, 2) == ["DATA", "MAP"], vm.serial
@@ -180,7 +180,7 @@ def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):
     add_tapes(card, tapes, ["linetest", "fault"])
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        # The radio plays first: RADIO is one detent back from STAT.
+        # The radio plays first, on RADIO.
         controls.to_tab(vm, "RADIO")
         wait_line(vm, "deitrix: tab=RADIO")
         controls.select(vm)

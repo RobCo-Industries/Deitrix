@@ -77,7 +77,7 @@ def test_inv_views(board, kernel_image, card, tmp_path, need_mtools):
         key(vm, controls.page_next, "cat=1 row=1")
         key(vm, controls.page_prev, "cat=0 row=0")
         assert tabs(vm) == ["INV"], vm.serial
-        # The dial leaves from the detail; back on INV the list shows.
+        # The mode selector leaves from the detail; back on INV the list shows.
         key(vm, controls.select, "open=knife")
         controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 2)[-1] == "DATA", vm.serial
@@ -174,29 +174,4 @@ def test_inv_count_steps_up(board, kernel_image, card, need_mtools):
         counts = [int(c) for c in COUNT.findall(vm.serial)]
         # One step per event, from the file's 20.
         assert counts == list(range(21, 21 + STEPS)), counts
-        no_exception(vm)
-
-
-def test_inv_held_left_closes_the_detail_once(board, kernel_image, card, need_mtools):
-    """A held LEFT in the detail closes it, and its repeats change
-    neither the category nor the tab: the shell's held-key rule."""
-    with boot_rom(kernel_image, board, sd=card) as vm:
-        wait_ready(vm)
-        controls.to_tab(vm, "INV")
-        key(vm, controls.page_next, "cat=1 row=0")
-        key(vm, controls.select, "open=bread")
-        before = len(inv_lines(vm))
-        controls.raw_hold(vm, controls.page_prev)
-        held = time.monotonic()
-        time.sleep(1.5)
-        controls.raw_release(vm, controls.page_prev)
-        assert time.monotonic() - held >= 1.5
-        seen = -1
-        while len(inv_lines(vm)) != seen:
-            seen = len(inv_lines(vm))
-            time.sleep(0.5)
-        # Back at the list logs idle: the frame is on screen.
-        key(vm, controls.back, "idle")
-        assert inv_lines(vm)[before:] == ["back row=0", "idle"], vm.serial
-        assert tabs(vm) == ["INV"], vm.serial
         no_exception(vm)

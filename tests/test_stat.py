@@ -117,7 +117,7 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         f = about_fields(line)
         assert f["Deitrix"] == "0.1.0", line
         assert re.fullmatch(r"\d+\.\d+\.\d+", f["Pip-OS"]), line
-        assert re.fullmatch(r"1\.\d+", f["ABI"]), line
+        assert re.fullmatch(r"2\.\d+", f["ABI"]), line
         assert f["SoC"] == SOC[board], line
         assert re.fullmatch(r"[1-9]\d* MiB", f["RAM"]), line
         assert f["Time"] == "no clock", line

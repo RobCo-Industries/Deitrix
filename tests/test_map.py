@@ -9,7 +9,7 @@ during the draw, just before the present, so a test takes its
 screenshot once two in a row match, and sends a key only then.
 
 The sample card's MAP.INI has LOCAL with 7 places and WORLD with 5.
-MAP sits between DATA and RADIO: three dial detents from STAT.
+MAP sits between DATA and RADIO: position 3 of the mode selector.
 """
 
 import re
@@ -84,7 +84,7 @@ def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
         quiet(vm, TAB_LINE)
         assert tabs(vm) == ["MAP", "RADIO", "MAP"], vm.serial
 
-        # The dial leaves from the detail; coming back shows the map.
+        # The mode selector leaves from the detail; coming back shows the map.
         settled(vm, tmp_path)
         assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
         settled(vm, tmp_path)

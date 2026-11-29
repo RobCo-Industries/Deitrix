@@ -46,7 +46,7 @@ def test_whole_chain_pipboy(board, kernel_image, card, tmp_path, need_mtools):
                                 r"station=0", l) for l in load_lines(vm)), vm.serial
         golden(screenshot(vm, tmp_path), "stat")
 
-        # The five tabs, one detent at a time.
+        # The five tabs, one position at a time.
         controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         golden(screenshot(vm, tmp_path), "inv")
