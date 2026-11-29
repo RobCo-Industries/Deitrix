@@ -103,7 +103,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 
 ## QEMU tests
 
-`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_radio_levels.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/f92311dbc8ae5ff89e1447453725e0351f3215e7/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
+`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_radio_levels.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/15ff867e855f9610ee01f3da45e9a498aabfae2b/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
 
 - `booted(..., wait="jump")` boots the card. Deitrix never exits, so the kernel prints `ev=jump` but never `ev=ready`. Each test then waits for `deitrix: ready` on serial.
 - `script()` sends one script-channel command and checks it answered `ok`. `press()` presses and releases a button.
@@ -140,7 +140,8 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_no_full_with_the_sound_off` | On the stock card a saved `Full` plays the tones and no 37500 Hz sample, and the row steps between 0 and 1 only |
 | `test_levels_tell_the_kinds_apart` | A card with `volume = 80`, `radio = 40`, `sfx = 100`, `recordings = 50` and `games = 30`. Every `op=tone` line of a tune carries `vol=12 ... gain=1280`, also after the tune starts again. A PCM station's `op=pcm` line carries `vol=20` and no `gain`. After each stop a key tone carries `vol=80` and no `gain`. Each value comes from the gain formula of the ABI |
 | `test_holotape_plays_as_games` | On the same card Culvert's tones carry `vol=7 ... gain=720`, and the first key tone after the tape carries `vol=80` again |
-| `test_full_level_prints_no_gain` | On the stock card, after a tune, a PCM station and key tones, no audio line has a `gain` field and none is `op=gain` |
+| `test_full_level_prints_no_gain` | On a card with `volume = 80` and the four levels at 100, after a tune, a PCM station and key tones, no audio line has a `gain` field and none is `op=gain` |
+| `test_stock_card_plays_the_built_in_levels` | The stock card as shipped, `volume = 80` and no level set, so the kernel's built-in levels: a tune's tones carry `vol=7 ... gain=720`, a PCM station's `op=pcm` line `vol=51 ... gain=5120`, a key tone `vol=80` and Culvert's tones `vol=20`, both with no `gain` |
 | `test_start_prints_no_gain_change` | With `system_sound = yes`, no `op=gain` line from power-on to 2 s after `deitrix: ready` |
 | `test_hum_after_the_weep_and_its_parts_alternate` | With the sound on and a saved `Full + hum`, the hum's part one starts after the weep, then `op=pcm_next` gives part two, then part one |
 | `test_a_row_move_plays_the_head_then_the_rest` | Over the hum a tab change plays the head of `mode`, and a row move on INV the head of `scroll`, then its rest as `op=pcm_next`, then part two |
@@ -150,7 +151,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_data_notes` | NOTES and an open note match `golden/data_notes.png` and `golden/data_note.png`; UP at the top and Back do nothing; DOWN stops at the last note; RIGHT, UP and DOWN stay in the note; LEFT and Back go back with the same note selected; the dial leaves from a note and the return shows the list; LEFT on NOTES moves to INV |
 | `test_data_no_notes` | Without notes NOTES matches `golden/data_notes_empty.png` and SELECT opens nothing |
 | `test_data_no_tapes` | Without holotapes TAPES matches `golden/data_tapes_empty.png` and SELECT launches nothing |
-| `test_data_tapes` | With both test tapes TAPES matches `golden/data_tapes.png`; the radio stops by the time LINETEST ends; LINETEST ends with status 42 and the result matches `golden/data_tapes_status.png`; the radio stays off; FAULT is stopped by the kernel, the launch returns -14 and the result matches `golden/data_tapes_fault.png`; the result line goes when the selection moves; back on RADIO the page shows "Radio off." and no failure; SELECT on station 1 starts it again and a second SELECT stops it |
+| `test_data_tapes` | With both test tapes TAPES matches `golden/data_tapes.png`; the kernel time of the radio's `op=stop` is no later than that of the first other sound after LINETEST ends; LINETEST ends with status 42 and the result matches `golden/data_tapes_status.png`; the radio stays off; FAULT is stopped by the kernel, the launch returns -14 and the result matches `golden/data_tapes_fault.png`; the result line goes when the selection moves; back on RADIO the page shows "Radio off." and no failure; SELECT on station 1 starts it again and a second SELECT stops it |
 | `test_data_tapes_failed_save` | A file named `SAVE` in `/PIPBOY` makes every save write fail; the first SELECT on FAULT shows "Save failed. SELECT again runs it." and starts nothing; the second SELECT runs it |
 | `test_data_tapes_save_gave_up` | The same blocked card; the test waits for `deitrix: save gave up`, at most `DX_SAVE_MAX_MS` plus the retries plus a 10 s allowance; the first SELECT still refuses and starts nothing; the second SELECT runs FAULT |
 | `test_unsaved_mark_on_a_card_that_cannot_save` | The same blocked card; after a tab change the header shows the `!` mark, not before 12 s |
@@ -253,7 +254,7 @@ The audio trace may show no `op=stop` when a tune gives way to a PCM station. Th
 
 QEMU has no sound. `make boot-sound` boots the card of `make sdimage` on `raspi0`, or on `BOARD`, with Deitrix as the ROM. `tests/test_boot_sound_log.py` writes a `PIPOS.CFG` with `char_delay_ms = 20`, `line_delay_ms = 200`, volume 80, the beep and `system_sound = yes`. It waits for the weep, then 3 s, then until no audio record has come for 1 s. It saves the serial log in `build/boot_sound/serial.log` and fails when the rest ramp, the soft beep, a disk click, a scroll blip or the weep is missing. The suite never collects it: it runs only with `--boot-sound-log`.
 
-The target then dumps the kernel's sound buffers with Pip-OS's `tools/sound_table.py --dump` into `build/boot_sound/pcm/`, the weep with `tools/mkweep.py --dump` into `build/boot_sound/weep/`, and renders the log with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/245590ed9c7f3db92ea98c4d66e01d5e7ca98500/tools/audio_preview.py) into `build/boot_sound.wav`. It removes the old log first and stops when the boot did not run. The file holds the whole boot: the ramp, the beep, the clicks, the note, the scroll, the weep and the clicks Deitrix's card reads owe under the ROM.
+The target then dumps the kernel's sound buffers with Pip-OS's `tools/sound_table.py --dump` into `build/boot_sound/pcm/`, the weep with `tools/mkweep.py --dump` into `build/boot_sound/weep/`, and renders the log with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/157d496dbf0c742ed6e9fdcfa73cb30374504be5/tools/audio_preview.py) into `build/boot_sound.wav`. It removes the old log first and stops when the boot did not run. The file holds the whole boot: the ramp, the beep, the clicks, the note, the scroll, the weep and the clicks Deitrix's card reads owe under the ROM.
 
 ## The session sound preview
 
@@ -272,19 +273,19 @@ The target saves the log in `build/sfx_preview/serial.log`. It dumps the kernel'
 
 ## The sound level previews
 
-`make levels-preview` writes seven WAV files into `build/levels_preview/`, to choose the default sound levels by ear. `make levels-preview-<name>` writes one of them. Each file is one session of `tests/test_levels_preview_log.py` in QEMU, on `raspi0` or on `BOARD`. The master is 80 in every file.
+`make levels-preview` writes seven WAV files into `build/levels_preview/`, to compare sound levels by ear. `make levels-preview-<name>` writes one of them. Each file is one session of `tests/test_levels_preview_log.py` in QEMU, on `raspi0` or on `BOARD`. The master is 80 in every file.
 
 | File | Radio tunes | Effects | Recordings | Games | Session |
 |---|---|---|---|---|---|
 | `levels-before.wav` | 100 | 100 | 100 | 100 | The level session |
-| `levels-default.wav` | 40 | 100 | 80 | 50 | The level session |
-| `levels-radio-30.wav` | 30 | 100 | 80 | 50 | The level session |
-| `levels-radio-50.wav` | 50 | 100 | 80 | 50 | The level session |
-| `levels-games-40.wav` | 40 | 100 | 80 | 40 | The level session |
-| `levels-games-70.wav` | 40 | 100 | 80 | 70 | The level session |
+| `levels-default.wav` | 30 | 100 | 80 | 50 | The level session |
+| `levels-radio-20.wav` | 20 | 100 | 80 | 50 | The level session |
+| `levels-radio-40.wav` | 40 | 100 | 80 | 50 | The level session |
+| `levels-games-40.wav` | 30 | 100 | 80 | 40 | The level session |
+| `levels-games-70.wav` | 30 | 100 | 80 | 70 | The level session |
 | `levels-sweep.wav` | 100, then down to 0 and back | 100 | 100 | 100 | The sweep session |
 
-The numbers of `levels-default.wav` are candidates. The kernel's defaults are still 100. Nobody has heard these files on a device. They come from QEMU's audio trace and the tool's model of the pin.
+`levels-default.wav` uses the kernel's built-in levels, the ones a card with no level set starts at. The other files move one level away from them. Nobody has heard these files on a device. They come from QEMU's audio trace and the tool's model of the pin.
 
 ### How each session sets its levels
 
@@ -319,7 +320,7 @@ It checks the trace from the first step to the station's stop: all 40 steps came
 
 `levels-preview-dumps` runs once per make run. It removes and writes four folders under `build/levels_preview/work/`: the kernel's buffers, the weep, Deitrix's tables and the radio tracks of `build/pcm/` cut by `tools/mkpcm.py --chunks` into the 8000-byte buffers Deitrix hands the kernel. The tool finds each buffer of a recording by its CRC.
 
-Each goal removes its old log, warnings and WAV first. It saves the log in `build/levels_preview/work/<name>.log` and renders it with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/245590ed9c7f3db92ea98c4d66e01d5e7ca98500/tools/audio_preview.py) into `build/levels_preview/levels-<name>.wav`. It fails when a check of the session fails, when the log is missing, when the tool prints a warning and when the file is silent. A missing chunk is a warning, so it fails the goal.
+Each goal removes its old log, warnings and WAV first. It saves the log in `build/levels_preview/work/<name>.log` and renders it with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/157d496dbf0c742ed6e9fdcfa73cb30374504be5/tools/audio_preview.py) into `build/levels_preview/levels-<name>.wav`. It fails when a check of the session fails, when the log is missing, when the tool prints a warning and when the file is silent. A missing chunk is a warning, so it fails the goal.
 
 One session took 36 to 41 s on `raspi0`, and one goal 43 to 48 s with its render. All seven take about 6 minutes. Nothing commits the files, and the suite never collects the session: it runs only with `--levels-preview-log` and `--levels-preview`. No other goal runs these.
 

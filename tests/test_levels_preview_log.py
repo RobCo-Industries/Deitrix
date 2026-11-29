@@ -48,11 +48,11 @@ MASTER = 80
 # The radio, effects, recordings and games levels of each file.
 LEVEL_SETS = {
     "before": (100, 100, 100, 100),
-    "default": (40, 100, 80, 50),
-    "radio-30": (30, 100, 80, 50),
-    "radio-50": (50, 100, 80, 50),
-    "games-40": (40, 100, 80, 40),
-    "games-70": (40, 100, 80, 70),
+    "default": (30, 100, 80, 50),
+    "radio-20": (20, 100, 80, 50),
+    "radio-40": (40, 100, 80, 50),
+    "games-40": (30, 100, 80, 40),
+    "games-70": (30, 100, 80, 70),
     "sweep": (100, 100, 100, 100),
 }
 KINDS = ("radio", "sfx", "recordings", "games")
