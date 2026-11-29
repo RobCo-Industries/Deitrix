@@ -126,7 +126,7 @@ TEST(raw_dial_keeps_its_signed_detents)
     CHECK(dx_plat_wait(&ev, 0));
     CHECK(dx_ui_translate(&ev, &ui));
     CHECK_INT(ui.type, DX_UI_DIAL);
-    CHECK_INT(ui.delta, -7);
+    CHECK_INT(ui.value, -7);
 }
 
 TEST(burst_fills_the_queue)

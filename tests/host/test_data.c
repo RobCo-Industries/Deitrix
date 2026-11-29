@@ -47,7 +47,7 @@ static void key_ev(int type, int repeat)
     }
 
     if (type == DX_UI_DIAL) {
-        ev.delta = 1;
+        ev.value = 1;
     }
     fake_clear_draws();
     dx_app_route(&app, &ev);

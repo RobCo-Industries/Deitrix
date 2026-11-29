@@ -65,7 +65,7 @@ static void key(int type)
     fake_clear_draws();
 
     if (type == DX_UI_DIAL) {
-        ev.delta = 1;
+        ev.value = 1;
     }
     dx_app_route(&app, &ev);
     dx_app_step(&app);

@@ -42,13 +42,13 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
     };
 
     out->repeat = 0;
-    out->delta = 0;
+    out->value = 0;
     if (ev->type == DX_EV_DIAL) {
         if (ev->value == 0) {
             return 0;
         }
         out->type = DX_UI_DIAL;
-        out->delta = ev->value;
+        out->value = ev->value;
         return 1;
     }
     if (ev->type != DX_EV_BUTTON || ev->code > DX_BTN_BACK) {

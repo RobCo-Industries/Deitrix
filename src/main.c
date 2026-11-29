@@ -242,7 +242,7 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
         return;
     }
     if (ev->type == DX_UI_DIAL) {
-        changed = change_tab(app, ev->delta);
+        changed = change_tab(app, ev->value);
     } else {
         if (s->event != NULL) {
             result = s->event(s->st, ev);

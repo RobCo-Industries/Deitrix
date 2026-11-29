@@ -106,9 +106,9 @@ TEST(translate_dial_and_unknown)
 
     CHECK_INT(tr(DX_EV_DIAL, 0, 3, &e), 1);
     CHECK_INT(e.type, DX_UI_DIAL);
-    CHECK_INT(e.delta, 3);
+    CHECK_INT(e.value, 3);
     CHECK_INT(tr(DX_EV_DIAL, 0, -1, &e), 1);
-    CHECK_INT(e.delta, -1);
+    CHECK_INT(e.value, -1);
     CHECK_INT(tr(DX_EV_DIAL, 0, 0, &e), 0);
     CHECK_INT(tr(DX_EV_BUTTON, 7, DX_PRESS_DOWN, &e), 0);
     CHECK_INT(tr(DX_EV_BUTTON, 0xffffffffu, DX_PRESS_DOWN, &e), 0);

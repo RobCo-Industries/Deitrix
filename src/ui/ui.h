@@ -52,7 +52,7 @@ enum {
 typedef struct dx_ui_event {
     int type;      /* DX_UI_* */
     int repeat;    /* 1 for a held button's repeat */
-    int32_t delta; /* DX_UI_DIAL: signed detents */
+    int32_t value; /* DX_UI_DIAL: signed detents */
 } dx_ui_event_t;
 
 /*
