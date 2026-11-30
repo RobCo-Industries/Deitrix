@@ -75,11 +75,11 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
-| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. In a place's detail a turn back goes back one level. | `WHEEL` |
+| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
 | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
-A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. In an item's detail, an open note and the clock setter, the submenu wheel closes the view and pages: to the previous or the next category in INV, to the previous or the next sub-tab in DATA. The clock setter closes without storing. In a place's detail, a turn back of the submenu wheel goes back one level like a long push.
+A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. From inside an item's detail, an open note, the clock setter or a place's detail, the submenu wheel closes the view and changes the sub-tab: the category in INV, the sub-tab in DATA, the map in MAP. The clock setter closes without storing. With one sub-tab the wheel does nothing, the view stays and the low tone plays. Only the long push goes back one level.
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
@@ -91,7 +91,7 @@ At start, Deitrix reads the mode selector. On this Pip-OS no selector answers, s
 
 No control repeats. Holding the push down gives one long push, after 600 ms unless `PIPOS.CFG` sets another time. A fast turn of a knob gives several detents at once, and Deitrix takes at most eight of them from one turn. Further detents move lists, scroll text and change values, such as a count or the volume.
 
-When a detent opens or closes a view, the rest of that turn does nothing. So a fast turn back of the submenu wheel that closes a place's detail stays on the list.
+A turn of the submenu wheel from inside a view closes it and moves one sub-tab per detent. So a fast turn of two detents from a place's detail closes it and comes back to the map it started from.
 
 ### Key tones
 
@@ -430,7 +430,7 @@ The place's detail shows its name, then Kind, Position, Map and Place, such as `
 
 ![A place's detail](../tests/golden/map_detail.png)
 
-HOLD or a turn back of WHEEL returns to the map with the same place selected.
+HOLD returns to the map with the same place selected. WHEEL closes the detail and shows the other map. Each map keeps its place. With one map WHEEL does nothing and the low tone plays.
 
 | Message | Meaning |
 |---|---|

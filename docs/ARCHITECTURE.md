@@ -87,11 +87,11 @@ A turn of 0 detents gives no step. Pip-OS times the long push: 600 ms unless its
 
 The navigation rule:
 
-- In a detail view or any nested level, BACK and PAGE_PREV both mean "back one level". The screen handles them. It handles PAGE_NEXT too. INV's detail, DATA's open note and DATA's clock setter are the exceptions: there each page event closes the view and pages.
+- In a detail view or any nested level, only BACK means "back one level". The page events page from every view: INV's detail, DATA's open note, DATA's clock setter and MAP's detail close the view and page on each page event. With one page the screen ignores them and the view stays.
 - At the top level of a tab, the page events move between sub-tabs. Past the last sub-tab comes the first, and before the first the last. When the screen ignores a fresh one, as on a tab with one page, the shell plays the deny sound. The shell ignores BACK too, so BACK never changes the tab. An ignored BACK plays the deny sound, like an ignored UP, DOWN or SELECT.
 - Only the mode selector changes the tab.
 
-A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK` and for `DX_UI_PAGE_PREV`, further detents too. So the long push, the console's Backspace and a turn back of the wheel all work the same.
+A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK` alone, further detents too. So the long push and the console's Backspace work the same.
 
 A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob detent clockwise, `DX_UI_DOWN`, -1 for one back, `DX_UI_UP`, and 0 for any other event. Clockwise is the next row in a list and the larger value in an editor, so an editor never names UP or DOWN.
 
@@ -120,7 +120,7 @@ The app shell routes each step:
 5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
 6. Anything the screen ignores does nothing. A fresh ignored page event plays the deny sound, a further detent plays nothing.
 
-The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes a place's detail does not go on to change the sub-tab. INV's detail, DATA's open note and DATA's clock setter return no `DX_UI_LEVEL` for a page event, so each detent of the turn pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. No page event returns `DX_UI_LEVEL`, so each detent of a wheel turn from a nested view pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 
@@ -304,7 +304,7 @@ The list, text, gauge, key and value, and sub-tab widgets are structs the screen
 
 ### The widget gallery
 
-`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or a turn back of the wheel comes back. The mode selector changes the gallery's tab, as in the ROM, and a page event at the first or the last sub-tab of TABS wraps to the other end. Each list and text move and each detail key logs a `gallery:` line for the tests.
+`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK comes back. The detail ignores the wheel, and since LIST has no pages the shell plays the deny sound. The mode selector changes the gallery's tab, as in the ROM, and a page event at the first or the last sub-tab of TABS wraps to the other end. Each list and text move and each detail key logs a `gallery:` line for the tests.
 
 ## The data model
 
@@ -538,7 +538,7 @@ The CLOCK page logs once a second while the time runs. DATA writes no save. The 
 `src/screens/map.c` shows the maps of MAP.INI, one sub-tab per map in file order: LOCAL, then WORLD. A card with one map has one sub-tab. LEFT and RIGHT move between them. At the first sub-tab LEFT goes to the last, and at the last RIGHT goes to the first. With one map the screen ignores them, and a fresh step plays the deny tone. No view of MAP changes state, so it writes no save. Nothing ticks: the screen redraws only after a key.
 
 - The map view draws the map's lines in dim, fitted into the pane between the sub-tab row and the status row with `dx_map_fit()`. The fit keeps the aspect ratio, centres the map and leaves a margin of 8 px. The pane is the clip rectangle while the map draws. Each place is a 5 px square in fg. The selected place is a reticle: a 9 px ring around a 3 px dot, with a 3 px tick out of each side. The map's title sits at the right of the sub-tab row in dim text. Under a faint rule, the status row shows the selected place's name at the left and its kind at the right in dim text. UP and DOWN cycle the places in file order and wrap at both ends. SELECT opens the detail. With no places the row says "No places on this map.", and UP, DOWN and SELECT deny. With one place UP and DOWN deny too. A map with places and no lines shows the places alone.
-- The detail shows the place's name in the title row, then four key rows: the kind, the position as the file gives it, the map's title and the place's number, such as "2 of 7". Under them a locator shows the whole map in a faint frame, the other places dim and the place as the reticle. Back or LEFT returns to the map with the same place selected. RIGHT does nothing and stays in the detail. UP, DOWN and SELECT deny.
+- The detail shows the place's name in the title row, then four key rows: the kind, the position as the file gives it, the map's title and the place's number, such as "2 of 7". Under them a locator shows the whole map in a faint frame, the other places dim and the place as the reticle. Back returns to the map with the same place selected. LEFT and RIGHT close the detail and show the other map on every detent, with no `DX_UI_LEVEL`. Each map keeps its place. With one map the screen ignores them, the detail stays, and a fresh step plays the deny tone. UP, DOWN and SELECT deny.
 
 The format has no owner position and no unit, so the detail shows no distance. It has no note per place either.
 
@@ -597,7 +597,7 @@ The footer hints are in [Footer hints](#footer-hints).
 |---|---|
 | UP, DOWN | Move one row. At an end the key is ignored, so a press plays the deny tone |
 | LEFT, RIGHT | The row's level to the next multiple of 5, within 0 to 100, further detents too. One `dx_plat_level_set` per step, then the MOVE tone as the row's kind. The key returns `DX_UI_SOUNDED`, so the shell plays nothing more. At a limit, or when the set fails, a fresh step plays the deny tone. They never close the view |
-| SELECT, BACK | Close the view on a fresh step. A further detent does nothing. The test is `DX_UI_BACK`, not `dx_ui_is_back()`, since LEFT lowers a level here |
+| SELECT, BACK | Close the view on a fresh step. A further detent does nothing. The push and the long push close the view |
 
 A move of the mode selector changes the tab. The tab's `leave` closes the view, and `dx_radio_screen_reset()` does too. The values stay. After a close the cursor is on Volume.
 
