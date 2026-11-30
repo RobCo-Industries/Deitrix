@@ -397,7 +397,7 @@ static void tabs_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
                    DX_COLOR_NONE, 1);
     ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 44, "The wheel changes the page.",
                    ctx->theme.dim, DX_COLOR_NONE, 1);
-    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 60, "It stops at the first and the last.",
+    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 60, "After the last comes the first.",
                    ctx->theme.dim, DX_COLOR_NONE, 1);
 }
 
