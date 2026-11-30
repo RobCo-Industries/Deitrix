@@ -101,7 +101,7 @@ A turn of the submenu wheel from inside a view closes it and moves one sub-tab p
 
 With `system_sound = yes` in `PIPOS.CFG`, a short rising chirp plays when the first screen appears. It stays silent when UI sounds are off or the radio plays, and with the system sound off, the default.
 
-A control that does something plays a short tone. A turn of the list knob, the submenu wheel or the tuner, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO or on the audio page.
+A control that does something plays a short tone. A turn of the list knob, the submenu wheel or the tuner, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on the audio page.
 
 With UI sounds on `Full`, these actions play a sound of their own in place of their tones:
 
@@ -372,7 +372,7 @@ The volume sets every sound. Four sound levels set each kind of sound under it. 
 | `Effects` | Key tones, the tables of `Full`, the hum, the tape sounds, the tuner and the sounds of the boot |
 | `Recordings` | Recorded stations, and tapes that play a recording |
 | `Games` | Holotape games such as Culvert |
-| `UI sounds` | `Off`, `On`, `Full` or `Full + hum`, as on RADIO |
+| `UI sounds` | `Off`, `On`, `Full` or `Full + hum` |
 
 | Key | What it does |
 |---|---|
@@ -389,7 +389,7 @@ A step applies at once, to the sound that plays too. With UI sounds on and the r
 
 A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
 
-Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. RADIO's Volume row and the audio page change the same volume, and RADIO's UI sounds row and the page the same setting. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
+Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
 
 An older Pip-OS has no sound levels: the page shows `Volume` and `UI sounds` only.
 
@@ -490,7 +490,7 @@ HOLD returns to the map with the same place selected. WHEEL closes the detail an
 
 ## RADIO
 
-RADIO plays music. It lists the stations, says what plays and holds two settings. It has no sub-tabs.
+RADIO plays music. It lists the stations and says what plays. It has no sub-tabs.
 
 ![RADIO while a station plays](../tests/golden/radio_playing.png)
 
@@ -498,28 +498,22 @@ RADIO plays music. It lists the stations, says what plays and holds two settings
 |---|---|
 | Stations | One row per station. The one that plays shows `ON AIR`. A dim station has a missing or broken file. |
 | Now playing | `Playing` and the station's name, then `tune` or `recording`. When nothing plays, `Radio off.`. |
-| Settings | `Volume` with a bar and the level from 0 to 100, and `UI sounds` with `Off`, `On`, `Full` or `Full + hum` |
 
-TURN moves one cursor through the stations, then Volume, then UI sounds. The selected row is inverse, the Volume bar too.
+TURN moves one cursor through the stations. It stops at the first and the last station, and the low tone plays. The selected row is inverse.
 
 The tuner moves the same cursor, one station per detent, and tunes that station at once. It stops at the first and the last station: a turn past either end does nothing and the low tone plays once. On a fast spin the station starts only where the spin ends, a moment after the last detent: the stations it passes stay silent. Tuning to the station that plays changes nothing. A station with nothing to play stops the radio and says so. With no stations the tuner does nothing.
-
-![RADIO with Volume selected](../tests/golden/radio_volume.png)
 
 | Row | Key | What it does |
 |---|---|---|
 | A station | PUSH | Starts it. On the station that plays, stops it and turns the radio off. |
-| Any row | TUNER | Moves to the previous or the next station and tunes it. From Volume or UI sounds, a turn back tunes the last station. |
-| Volume | WHEEL | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
-| UI sounds | PUSH, WHEEL | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
+| A station | TUNER | Moves to the previous or the next station and tunes it |
+| A station | WHEEL | Does nothing, and the low tone plays |
 
-The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are saved on the card. You can also set both on the [audio page](#sound-levels), with the sound levels: DATA, SETTINGS.
-
-The volume wheel moves the master volume by 5 per detent, but the Volume row keeps its number. A step on the row sets the master from the row's number, so it undoes the wheel. A wheel turn is not saved: at the next start, the master comes from the volume in `DEITRIX.SAV`.
+The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are set on the [audio page](#sound-levels), DATA, SETTINGS, and saved on the card.
 
 | Message | Meaning |
 |---|---|
-| `No stations on the card.` | `RADIO.INI` is missing or broken. The line under it gives the reason, such as `RADIO.INI missing`. The settings still work. |
+| `No stations on the card.` | `RADIO.INI` is missing or broken. The line under it gives the reason, such as `RADIO.INI missing`. The tab then takes no control, and the footer says `MODE: change tab`. |
 | `Station has nothing to play.` | The station could not start or stopped on an error. The line under it gives the reason, such as `LULLABY.TUN missing`. |
 
 ## Saving
@@ -599,8 +593,8 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `No map on the card.` | `MAP.INI` is missing, broken or holds no valid map | Read the line under it. Run `tools/check_content.py`. |
 | `No stations on the card.` | `RADIO.INI` is missing or broken | Read the line under it. Run `tools/check_content.py`. |
 | A dim station, or `Station has nothing to play.` | The station's file is missing or broken | Put the file named on the second line in `/PIPBOY/DATA/RADIO/` |
-| No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on RADIO or the audio page |
-| No sound at all | The volume is at 0 | Raise it on RADIO or the audio page, or turn the volume wheel |
+| No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on the audio page |
+| No sound at all | The volume is at 0 | Raise it on the audio page, or turn the volume wheel |
 | No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: DATA, SETTINGS, Audio |
 | HOLD does nothing | You are on a top-level view, and HOLD never changes the tab | Move the mode selector |
 | WHEEL does nothing and the low tone plays | The tab has one page, and the wheel never changes the tab | Move the mode selector |

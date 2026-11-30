@@ -121,7 +121,7 @@ The app shell routes each step:
 5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
 6. Anything the screen ignores does nothing. A fresh ignored page event plays the deny sound, a further detent plays nothing.
 
-The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. No page event returns `DX_UI_LEVEL`, so each detent of a wheel turn from a nested view pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, the master on DATA's audio page, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. No page event returns `DX_UI_LEVEL`, so each detent of a wheel turn from a nested view pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, the master on DATA's audio page, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 
@@ -167,8 +167,7 @@ The footer names the controls that do something in the current state. Every hint
 | MAP | Detail | `HOLD: map` |
 | RADIO | Station | `TURN: move  TUNER: tune  PUSH: play` |
 | RADIO | Station on air | `TURN: move  TUNER: tune  PUSH: stop` |
-| RADIO | Volume | `TURN: move  WHEEL: volume` |
-| RADIO | UI sounds | `TURN: move  PUSH: sound on/off` |
+| RADIO | No stations | `MODE: change tab` |
 
 ### Sounds
 
@@ -186,7 +185,7 @@ The weep is a short rising chirp under the first frame. The shell calls `dx_sfx_
 
 The table is two glides summed. The bright one runs from 2344 to 4500 Hz by a constant ratio over 140 ms, with a peak of 66.9 steps and its second harmonic 10 dB under, 21.1 steps. The lower one starts 10 ms in and runs from 700 to 2300 Hz over 130 ms, also by a constant ratio, with a peak of 17.6 steps. Each fades in over 10 ms and out over 15 ms. The first and last bytes are 128. `tools/mkweep.py` writes `src/services/weep_table.c` and `.h` from `tools/weep_params.json`, with the exact arithmetic of Pip-OS's `tools/sound_table.py`, so the bytes are the same on every machine. The files are committed. `make weep-table` writes them again, and `make weep-table-check` stops the ROM and host test builds when they are stale.
 
-The table sounds come from `src/services/sfx_table.c`, see [CONTENT.md](CONTENT.md#sound-effects). The "UI sounds" setting has four values: 0 off, 1 on, 2 full, 3 full with the hum. The shell calls `dx_ui_sound_event()` with the sound and whether the tab changed. With full, `dx_ui_sound_table()` picks one table per event through `dx_sfx_play()`. A move plays `mode` when the tab changed, which only the mode selector or the read after a holotape does, else `tab` with the result flag `DX_UI_TAB_MOVED`, else `scroll` with `DX_UI_ROW_MOVED`. A select plays `select` and a back plays `highlight`. Deny keeps its tone. Every other sound, and a table that cannot play, falls back to the tone. `dx_sfx_play()` follows the weep's rules: ABI 1.5 or later, both audio flags, and no radio. It sets the rate to 37500 Hz, starts the table with `sample` and sets the rate before back at once. It never waits for the play. RADIO offers full and full with the hum only when `dx_sfx_full()` says the kernel set both flags. A saved 3 on a kernel without them plays the tones, as a saved 2 does.
+The table sounds come from `src/services/sfx_table.c`, see [CONTENT.md](CONTENT.md#sound-effects). The "UI sounds" setting has four values: 0 off, 1 on, 2 full, 3 full with the hum. The shell calls `dx_ui_sound_event()` with the sound and whether the tab changed. With full, `dx_ui_sound_table()` picks one table per event through `dx_sfx_play()`. A move plays `mode` when the tab changed, which only the mode selector or the read after a holotape does, else `tab` with the result flag `DX_UI_TAB_MOVED`, else `scroll` with `DX_UI_ROW_MOVED`. A select plays `select` and a back plays `highlight`. Deny keeps its tone. Every other sound, and a table that cannot play, falls back to the tone. `dx_sfx_play()` follows the weep's rules: ABI 1.5 or later, both audio flags, and no radio. It sets the rate to 37500 Hz, starts the table with `sample` and sets the rate before back at once. It never waits for the play. DATA's audio page offers full and full with the hum only when `dx_sfx_full()` says the kernel set both flags. A saved 3 on a kernel without them plays the tones, as a saved 2 does.
 
 ### The hum
 
@@ -373,7 +372,7 @@ A service asks for a redraw the way a screen does: `tick` sets `DX_UI_DIRTY` in 
 
 ### The radio
 
-The radio plays whatever tab is shown. Its states are off, playing a tune and playing a PCM track. The screen calls `dx_radio_play`, `dx_radio_stop`, `dx_radio_current`, `dx_radio_failed` and `dx_radio_set_volume`. `dx_radio_failed` gives the station an error stopped: its file was missing or could not be opened, read or played. A start or a stop clears it.
+The radio plays whatever tab is shown. Its states are off, playing a tune and playing a PCM track. RADIO calls `dx_radio_play`, `dx_radio_tune`, `dx_radio_stop`, `dx_radio_current` and `dx_radio_failed`. DATA's audio page calls `dx_radio_set_volume`. `dx_radio_failed` gives the station an error stopped: its file was missing or could not be opened, read or played. A start or a stop clears it.
 
 - A tune plays as radio, and a PCM track as a recording. Pip-OS plays each at the level of its kind. `TUNE_SOUND` and `PCM_SOUND` in `radio.c` name the two kinds.
 - A tune goes to `play_seq` in one call. The service wakes when the tune's length has passed. If `audio_status` says the sound still plays, it checks again every 50 ms. Then it starts the tune again.
@@ -395,7 +394,7 @@ The autosave writes DEITRIX.SAV and INV.SAV when their counters change. It write
 
 The unsaved mark tells the owner that changes are not on the card. It is a `!` in the normal colour, just left of the clock. It does not blink. It shows once a change has waited 12 s without reaching the card, `DX_SAVE_MARK_MS`: the longest wait of a healthy save, 10 s, plus 2 s. So a card that works never shows it. It stays while the changes are not saved, also after the autosave gave up. It goes as soon as every change is on the card, after the next change or a holotape's save. The service's tick turns it on and off, asks for a redraw and logs `deitrix: unsaved mark on` or `off`. It then stops its retries, so a broken card is not hit again and again. The changes stay marked as not saved. A new change to that save starts a fresh round of retries. `dx_autosave_flush()` writes at once. It tries every save that is not on the card once, even after a give-up. It returns 0 only when every save is on the card. The service's `stop` calls it. `dx_autosave_unsaved()` returns 1 while a change is not on the card. `dx_autosave_pending()` returns 1 only while the service plans a write, so it is 0 after a give-up. A write in QEMU takes 20 to 120 ms, and the UI waits only that long.
 
-From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: RADIO calls it after a change of the volume, and DATA's audio page after each step of a level or of the master. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
+From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: DATA's audio page calls it after each step of a level or of the master. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
 
 ### The tape slot
 
@@ -538,7 +537,7 @@ The CLOCK page logs once a second while the time runs.
 
 SETTINGS is a list with one row, `Audio`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=0 count=1`. A fresh SELECT opens the audio page, on every kernel.
 
-**The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It has six rows: `Volume`, `Radio tunes`, `Effects`, `Recordings`, `Games` and `UI sounds`. When `sys_info` reports ABI 1.6 or later, the open reads the four levels with `dx_plat_level`. Before 1.6, or when a read fails, the page shows `Volume` and `UI sounds` only. It starts on `Volume`. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, the rows from 28. The five gauge rows are drawn by `dx_radio_gauge_row()` of `radio.c`. `UI sounds` shows its label and the value's word at the right, as RADIO's row. 8 px under the rows a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
+**The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It has six rows: `Volume`, `Radio tunes`, `Effects`, `Recordings`, `Games` and `UI sounds`. When `sys_info` reports ABI 1.6 or later, the open reads the four levels with `dx_plat_level`. Before 1.6, or when a read fails, the page shows `Volume` and `UI sounds` only. It starts on `Volume`. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, the rows from 28. The five gauge rows are drawn by the page's own `gauge_row()`, with the gauge widget. `UI sounds` shows its label and the value's word at the right. 8 px under the rows a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
 
 Pip-OS owns the master too, and the volume wheel moves it without Deitrix. The page keeps no copy of it. For each frame and each step it reads `dx_plat_master()`, or `dx_settings_t.volume` when that is negative, before ABI 1.6. So after a wheel turn the frame on screen keeps its number until the next redraw, the next frame shows the kernel's level, and the next step starts from it. The page adds no redraw, no save and no event for the wheel.
 
@@ -592,34 +591,32 @@ The time comes from `ticks_ms`, which moves in 10 ms steps in QEMU. With the lar
 
 - **The stations.** One row per station of RADIO.INI, in file order. A station whose file is missing or broken is dim. The station on air shows `ON AIR` at the right.
 - **Now playing.** Under a faint rule, two rows. While a station plays: "Playing" and its name, then its kind in dim text: `tune` for `kind = tune`, `recording` for `kind = pcm`. When nothing plays: "Radio off." in dim text. When the last start failed or an error stopped the station: "Station has nothing to play." and the reason, such as `LULLABY.TUN missing`.
-- **The settings.** Under a second rule, `Volume` with a bar and the level, drawn by the gauge widget, and `UI sounds` with On or Off. Their labels are dim, as on STAT's gauges.
 
-UP and DOWN move one cursor through the stations, then Volume, then UI sounds. They stop at both ends. The selected row is inverse.
+The space under the block stays empty. The volume and UI sounds are set on DATA's audio page.
+
+UP and DOWN move one cursor through the stations. They stop at the first and the last station: a step past either end is ignored and logs `end row=`, so a fresh step plays the deny tone. The selected row is inverse. With no stations there is no cursor.
 
 | Row | Key | Does |
 |---|---|---|
 | Station | SELECT | Starts it, or stops it when it plays. Starting one stops the station before |
-| Station | LEFT, RIGHT | Not handled: nothing happens, and a fresh step plays the deny tone |
-| Any row | TUNE_DOWN, TUNE_UP | Moves the cursor one station and tunes it. On a setting row the cursor counts as just past the last station |
-| Volume | LEFT, RIGHT | The level goes to the next multiple of 10 down or up, within 0 to 100, further detents too. At a limit a fresh step plays the deny tone |
-| Volume | SELECT | Does nothing, and logs `idle` |
-| UI sounds | SELECT, LEFT, RIGHT | Steps the UI sounds setting. A further detent does nothing |
+| Station | LEFT, RIGHT | Not handled: nothing happens, nothing logs, and a fresh step plays the deny tone |
+| Station | TUNE_DOWN, TUNE_UP | Moves the cursor one station and tunes it |
 
 A tuner step onto another station stops the radio, halts the hum, plays the `tuner` table when `dx_ui_sound_play()` allows it, and calls `dx_radio_tune()`, never `dx_radio_play()`. So the stations a spin passes open no file, and the one it ends on starts from the service's tick, 100 ms after the last detent at the earliest. A step onto the station on air, or onto the one that waits in the tuning state, only moves the cursor. A step onto a station that cannot play leaves the radio off and shows "Station has nothing to play.". A step past the first or the last station is ignored, so the shell plays the deny tone once for a fresh step. With no stations the tuner is ignored.
 
-BACK does nothing on any row. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
+BACK does nothing on any row and logs `idle`. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
 
-The tab reads the stations from `dx_content_radio()`, the settings from `dx_content_settings()`, and what plays from `dx_radio_current()` and `dx_radio_failed()`. A start sets the last station with `dx_settings_set_station`. A stop keeps it. The Volume row draws `settings.volume`, the saved volume, not a read of the master. So a turn of the volume wheel leaves the row's number, and the next step on the row sets the master from that number. A wheel turn counts no change and is not saved. The volume goes through `dx_settings_set_volume` and `dx_radio_set_volume`, the UI sounds through `dx_settings_set_ui_sound` and `dx_ui_sound_enable`. Each setter counts a change only when the value changes, and the autosave writes DEITRIX.SAV. A refused step counts none.
+The tab reads the stations from `dx_content_radio()`, the last station from `dx_content_settings()`, and what plays from `dx_radio_current()` and `dx_radio_failed()`. A start sets the last station with `dx_settings_set_station`, which counts a change only when the value changes, and the autosave writes DEITRIX.SAV. A stop keeps it.
 
-At start the cursor goes to the last station. The radio does not resume: the station is only selected. Without stations the cursor starts on Volume.
+At start the cursor goes to the last station. The radio does not resume: the station is only selected.
 
 When the service changes what plays, such as at the end of a track played once, its tick asks for a redraw. The tab has no tick of its own.
 
-Without RADIO.INI, or with a file the loader ignored, the list area says "No stations on the card." and the reason in dim text, such as `RADIO.INI missing`. The settings still work.
+Without RADIO.INI, or with a file the loader ignored, the list area says "No stations on the card." and the reason in dim text, such as `RADIO.INI missing`. The tab then takes no event: `hint` returns NULL, so the footer shows the shell's `MODE: change tab`. A turn, a push and a long push are ignored and log `idle`, and a page event logs nothing. The shell plays the deny tone for a fresh one.
 
 The footer hints are in [Footer hints](#footer-hints).
 
-Each key the tab takes logs one serial line before the redraw: `deitrix: radio row=3`, `end row=0`, `station=4`, `off`, `volume=70`, `refused volume=100`, `sound=0`, and `idle` for a key that changes nothing. A tuner step logs `station=2` when it tunes, `row=0` when it lands on the station on air and `end row=4` at an end. A start that fails adds `deitrix: radio cannot play`. A frame that shows another state logs `deitrix: radio shows Playing Hearth`, `shows Off` or `shows Cannot play Lullaby`, just before the present.
+Each key the tab takes logs one serial line before the redraw: `deitrix: radio row=3`, `end row=0`, `station=4`, `off`, and `idle` for a key that changes nothing. A tuner step logs `station=2` when it tunes, `row=0` when it lands on the station on air and `end row=4` at an end. A start that fails adds `deitrix: radio cannot play`. A frame that shows another state logs `deitrix: radio shows Playing Hearth`, `shows Off` or `shows Cannot play Lullaby`, just before the present.
 
 ## Holotapes
 

@@ -12,7 +12,7 @@ Every frame shows a tab bar with STAT, INV, DATA, MAP and RADIO, the time as `HH
 - INV: the items of ITEMS.INI by category, a detail per item, and counts and marks kept in INV.SAV.
 - DATA: the notes, the TAPES list that runs holotapes, the clock with a time setter, and SETTINGS with the audio page: the volume, the four sound levels and UI sounds. With Pip-OS ABI 1.4 and a holotape slot, TAPES follows the slot card as it goes in and out, and the footer says what changed. The slot is tested in QEMU with Pip-OS's RAM card backend only: no board has a slot yet.
 - MAP: the local and world maps with their places, and a detail per place.
-- RADIO: the stations of RADIO.INI, what plays now, the volume and the UI sounds, kept in DEITRIX.SAV.
+- RADIO: the stations of RADIO.INI and what plays now. The last station is kept in DEITRIX.SAV.
 - Culvert: a pipe-turning puzzle holotape with generated levels, on the card as `PIPBOY/HOLO/CULVERT.HTP`.
 
 Every tab follows one rule for a turn of several detents, one footer hint style and one layout grid. [docs/USER_MANUAL.md](docs/USER_MANUAL.md) shows each screen. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the code.
@@ -43,7 +43,7 @@ This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on 
 | Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
 | Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail, an open note, the clock setter and a place's detail it closes the view and changes the sub-page. With one sub-page it does nothing and the view stays. |
 | `[`, `]` | Radio tuner | Tunes the radio on RADIO |
-| `-`, `=` | Volume wheel | Pip-OS moves the master volume by 5 per detent. Deitrix does nothing with it, and RADIO's Volume row keeps its number. DATA's audio page shows the new level at its next frame. |
+| `-`, `=` | Volume wheel | Pip-OS moves the master volume by 5 per detent. Deitrix does nothing with it. DATA's audio page shows the new level at its next frame. |
 | `l` | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. |
 | `p` | Power button, a short press | Pip-OS turns the screen off, and back on. Deitrix runs on. |
 | `P` | Power button, held | Pip-OS halts. Deitrix writes nothing first, so a change not yet on the card is lost. |
