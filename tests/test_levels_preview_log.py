@@ -9,7 +9,7 @@ its levels with no input and no card write.
 Six names run the level session. "UI sounds" is on Full, with no hum:
 
 - the boot, up to the weep
-- the dial to INV, RIGHT, SELECT, BACK, the dial back to RADIO
+- the mode selector to INV, RIGHT, SELECT, BACK, then back to RADIO
 - DOWN and UP on RADIO
 - Morning, a tune, for 5 s
 - Hearth, a recorded station, for 5 s
@@ -41,7 +41,7 @@ from test_radio_levels import fields, gain, open_view
 from test_radio_tab import UI_HZ, key, walk
 import controls
 from test_sfx import HIGHLIGHT, MODE, SCROLL, SELECT, TAB, plays_after
-from test_sfx_preview_log import GAP_S, dial, keyed, wait_for
+from test_sfx_preview_log import GAP_S, keyed, to_mode, wait_for
 from test_sfx_tape_tuner import TAPE_START, TAPE_STOP, TUNER
 from test_weep import WEEP, write_settings
 
@@ -127,11 +127,11 @@ def level_session(vm, solver):
     vm.wait_for(WEEP, timeout=TIMEOUT)
     time.sleep(GAP_S)
     # Keys on INV, then back to RADIO.
-    dial(vm, "INV", 1)
+    to_mode(vm, "INV", 1)
     keyed(vm, controls.page_next, "deitrix: inv cat=1")
     keyed(vm, controls.select, "deitrix: inv open=")
     keyed(vm, controls.back, "deitrix: inv back")
-    dial(vm, "RADIO", 2)
+    to_mode(vm, "RADIO", 2)
     keyed(vm, controls.down, "deitrix: radio row=1")
     keyed(vm, controls.up, "deitrix: radio row=0")
     # Morning, a tune.

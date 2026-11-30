@@ -15,15 +15,15 @@
 #define CV_K_EV_DIAL   2
 #define CV_K_RELEASE   0
 #define CV_K_PRESS     1
-#define CV_K_REPEAT    2
-#define CV_K_BTN_UP    0   /* then DOWN 1, LEFT 2, RIGHT 3, SELECT 4, DIAL 5, BACK 6 */
-#define CV_K_BTN_DOWN   1
-#define CV_K_BTN_LEFT   2
-#define CV_K_BTN_RIGHT  3
-#define CV_K_BTN_SELECT 4
-#define CV_K_BTN_DIAL   5
-#define CV_K_BTN_BACK   6
-#define CV_K_BTN_COUNT  7
+#define CV_K_LONG      2
+#define CV_K_CLICK     3
+#define CV_K_BTN_PUSH  0   /* the push of the list knob */
+#define CV_K_DIAL_LIST 0   /* the list knob */
+#define CV_K_DIAL_SUB  1   /* the submenu wheel */
+#define CV_K_DIAL_TUNE 2   /* the tuner */
+
+/* The game takes one turn event at most this many times. */
+#define CV_TURN_MAX 8
 
 /* One event as the kernel gives it. */
 typedef struct {
@@ -34,8 +34,11 @@ typedef struct {
 
 /*
  * Maps one kernel event to the game's input. Returns how many times the
- * game takes *out: 1 for an event the game knows, 0 for any other, and
- * *out is then left as it was.
+ * game takes *out, 0 for an event the game does not take, and *out is
+ * then left as it was. A turn of the list knob is UP or DOWN, of the
+ * submenu wheel LEFT or RIGHT, once per detent and at most CV_TURN_MAX.
+ * A turn of the tuner is the game's dial event, once. The click of the
+ * push is SELECT, its long push BACK. A press and a release give 0.
  */
 int cv_input_map(const cv_kernel_event_t *kev, cv_input_t *out);
 

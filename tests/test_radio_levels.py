@@ -119,7 +119,7 @@ def test_levels_view_and_keys(board, kernel_image, card, tmp_path, need_mtools):
         # SELECT closes the view: LEFT then changes the master.
         key(vm, controls.select, "levels closed")
         key(vm, controls.page_prev, "volume=70")
-        # Open again and turn the dial: the tab changes and the view closes.
+        # Open again and move the mode selector: the tab changes and the view closes.
         levels = dict(LEVELS, radio=45, games=35)
         key(vm, controls.select, open_line(levels))
         controls.to_tab(vm, "STAT")

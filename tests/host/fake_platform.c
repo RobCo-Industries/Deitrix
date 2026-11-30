@@ -89,33 +89,43 @@ void fake_push(uint32_t type, uint32_t code, int32_t value)
     ev->value = value;
 }
 
-/* The fake's own event type for a tab move, outside DX_EV_*. */
-#define FAKE_EV_TAB 0x100u
-
-/* The button behind each control, in the order of FAKE_UP... */
-static const uint32_t control_btn[FAKE_CONTROLS] = {
-    DX_BTN_UP, DX_BTN_DOWN, DX_BTN_LEFT, DX_BTN_RIGHT, DX_BTN_SELECT, DX_BTN_BACK,
-};
-
 int fake_tap(int control)
 {
-    fake_push(DX_EV_BUTTON, control_btn[control], DX_PRESS_DOWN);
-    fake_push(DX_EV_BUTTON, control_btn[control], DX_PRESS_RELEASE);
-    return 2;
+    switch (control) {
+    case FAKE_UP:
+    case FAKE_DOWN:
+        return fake_turn(DX_DIAL_LIST, control == FAKE_UP ? -1 : 1);
+    case FAKE_PAGE_PREV:
+    case FAKE_PAGE_NEXT:
+        return fake_turn(DX_DIAL_SUB, control == FAKE_PAGE_PREV ? -1 : 1);
+    case FAKE_SELECT:
+        /* A click, as the kernel sends it. */
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK);
+        return 3;
+    case FAKE_BACK:
+        /* A long push, as the kernel sends it. */
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG);
+        fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+        return 3;
+    default:
+        return 0;
+    }
 }
 
 int fake_tab(const struct dx_app *app, int tab)
 {
-    fake.event_app[fake.event_count] = app;
-    fake_push(FAKE_EV_TAB, 0, tab);
-    return 1;
+    (void)app;
+    return fake_mode(tab);
 }
 
 int fake_burst(void)
 {
     int n = 0;
 
-    while (FAKE_MAX_EVENTS - fake.event_count >= 2) {
+    while (fake.event_count < FAKE_MAX_EVENTS) {
         n += fake_tap(FAKE_UP);
     }
     return n;
@@ -128,9 +138,9 @@ int fake_mode(int position)
     return 1;
 }
 
-int fake_raw_dial(int32_t detents)
+int fake_turn(uint32_t dial, int32_t detents)
 {
-    fake_push(DX_EV_DIAL, 0, detents);
+    fake_push(DX_EV_DIAL, dial, detents);
     return 1;
 }
 
@@ -387,12 +397,6 @@ int dx_plat_wait(dx_event_t *ev, uint32_t timeout_ms)
         return 0;
     }
     *ev = fake.events[fake.event_next];
-    if (ev->type == FAKE_EV_TAB) {
-        const dx_app_t *app = fake.event_app[fake.event_next];
-
-        ev->type = DX_EV_DIAL;
-        ev->value -= app->tab;
-    }
     fake.event_next++;
     return 1;
 }

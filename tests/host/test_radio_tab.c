@@ -288,7 +288,7 @@ TEST(block_follows_the_track_and_its_wrap)
     shell_start(&app);
     n = fake_tap(FAKE_DOWN);
     n += fake_tap(FAKE_SELECT);
-    steps(&app, n);
+    steps(&app, n + 1); /* one more step draws the click */
     CHECK_INT(dx_radio_current(), 1);
     CHECK(fake_find_text("Playing Hearth") != NULL);
     CHECK(fake_find_text("recording") != NULL);
@@ -308,7 +308,7 @@ TEST(block_follows_the_track_and_its_wrap)
      * step that saw it end. */
     n = fake_tap(FAKE_DOWN);
     n += fake_tap(FAKE_SELECT);
-    steps(&app, n);
+    steps(&app, n + 1); /* one more step draws the click */
     CHECK(fake_find_text("Playing Once") != NULL);
     for (i = 0; i < 40 && dx_radio_state() != DX_RADIO_OFF; i++) {
         fake_clear_draws();
@@ -487,10 +487,8 @@ TEST(ui_sounds_toggle)
     CHECK(strstr(fake.draws, "rect 0 194 320 16 fg fill\n"
                              "text 12 194 \"UI sounds\" bg fg s1\n"
                              "text 292 194 \"Off\" bg fg s1\n") != NULL);
-    /* A held key does not toggle again, and never changes the tab. */
+    /* A further SELECT does not toggle again. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
-    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
-    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
     CHECK_INT(send(DX_UI_BACK, 1), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: radio idle");
     CHECK_INT(set->ui_sound, 0);
@@ -502,25 +500,69 @@ TEST(ui_sounds_toggle)
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(set->ui_sound, 0);
     CHECK_INT(set->changes, changes + 3);
+    /* A further detent of a wheel turn is one more step. */
+    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(set->ui_sound, 1);
+    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(set->ui_sound, 0);
+    CHECK_INT(set->changes, changes + 5);
     dx_ui_sound_enable(1);
 }
 
-TEST(left_right_reach_the_shell_on_a_station)
+/* Through the shell on the UI sounds row: a wheel turn steps the
+ * setting once per detent, and a click steps it once. */
+TEST(ui_sounds_step_once_per_detent)
+{
+    dx_settings_t *set = dx_content_settings();
+    dx_app_t app;
+    uint32_t changes;
+    int n;
+
+    load(SMALL);
+    shell_start(&app);
+    dx_settings_set_station(set, 4);
+    dx_radio_screen_reset();
+    steps(&app, fake_tap(FAKE_DOWN) + fake_tap(FAKE_DOWN) + 2);
+    CHECK_STR(last_log(), "deitrix: radio row=5");
+    changes = set->changes;
+    fake.log[0] = '\0';
+    n = fake_turn(DX_DIAL_SUB, 2);
+    steps(&app, n + 2);
+    CHECK_STR(fake.log, "deitrix: radio sound=0\ndeitrix: radio sound=1\n");
+    CHECK_INT(set->changes, changes + 2);
+    fake.log[0] = '\0';
+    n = fake_turn(DX_DIAL_SUB, -3);
+    steps(&app, n + 2);
+    CHECK_STR(fake.log, "deitrix: radio sound=0\ndeitrix: radio sound=1\n"
+                        "deitrix: radio sound=0\n");
+    CHECK_INT(set->changes, changes + 5);
+    fake.log[0] = '\0';
+    steps(&app, fake_tap(FAKE_SELECT) + 2);
+    CHECK_STR(fake.log, "deitrix: radio sound=1\n");
+    CHECK_INT(set->ui_sound, 1);
+    CHECK_INT(set->changes, changes + 6);
+    CHECK_INT(app.tab, TAB_RADIO);
+}
+
+TEST(page_keys_on_a_station_do_nothing)
 {
     dx_app_t app;
 
     load(SMALL);
     shell_start(&app);
     CHECK_INT(app.tab, TAB_RADIO);
-    /* On a station: the shell changes the tab, and the tab logs nothing. */
+    /* On a station: the screen ignores them, the tab stays, and
+     * nothing logs. */
     fake.log[0] = '\0';
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
     steps(&app, fake_tap(FAKE_PAGE_NEXT));
-    CHECK_INT(app.tab, 0);
+    CHECK_INT(app.tab, TAB_RADIO);
+    CHECK(strstr(fake.log, "tab=") == NULL);
     steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, TAB_RADIO);
+    CHECK(strstr(fake.log, "tab=") == NULL);
     /* On a setting: the tab stays. */
     dx_radio_screen_reset();
     dx_settings_set_station(dx_content_settings(), 4);
@@ -652,9 +694,9 @@ TEST(limits_stay_inside_the_body)
 }
 
 /* The held-key rule through the shell. RADIO has no nested view: a held
- * LEFT on a station changes the tab once, and a held LEFT on the
- * Volume row still steps the volume on every repeat. */
-TEST(held_left_changes_the_tab_once)
+ * LEFT on a station does nothing, and a held LEFT on the Volume row
+ * still steps the volume on every repeat. */
+TEST(held_left_on_a_station_does_nothing)
 {
     dx_app_t app;
 
@@ -662,8 +704,8 @@ TEST(held_left_changes_the_tab_once)
     shell_start(&app);
     fake.log[0] = '\0';
     held(&app, DX_UI_PAGE_PREV, 12);
-    CHECK_INT(app.tab, TAB_RADIO - 1);
-    CHECK_STR(fake.log, "deitrix: tab=MAP\n");
+    CHECK_INT(app.tab, TAB_RADIO);
+    CHECK_STR(fake.log, "");
     dx_app_set_tab(&app, TAB_RADIO);
     step(&app);
     dx_radio_screen_reset();

@@ -68,41 +68,46 @@ def test_first_screen(board, kernel_image, card, tmp_path, need_mtools):
         no_exception(vm)
 
 
-def dial(n):
-    """A dial turn of n detents: the turn itself is what this test checks."""
-    return lambda vm: controls.raw_dial(vm, n)
-
-
-# (action, the tab it leads to). From STAT: the dial both ways,
-# several detents, LEFT and RIGHT, and a wrap each way by dial and by key.
+# (position of the mode selector, the tab it shows). From STAT: each
+# way, a jump from one end to the other and back, and every tab.
 STEPS = [
-    (dial(1), "INV"),
-    (dial(1), "DATA"),               # INV takes RIGHT for its sub-tabs
-    (controls.page_prev, "INV"),
-    (dial(-2), "RADIO"),             # wraps back past STAT
-    (dial(1), "STAT"),               # wraps forward past RADIO
-    (controls.page_prev, "RADIO"),   # wraps back by key
-    (controls.page_next, "STAT"),    # wraps forward by key
-    (dial(3), "MAP"),
-    (dial(-7), "INV"),
+    (1, "INV"),
+    (2, "DATA"),
+    (1, "INV"),
+    (4, "RADIO"),
+    (0, "STAT"),
+    (3, "MAP"),
+    (0, "STAT"),
+    (4, "RADIO"),
 ]
+
+MODE_LINE = serial_line(r"@RC stage=pipos ev=control what=mode value=\d+")
 
 
 def test_navigation(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        STEPS[0][0](vm)
+        controls.raw_mode(vm, STEPS[0][0])
         assert wait_tabs(vm, 1) == ["INV"], vm.serial
         golden(screenshot(vm, tmp_path), "inv")
-        for i, (action, _) in enumerate(STEPS[1:], start=2):
-            action(vm)
+        for i, (position, _) in enumerate(STEPS[1:], start=2):
+            controls.raw_mode(vm, position)
             wait_tabs(vm, i)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
-        # Keys that do not move: no new line, and the ROM still runs.
-        for action in (controls.up, controls.down, controls.select, dial(5)):
+        # Inputs that do not move the tab, on RADIO: the page, the list
+        # knob, the position shown again, a position past the last and a
+        # long turn. No new line, and the ROM still runs.
+        for action in (controls.page_prev, controls.up, controls.down,
+                       lambda vm: controls.raw_mode(vm, 4), lambda vm: controls.raw_mode(vm, 7),
+                       lambda vm: controls.raw_turn(vm, 5)):
             action(vm)
         rom_running(vm)
         assert tabs(vm) == [tab for _, tab in STEPS], vm.serial
+        # The kernel sent one mode event per step: the position sent
+        # again made none.
+        assert len(MODE_LINE.findall(vm.serial)) == len(STEPS), vm.serial
+        controls.raw_mode(vm, 2)
+        assert wait_tabs(vm, len(STEPS) + 1) == [tab for _, tab in STEPS] + ["DATA"], vm.serial
         no_exception(vm)
 
 

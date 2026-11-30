@@ -6,7 +6,6 @@
 
 #include "content.h"
 #include "model/clock.h"
-#include "model/nav.h"
 #include "model/util.h"
 #include "platform/platform.h"
 #include "screens/screens.h"
@@ -229,12 +228,6 @@ static int set_tab(dx_app_t *app, int tab)
     return 1;
 }
 
-/* A relative move with wrap. 1 when the tab changed. */
-static int change_tab(dx_app_t *app, int32_t delta)
-{
-    return set_tab(app, dx_nav_move(app->tab, delta, app->count));
-}
-
 /* The tab the mode selector asks for: what dx_plat_mode() reads now.
  * With no selector, `fallback` takes the read's place. Nothing happens
  * for DX_MODE_NONE, a position past the last tab or the tab shown. */
@@ -277,32 +270,36 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     if (dx_latch_swallow(&app->latch, ev)) {
         return;
     }
-    if (ev->type == DX_UI_DIAL) {
-        changed = change_tab(app, ev->value);
-    } else {
-        if (s->event != NULL) {
-            result = s->event(s->st, ev);
-        }
-        if (result & DX_UI_DIRTY) {
-            app->dirty = 1;
-        }
-        if (result & DX_UI_HANDLED) {
-            /* The screen may want its tick again after an event. */
-            app->wake_on = s->tick != NULL;
-            app->wake = dx_plat_ticks();
-            if (result & DX_UI_RESYNC) {
-                /* The selector may have moved with no event. */
-                changed = follow_mode(app, DX_MODE_NONE);
-            }
-        } else if (ev->type == DX_UI_PAGE_PREV) {
-            changed = change_tab(app, -1);
-        } else if (ev->type == DX_UI_PAGE_NEXT) {
-            changed = change_tab(app, 1);
+    if (s->event != NULL) {
+        result = s->event(s->st, ev);
+    }
+    if (result & DX_UI_DIRTY) {
+        app->dirty = 1;
+    }
+    if (result & DX_UI_HANDLED) {
+        /* The screen may want its tick again after an event. */
+        app->wake_on = s->tick != NULL;
+        app->wake = dx_plat_ticks();
+        if (result & DX_UI_RESYNC) {
+            /* The selector may have moved with no event. */
+            changed = follow_mode(app, DX_MODE_NONE);
         }
     }
     dx_latch_note(&app->latch, ev, result, changed);
     dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
     wake_services(app);
+}
+
+void dx_app_input(dx_app_t *app, const dx_event_t *ev)
+{
+    dx_ui_event_t uev;
+    int steps = dx_ui_translate(ev, &uev);
+    int i;
+
+    for (i = 0; i < steps; i++) {
+        uev.repeat = i > 0;
+        dx_app_route(app, &uev);
+    }
 }
 
 /* The time from ticks to a wake time: 0 when it has passed. */
@@ -347,7 +344,6 @@ void dx_app_step(dx_app_t *app)
     int32_t minute = dx_clock_minute(valid, now);
     uint32_t ticks = dx_plat_ticks();
     dx_event_t ev;
-    dx_ui_event_t uev;
 
     app->ctx.now_ms = ticks;
     tick_services(app, ticks);
@@ -373,8 +369,8 @@ void dx_app_step(dx_app_t *app)
         /* A hint that the slot changed: the services ask for the truth
          * on the next step. */
         wake_services(app);
-    } else if (dx_ui_translate(&ev, &uev)) {
-        dx_app_route(app, &uev);
+    } else {
+        dx_app_input(app, &ev);
     }
 }
 

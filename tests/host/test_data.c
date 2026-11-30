@@ -46,9 +46,6 @@ static void key_ev(int type, int repeat)
         tfmt(fake.log, sizeof(fake.log), "%s\n", keep);
     }
 
-    if (type == DX_UI_DIAL) {
-        ev.value = 1;
-    }
     fake_clear_draws();
     dx_app_route(&app, &ev);
     dx_app_step(&app);
@@ -57,6 +54,17 @@ static void key_ev(int type, int repeat)
 static void key(int type)
 {
     key_ev(type, 0);
+}
+
+/* Moves the mode selector to tab `n`, then runs a step. */
+static void tab(int n)
+{
+    dx_ui_event_t ev = { DX_UI_MODE, 0, n };
+
+    fake.mode = n;
+    fake_clear_draws();
+    dx_app_route(&app, &ev);
+    dx_app_step(&app);
 }
 
 static void draw_body(void)
@@ -125,9 +133,10 @@ TEST(notes_none)
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     CHECK_INT(app.tab, DATA_TAB);
-    /* LEFT at the first sub-tab changes the tab. */
+    /* LEFT at the first sub-tab does nothing. */
     key(DX_UI_PAGE_PREV);
-    CHECK_INT(app.tab, 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(fake.log, "");
 }
 
 TEST(notes_folder_error)
@@ -230,7 +239,7 @@ TEST(notes_32_scroll_and_back_keeps_the_selection)
     CHECK_STR(last_log(), "deitrix: data notes sel=30 top=22 count=32");
     /* A tab change keeps the selection and closes the note. */
     key(DX_UI_SELECT);
-    key(DX_UI_DIAL);
+    tab(DATA_TAB + 1);
     CHECK_INT(app.tab, DATA_TAB + 1);
     dx_app_set_tab(&app, DATA_TAB);
     dx_app_step(&app);
@@ -323,8 +332,7 @@ TEST(notes_body_draw_list)
                              "text 4 68 \"Cool morning.\" fg none s1\n") != NULL);
     /* RADIO, two detents on, shows nothing on air and no failure. */
     fake.log[0] = '\0';
-    key(DX_UI_DIAL);
-    key(DX_UI_DIAL);
+    tab(DATA_TAB + 2);
     CHECK_INT(app.tab, DATA_TAB + 2);
     CHECK(strstr(fake.log, "radio shows Cannot play") == NULL);
     {
@@ -493,7 +501,7 @@ TEST(tapes_launch_order_and_results)
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | ");
     /* And when the tab is left. */
     key(DX_UI_SELECT);
-    key(DX_UI_DIAL);
+    tab(DATA_TAB + 1);
     dx_app_set_tab(&app, DATA_TAB);
     dx_app_step(&app);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | ");
@@ -949,7 +957,7 @@ TEST(slot_bad_card_and_change_on_another_tab)
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
     boot_slot(DX_ABI_1_4, DX_HW_TAPE);
     /* To MAP: the notice shows there too, the tab stays. */
-    key(DX_UI_DIAL);
+    tab(DATA_TAB + 1);
     CHECK_INT(app.tab, DATA_TAB + 1);
     slot_change(DX_HOLO_EV_BAD);
     CHECK(fake_find_text(DX_TAPES_BAD) != NULL);
@@ -1155,14 +1163,15 @@ TEST(clock_none)
     CHECK(body_inside());
     CHECK(fake_find_text("No clock. SELECT sets the time.") != NULL);
     CHECK(fake_find_text("The clock runs in UTC.") == NULL);
-    /* UP, DOWN and Back do nothing; RIGHT goes to the next tab. */
+    /* UP, DOWN, Back and RIGHT do nothing. */
     fake.log[0] = '\0';
     key(DX_UI_UP);
     key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     key(DX_UI_PAGE_NEXT);
-    CHECK_INT(app.tab, DATA_TAB + 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(fake.log, "");
 }
 
 TEST(setter_starts_from_the_clock_or_2026)
@@ -1230,9 +1239,9 @@ TEST(setter_every_key_in_every_field)
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_INT(fake.set_time_count, 0);
     CHECK_STR(last_log(), "deitrix: data clock 09:30:07 2026-11-23 Monday | ");
-    /* The dial leaves with the setter open; the return shows the page. */
+    /* A tab move leaves with the setter open; the return shows the page. */
     key(DX_UI_SELECT);
-    key(DX_UI_DIAL);
+    tab(DATA_TAB + 1);
     dx_app_set_tab(&app, DATA_TAB);
     dx_app_step(&app);
     CHECK(!dx_data_clock_nested());
@@ -1489,9 +1498,10 @@ TEST(held_keys_open_and_close_a_note_once)
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     key(DX_UI_BACK);
-    /* After a fresh press, LEFT acts again: the shell changes the tab. */
+    /* After a fresh press, LEFT acts again: at the list it does nothing. */
     key(DX_UI_PAGE_PREV);
-    CHECK_INT(app.tab, 1);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
 }
 
 /* ---- The tape sounds ------------------------------------------------------ */

@@ -10,11 +10,10 @@
 
 _Static_assert(CV_K_EV_BUTTON == PIP_EV_BUTTON && CV_K_EV_DIAL == PIP_EV_DIAL, "event types");
 _Static_assert(CV_K_RELEASE == PIP_EV_RELEASE && CV_K_PRESS == PIP_EV_PRESS, "press");
-_Static_assert(CV_K_REPEAT == PIP_EV_REPEAT, "press");
-_Static_assert(CV_K_BTN_UP == PIP_BTN_UP && CV_K_BTN_DOWN == PIP_BTN_DOWN, "buttons");
-_Static_assert(CV_K_BTN_LEFT == PIP_BTN_LEFT && CV_K_BTN_RIGHT == PIP_BTN_RIGHT, "buttons");
-_Static_assert(CV_K_BTN_SELECT == PIP_BTN_SELECT && CV_K_BTN_DIAL == PIP_BTN_DIAL, "buttons");
-_Static_assert(CV_K_BTN_BACK == PIP_BTN_BACK && CV_K_BTN_COUNT == PIP_BTN_COUNT, "buttons");
+_Static_assert(CV_K_LONG == PIP_EV_LONG && CV_K_CLICK == PIP_EV_CLICK, "press");
+_Static_assert(CV_K_BTN_PUSH == PIP_BTN_PUSH, "buttons");
+_Static_assert(CV_K_DIAL_LIST == PIP_DIAL_LIST && CV_K_DIAL_SUB == PIP_DIAL_SUB, "dials");
+_Static_assert(CV_K_DIAL_TUNE == PIP_DIAL_TUNE, "dials");
 
 static cv_game_t game;
 

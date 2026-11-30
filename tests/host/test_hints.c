@@ -51,8 +51,8 @@ static int seen[TABLE_N];
 static char unknown[64];
 
 /* The keys in their order: movement, then SELECT, then BACK, then the
- * shell's DIAL. */
-static const char *const keys[] = { "UP/DOWN", "LEFT/RIGHT", "SELECT", "BACK", "DIAL" };
+ * shell's MODE. */
+static const char *const keys[] = { "UP/DOWN", "LEFT/RIGHT", "SELECT", "BACK", "MODE" };
 
 static int action_ok(const char *a, size_t n)
 {
@@ -71,7 +71,7 @@ static int action_ok(const char *a, size_t n)
     return 1;
 }
 
-/* 1 when h follows the style. A screen's own hint never names DIAL. */
+/* 1 when h follows the style. A screen's own hint never names MODE. */
 static int style_ok(const char *h, int own)
 {
     int last = -1;
@@ -144,7 +144,7 @@ static void reset_screens(void)
 static int walk(uint32_t seed, int n)
 {
     static const int ui[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT,
-                              DX_UI_SELECT, DX_UI_BACK, DX_UI_DIAL };
+                              DX_UI_SELECT, DX_UI_BACK, DX_UI_MODE };
     dx_app_t app;
     int i;
 
@@ -165,10 +165,10 @@ static int walk(uint32_t seed, int n)
 
         seed = seed * 1103515245u + 12345u;
         r = (seed >> 16) % 16u;
-        /* The dial seldom, so the walk goes deep into each tab. */
-        ev.type = r < 15 ? ui[r % 6] : DX_UI_DIAL;
-        ev.repeat = (seed >> 8) % 5u == 0 && ev.type != DX_UI_DIAL;
-        ev.value = ev.type == DX_UI_DIAL ? ((seed >> 4) % 2u ? 1 : -1) : 0;
+        /* A tab move seldom, so the walk goes deep into each tab. */
+        ev.type = r < 15 ? ui[r % 6] : DX_UI_MODE;
+        ev.repeat = (seed >> 8) % 5u == 0 && ev.type != DX_UI_MODE;
+        ev.value = ev.type == DX_UI_MODE ? (int32_t)((seed >> 4) % 5u) : 0;
         fake_clear_draws();
         dx_app_route(&app, &ev);
         dx_app_step(&app);
@@ -287,7 +287,7 @@ TEST(the_rules_refuse_a_bad_hint)
     CHECK(!style_ok("UP/DOWN: move   SELECT: open", 1));    /* three spaces */
     CHECK(!style_ok("SELECT: open  UP/DOWN: move", 1));     /* order */
     CHECK(!style_ok("UP/DN: move", 1));                     /* key name */
-    CHECK(!style_ok("UP/DOWN: move  DIAL: tab", 1));        /* a screen names the tab */
+    CHECK(!style_ok("UP/DOWN: move  MODE: tab", 1));        /* a screen names the tab */
     CHECK(style_ok(DX_FRAME_HINT, 0));
     CHECK(!style_ok("UP/DOWN: place  SELECT: open  RIGHT: map", 1)); /* RIGHT alone */
     CHECK(!style_ok("UP/DOWN: move  SELECT: open  BACK: back to it", 1)); /* 39 */

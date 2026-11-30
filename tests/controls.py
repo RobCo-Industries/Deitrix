@@ -6,14 +6,14 @@ so it is the one file to change when the way to send an input changes.
 
 Use it as `import controls`, never `from controls import select`.
 
-The `raw_` verbs send today's controls as they are. They are for a test
-whose subject is the control itself: a held key, a dial turn of several
-detents, a push of the dial, a byte typed on the serial console.
+The `raw_` verbs are for a test whose subject is the control itself: a
+turn of several detents, a position of the mode selector sent as it is,
+a byte typed on the serial console.
 """
 
 import time
 
-from pipos_testing import TIMEOUT, script
+from pipos_testing import TIMEOUT, click, long_push, mode, script, turn
 from conftest import serial_line
 
 TABS = ("STAT", "INV", "DATA", "MAP", "RADIO")
@@ -22,73 +22,59 @@ TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
 READY_LINE = serial_line(r"deitrix: ready")
 START_LINE = serial_line(r"deitrix: start tab=(\w+) mode=(\w+)")
 
+# The dials of a turn: the list knob, the submenu wheel, the tuner.
+LIST, SUB, TUNE = 0, 1, 2
 
-def _tap(vm, name, n=1):
+# The hold of a long push: the kernel's built-in 600 ms and a margin.
+LONG_S = 0.85
+
+
+def _turn(vm, dial, step, n):
     for _ in range(n):
-        script(vm, f"key {name} 1")
-        script(vm, f"key {name} 0")
+        turn(vm, step, dial=dial)
 
 
 def up(vm, n=1):
-    """Moves up `n` steps, each a new press."""
-    _tap(vm, "up", n)
+    """Moves up `n` steps, one detent each."""
+    _turn(vm, LIST, -1, n)
 
 
 def down(vm, n=1):
-    """Moves down `n` steps, each a new press."""
-    _tap(vm, "down", n)
+    """Moves down `n` steps, one detent each."""
+    _turn(vm, LIST, 1, n)
 
 
 def select(vm):
-    """Selects."""
-    _tap(vm, "select")
+    """Selects: a click of the list knob."""
+    click(vm)
 
 
 def back(vm):
-    """Goes back."""
-    _tap(vm, "back")
+    """Goes back: a long push of the list knob. It returns once the hold
+    is over, so the next push is not sent while this one is down."""
+    long_push(vm)
+    time.sleep(LONG_S)
 
 
 def page_prev(vm, n=1):
-    """The previous page, `n` times."""
-    _tap(vm, "left", n)
+    """The previous page, `n` detents of the submenu wheel."""
+    _turn(vm, SUB, -1, n)
 
 
 def page_next(vm, n=1):
-    """The next page, `n` times."""
-    _tap(vm, "right", n)
+    """The next page, `n` detents of the submenu wheel."""
+    _turn(vm, SUB, 1, n)
 
 
-_KEYS = {up: "up", down: "down", select: "select", back: "back",
-         page_prev: "left", page_next: "right"}
+def raw_turn(vm, detents, dial=LIST):
+    """One event of `detents` detents, signed, on `dial`."""
+    turn(vm, detents, dial=dial)
 
 
-def _key_of(verb):
-    try:
-        return _KEYS[verb]
-    except (KeyError, TypeError):
-        raise ValueError(f"not a verb of controls: {verb!r}") from None
-
-
-def raw_hold(vm, verb):
-    """Holds down the control of `verb`, one of up, down, select, back,
-    page_prev or page_next."""
-    script(vm, f"key {_key_of(verb)} 1")
-
-
-def raw_release(vm, verb):
-    """Lets go of the control of `verb`."""
-    script(vm, f"key {_key_of(verb)} 0")
-
-
-def raw_dial(vm, steps):
-    """One dial event of `steps` detents, signed."""
-    script(vm, f"dial {steps}")
-
-
-def raw_dial_push(vm):
-    """A push of the dial."""
-    _tap(vm, "dial_push")
+def raw_mode(vm, position):
+    """Sets the mode selector to `position`, as it is, and waits for
+    nothing."""
+    script(vm, f"switch 0 {position}")
 
 
 def raw_console(vm, text):
@@ -116,20 +102,20 @@ def current_tab(vm, tabs=TABS):
 def to_tab(vm, name, tabs=TABS, timeout=TIMEOUT):
     """Goes to the tab `name` and waits for its first frame.
 
-    It trusts the log: a test that changed the tab another way, such as
-    page_next on the last page, must wait for that tab line first. It
-    sends one dial event, the shortest signed way round, or nothing when
-    the ROM is already on `name`.
+    It trusts the log: a test that changed the tab another way must wait
+    for that tab line first. It sets the mode selector to the position of
+    `name`, or sends nothing when the ROM is already on `name`. The
+    selector has five positions, so more than five tabs raise ValueError.
     """
+    if len(tabs) > 5:
+        raise ValueError(f"the mode selector has five positions, not {len(tabs)}")
     if name not in tabs:
         raise ValueError(f"{name!r} is not one of {tabs}")
     here = current_tab(vm, tabs)
     if here == name:
         return
     before = TAB_LINE.findall(vm.serial)
-    f = (tabs.index(name) - tabs.index(here)) % len(tabs)
-    d = f if f <= len(tabs) // 2 else f - len(tabs)
-    script(vm, f"dial {d}")
+    mode(vm, tabs.index(name))
     deadline = time.monotonic() + timeout
     while len(TAB_LINE.findall(vm.serial)) <= len(before):
         assert time.monotonic() < deadline, f"no tab line for {name}\n{vm.serial}"

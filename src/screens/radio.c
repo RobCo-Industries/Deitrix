@@ -173,8 +173,8 @@ static unsigned sound_toggle(const dx_ui_event_t *ev)
 {
     dx_settings_t *st = dx_content_settings();
 
-    if (ev->repeat) {
-        return DX_UI_HANDLED; /* one toggle per press; no tab change */
+    if (ev->repeat && ev->type == DX_UI_SELECT) {
+        return DX_UI_HANDLED; /* one toggle per click; each detent steps */
     }
     dx_settings_set_ui_sound(st, dx_ui_sound_next(st->ui_sound, dx_sfx_full()));
     /* On first, so the shell's tone for this key plays when it turns on. */
@@ -215,8 +215,8 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     }
     if (!logged && !(res == DX_UI_IGNORED && lr)) {
         /* A key that changed nothing. A test waits for this line to know
-         * the frame before it is on screen. LEFT or RIGHT that the shell
-         * turns into a tab change logs the tab instead. */
+         * the frame before it is on screen. LEFT or RIGHT that the
+         * screen ignores logs nothing. */
         log_line("idle", -1);
     }
     return res;

@@ -1,10 +1,10 @@
 # Deitrix
 
-Deitrix is the user environment of a wrist computer, the ROM that [Pip-OS](https://github.com/RobCo-Industries/Pip-OS) loads from `/PIPBOY/ROM1.ROM` on the SD card. It runs in user mode and reaches the screen, buttons, dial and clock only through Pip-OS system calls. It is built with the Pip-OS SDK alone, as any third-party ROM would be.
+Deitrix is the user environment of a wrist computer, the ROM that [Pip-OS](https://github.com/RobCo-Industries/Pip-OS) loads from `/PIPBOY/ROM1.ROM` on the SD card. It runs in user mode and reaches the screen, the controls and the clock only through Pip-OS system calls. It is built with the Pip-OS SDK alone, as any third-party ROM would be.
 
 ## Status
 
-Deitrix has a UI framework, a data model, five tabs and one holotape game. It boots on Pip-OS in QEMU. On 2026-11-24 it also booted on a Pi Zero W 1.1, with keys sent over serial and no screen, speaker, buttons or dial wired. A second power-on loaded the saved settings and ran Culvert until Quit. The picture, the sound, the buttons, the dial and every other board are still not tried, and nobody has listened to the radio yet: QEMU only prints an audio trace. See [TESTING.md](docs/TESTING.md#real-hardware).
+Deitrix has a UI framework, a data model, five tabs and one holotape game. It boots on Pip-OS in QEMU. On 2026-11-24 it also booted on a Pi Zero W 1.1, with keys sent over serial and no screen, speaker, buttons or dial wired. A second power-on loaded the saved settings and ran Culvert until Quit. The picture, the sound, the controls of the new layout and every other board are still not tried, and nobody has listened to the radio yet: QEMU only prints an audio trace. See [TESTING.md](docs/TESTING.md#real-hardware).
 
 Every frame shows a tab bar with STAT, INV, DATA, MAP and RADIO, the time as `HH:MM` in UTC or `--:--`, the active tab's body, and a key hint at the bottom. A `!` left of the clock says changes have not reached the card for 12 s.
 
@@ -15,7 +15,7 @@ Every frame shows a tab bar with STAT, INV, DATA, MAP and RADIO, the time as `HH
 - RADIO: the stations of RADIO.INI, what plays now, the volume and the UI sounds, kept in DEITRIX.SAV.
 - Culvert: a pipe-turning puzzle holotape with generated levels, on the card as `PIPBOY/HOLO/CULVERT.HTP`.
 
-Every tab follows one held-key rule, one footer hint style and one layout grid. [docs/USER_MANUAL.md](docs/USER_MANUAL.md) shows each screen. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the code.
+Every tab follows one rule for a turn of several detents, one footer hint style and one layout grid. [docs/USER_MANUAL.md](docs/USER_MANUAL.md) shows each screen. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the code.
 
 ## Build
 
@@ -35,16 +35,18 @@ make run
 
 This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on `raspi2b`. `BOARD=raspi0` picks another board. `WINDOW=1` opens the display window. Type the keys in the terminal that runs `make run`:
 
-| Key | Does |
-|---|---|
-| Up and down arrows | UP and DOWN |
-| Right arrow | Next sub-tab or tab, or nothing inside a nested view |
-| Left arrow | Previous sub-tab or tab, or back one level in a nested view |
-| Enter | SELECT |
-| Backspace, or Escape alone | Back: one level up in a nested view. It never changes the tab. |
-| Ctrl-A, then x | Quits QEMU |
+| Key | Control | Does |
+|---|---|---|
+| `1` to `5` | Mode selector | Shows the tab at that position: STAT, INV, DATA, MAP, RADIO. It is the only way to another tab. |
+| Up, Down | List knob, a turn | Moves up or down, one step per detent, at most eight steps from one turn |
+| Enter | List knob, a push | Selects |
+| Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
+| Left, Right | Submenu wheel | The previous or the next sub-page. At the first or the last one it does nothing. Inside a nested view a turn back goes back one level. |
+| `[`, `]` | Radio tuner | Nothing yet |
+| `-`, `=`, `l`, `p` | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. |
+| Ctrl-A, then x | | Quits QEMU |
 
-The terminal has no dial key. The script channel's `dial <n>` command turns the dial in the tests.
+These are the development keys of Pip-OS. No key repeats. Pip-OS reports ABI 2.0, and STAT's ABOUT page shows `ABI 2.0`. On a real board this Pip-OS reads only the list knob and its push, so the tab changes only from the serial console.
 
 ## Test
 

@@ -6,11 +6,11 @@ system sound on, and a DEITRIX.SAV with "UI sounds" on "Full + hum".
 The hum runs under the session, so it never goes quiet. The session:
 
 - the boot, up to the weep and the hum's start after it
-- the dial through the other four modes, STAT to RADIO
+- the mode selector through the other four modes, STAT to RADIO
 - a station on, then off, each with the tuner sound
 - five rows down on RADIO
-- the dial to INV, RIGHT to the next category, SELECT, BACK
-- the dial to DATA, RIGHT to TAPES, a tape launched and left by Quit,
+- the mode selector to INV, RIGHT to the next category, SELECT, BACK
+- the mode selector to DATA, RIGHT to TAPES, a tape launched and left by Quit,
   with the tape start and stop sounds, then the hum's return
 
 The kernel keeps only the newest sound request inside one 10 ms tick,
@@ -54,7 +54,7 @@ def sounded(vm, what, act):
     time.sleep(GAP_S)
 
 
-def dial(vm, tab, count):
+def to_mode(vm, tab, count):
     sounded(vm, f"to {tab}", lambda: controls.to_tab(vm, tab))
     assert wait_tabs(vm, count)[-1] == tab, vm.serial
 
@@ -85,7 +85,7 @@ def test_save_session_log(request, board, kernel_image, card, tmp_path, need_mto
         start = len(vm.serial)
         # The other four modes.
         for i, tab in enumerate(("INV", "DATA", "MAP", "RADIO"), 1):
-            dial(vm, tab, i)
+            to_mode(vm, tab, i)
         time.sleep(GAP_S)
         # A station on and off. The radio blocks the UI sounds while it plays.
         keyed(vm, controls.select, "deitrix: radio station=1")
@@ -100,13 +100,13 @@ def test_save_session_log(request, board, kernel_image, card, tmp_path, need_mto
             keyed(vm, controls.down, f"deitrix: radio row={row}")
         time.sleep(GAP_S)
         # A sub-tab, SELECT and BACK on INV.
-        dial(vm, "INV", 5)
+        to_mode(vm, "INV", 5)
         keyed(vm, controls.page_next, "deitrix: inv cat=1")
         keyed(vm, controls.select, "deitrix: inv open=")
         keyed(vm, controls.back, "deitrix: inv back")
         time.sleep(GAP_S)
         # A tape launched and left: Quit on its title.
-        dial(vm, "DATA", 6)
+        to_mode(vm, "DATA", 6)
         keyed(vm, controls.page_next, "deitrix: data tapes ")
         mark = len(vm.serial)
         controls.select(vm)

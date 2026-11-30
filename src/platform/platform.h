@@ -9,26 +9,31 @@
 
 #include <stdint.h>
 
-/* Event types, button codes and press values, as in Pip-OS's ABI. */
+/* Event types, codes and values, as in Pip-OS's ABI. */
 /* DX_EV_TAPE is new in ABI 1.4: a holotape slot change, value holds
  * DX_HOLO_EV_* bits. An older Pip-OS never sends it. */
 /* DX_EV_MODE: the mode selector took a new position. value holds it,
- * 0 to DX_MODE_POSITIONS - 1, and code is 0. No Pip-OS up to ABI 1.6
- * sends it. */
-enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4 };
+ * 0 to DX_MODE_POSITIONS - 1, and code is 0. */
+/* DX_EV_SYSTEM: Pip-OS reports what it did for a control. The Pip-OS in
+ * external/ sends none, and the UI drops the type. */
+enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4,
+       DX_EV_SYSTEM = 5 };
 
 /* The mode selector: one position per tab. */
 #define DX_MODE_POSITIONS 5    /* positions 0 to 4, one per tab */
 #define DX_MODE_NONE      (-1) /* a selector is there and gave no position yet */
-#define DX_MODE_ABSENT    (-2) /* this Pip-OS has no mode selector */
-/* DX_BTN_BACK is new in ABI 1.2: a 1.0 or 1.1 Pip-OS never sends it. */
-enum { DX_BTN_UP, DX_BTN_DOWN, DX_BTN_LEFT, DX_BTN_RIGHT, DX_BTN_SELECT, DX_BTN_DIAL, DX_BTN_BACK };
-enum { DX_PRESS_RELEASE = 0, DX_PRESS_DOWN = 1, DX_PRESS_REPEAT = 2 };
+#define DX_MODE_ABSENT    (-2) /* this device has no mode selector */
+/* The one button: the push of the list knob. */
+enum { DX_BTN_PUSH = 0 };
+/* A push ends as press, release, click, or as press, long, release. */
+enum { DX_PRESS_RELEASE = 0, DX_PRESS_DOWN = 1, DX_PRESS_LONG = 2, DX_PRESS_CLICK = 3 };
+/* The dials: the code of DX_EV_DIAL. */
+enum { DX_DIAL_LIST = 0, DX_DIAL_SUB = 1, DX_DIAL_TUNE = 2 };
 
 typedef struct dx_event {
     uint32_t type;  /* DX_EV_* */
-    uint32_t code;  /* DX_BTN_*, or 0 for the dial */
-    int32_t value;  /* DX_PRESS_*, or signed dial detents */
+    uint32_t code;  /* DX_BTN_PUSH, a DX_DIAL_*, or 0 */
+    int32_t value;  /* a DX_PRESS_*, signed detents, slot bits or a position */
 } dx_event_t;
 
 #define DX_SCREEN_W 320
@@ -216,6 +221,8 @@ typedef struct dx_sysinfo {
 /* The audio output rests at its midpoint, since ABI 1.5. With the bit
  * clear it rests low, and a sample starts and ends with a thump. */
 #define DX_HW_AUDIO_MID (1u << 4)
+/* The control expander answered at boot, since ABI 2.0. */
+#define DX_HW_CONTROLS (1u << 5)
 
 /* Fills *out. 0, or -1 with *out zeroed. */
 int dx_plat_sysinfo(dx_sysinfo_t *out);

@@ -100,8 +100,6 @@ typedef struct fake_platform {
     uint32_t draw_ms;   /* added to ticks at each present: a slow draw */
     uint32_t draw_s;    /* added to the clock at each present */
     dx_event_t events[FAKE_MAX_EVENTS];
-    /* For a tab move queued by fake_tab: the app it reads. */
-    const struct dx_app *event_app[FAKE_MAX_EVENTS];
     int event_count;
     /* The theme the draw list names colours by. */
     dx_theme_t theme;
@@ -233,18 +231,20 @@ enum { FAKE_UP, FAKE_DOWN, FAKE_PAGE_PREV, FAKE_PAGE_NEXT, FAKE_SELECT, FAKE_BAC
 
 struct dx_app;
 
-/* One tap of a control. Queues a press, then its release. Returns the
- * events queued, so a test steps that many times. */
+/* One use of a control, as the kernel sends it. UP and DOWN queue one
+ * list knob event of -1 or 1, PAGE_PREV and PAGE_NEXT one submenu wheel
+ * event. SELECT queues press, release, click. BACK queues press, long,
+ * release. Returns the events queued, so a test steps that many times. */
 int fake_tap(int control);
 
-/* The tab control moves to `tab`. Queues one dial event. Its detents are
- * `tab` minus the app's tab, read when dx_plat_wait hands the event out,
- * so two moves in a row both land. On the tab shown it hands out 0
- * detents, which the UI drops. Returns the events queued. */
+/* The tab control moves to `tab`, as the mode selector does. Sets
+ * fake.mode at once and queues one DX_EV_MODE event with that value. The
+ * fake keeps the position, so two moves queued before a step land once, on
+ * the last. Returns the events queued. */
 int fake_tab(const struct dx_app *app, int tab);
 
-/* A burst of input that fills the queue. Queues taps of FAKE_UP, as many
- * whole taps as still fit in FAKE_MAX_EVENTS. Returns the events queued. */
+/* A burst of input that fills the queue. Queues taps of FAKE_UP until
+ * FAKE_MAX_EVENTS. Returns the events queued. */
 int fake_burst(void);
 
 /* The mode selector moves to `position`. Sets fake.mode at once, as the
@@ -252,9 +252,9 @@ int fake_burst(void);
  * DX_EV_MODE event with that value. Returns the events queued. */
 int fake_mode(int position);
 
-/* One dial event, for a test whose subject is the dial. Queues that many
- * signed detents. Returns the events queued. */
-int fake_raw_dial(int32_t detents);
+/* One DX_EV_DIAL event on `dial`, a DX_DIAL_*, of that many signed
+ * detents. Returns the events queued. */
+int fake_turn(uint32_t dial, int32_t detents);
 
 /* Forgets the draw calls so far, keeps the inputs and the log. */
 void fake_clear_draws(void);

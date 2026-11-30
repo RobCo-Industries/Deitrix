@@ -16,7 +16,7 @@
  * DX_FRAME_HINT is the shell's own, for a state with no key of its own.
  */
 #define DX_HINT_MAX   38
-#define DX_FRAME_HINT "DIAL: change tab"
+#define DX_FRAME_HINT "MODE: change tab"
 /* A top level whose only keys move between sub-tabs. */
 #define DX_HINT_PAGE  "LEFT/RIGHT: page"
 

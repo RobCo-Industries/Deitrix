@@ -25,6 +25,7 @@ SUB = serial_line(r"gallery: sub=(\d+)")
 SUB_IDLE = serial_line(r"gallery: sub idle=(\d+)")
 DETAIL = serial_line(r"gallery: detail=(\d+)")
 BACK = serial_line(r"gallery: back=(\d+)")
+DENY = serial_line(r"@RC stage=pipos ev=audio op=tone hz=180\b.*?")
 
 GALLERY_TABS = ("LIST", "TEXT", "BAR", "KV", "TABS")
 LIST_ROWS = 12
@@ -54,7 +55,7 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
         golden(screenshot(vm, tmp_path), "gallery_list")
         order = ["TEXT", "BAR", "KV", "TABS"]
         for i, name in enumerate(order, start=1):
-            controls.page_next(vm)
+            controls.to_tab(vm, name, tabs=GALLERY_TABS)
             assert wait_tabs(vm, i)[-1] == name, vm.serial
             golden(screenshot(vm, tmp_path), f"gallery_{name.lower()}")
         # TABS keeps RIGHT for its sub-tabs until the last one. ICON and
@@ -66,9 +67,12 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
             assert key(vm, controls.up, SUB_IDLE) == str(sub)
             golden(screenshot(vm, tmp_path), f"gallery_{name}")
         assert tabs(vm)[-1] == "TABS", vm.serial
-        # RIGHT on the last page wraps to LIST, LEFT comes back past the
-        # sub-tabs, which stay on the last.
+        # RIGHT on the last page does nothing. To LIST and back: the
+        # sub-tabs stay on the last.
         controls.page_next(vm)
+        assert key(vm, controls.up, SUB_IDLE) == "3"
+        assert tabs(vm) == ["TEXT", "BAR", "KV", "TABS"], vm.serial
+        controls.to_tab(vm, "LIST", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 5)[-1] == "LIST", vm.serial
         controls.to_tab(vm, "TABS", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 6)[-1] == "TABS", vm.serial
@@ -97,7 +101,7 @@ def test_gallery_list_and_text(board, kernel_image, gallery_card, tmp_path, need
         golden(screenshot(vm, tmp_path), "gallery_list")
 
         # The text block: down to its end, a golden, then back up.
-        controls.page_next(vm)
+        controls.to_tab(vm, "TEXT", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 1) == ["TEXT"], vm.serial
         steps = 0
         while not TEXT_END.findall(vm.serial):
@@ -119,7 +123,7 @@ def test_gallery_list_and_text(board, kernel_image, gallery_card, tmp_path, need
         golden(screenshot(vm, tmp_path), "gallery_text")
 
         # Back to LIST: it kept its state.
-        controls.page_prev(vm)
+        controls.to_tab(vm, "LIST", tabs=GALLERY_TABS)
         assert wait_tabs(vm, 2)[-1] == "LIST", vm.serial
         assert key(vm, controls.up, LIST_END) == "0"
         golden(screenshot(vm, tmp_path), "gallery_list")
@@ -136,16 +140,17 @@ def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools
         # UP changes nothing in the detail: once it logs, the frame is shown.
         assert key(vm, controls.up, DETAIL) == "2"
         golden(screenshot(vm, tmp_path), "gallery_detail")
-        # RIGHT stays inside the level: no tab change.
+        # RIGHT stays inside the level.
         assert key(vm, controls.page_next, DETAIL) == "2"
         assert tabs(vm) == [], vm.serial
         # LEFT is back: one level up, still on LIST, the selection kept.
         assert key(vm, controls.page_prev, BACK) == "2"
         assert tabs(vm) == [], vm.serial
         assert key(vm, controls.up, SEL) == ("1", "0")
-        # At the top level LEFT changes the tab again.
+        # At the top level LEFT does nothing.
         controls.page_prev(vm)
-        assert wait_tabs(vm, 1)[-1] == "TABS", vm.serial
+        assert key(vm, controls.up, SEL) == ("0", "0")
+        assert tabs(vm) == [], vm.serial
         no_exception(vm)
 
 
@@ -154,10 +159,11 @@ def wait_back(vm, before):
     return wait_count(vm, BACK, before + 1)[-1]
 
 
-def test_gallery_back_button(board, kernel_image, gallery_card, tmp_path, need_mtools):
-    """The Back button, ABI 1.2's button 6, goes back like LEFT: from the
-    script channel and from Backspace on the console. At the top level
-    it does not change the tab."""
+def test_gallery_long_push_and_console_back(board, kernel_image, gallery_card, tmp_path,
+                                            need_mtools):
+    """The long push of the list knob goes back, and so does Backspace on
+    the console. At the top level the shell takes BACK, plays the deny
+    tone and does not change the tab."""
     with boot_rom(kernel_image, board, sd=gallery_card) as vm:
         wait_ready(vm)
         assert key(vm, controls.down, SEL) == ("1", "0")
@@ -172,11 +178,11 @@ def test_gallery_back_button(board, kernel_image, gallery_card, tmp_path, need_m
         controls.raw_console(vm, "\x7f")
         assert wait_back(vm, 1) == "0"
         assert tabs(vm) == [], vm.serial
-        # At the top level the shell ignores Back. UP at row 0 logs the
-        # list end after it, so the Back press was taken by then.
-        controls.back(vm)
+        # At the top level the shell ignores BACK: its deny tone shows it
+        # took it. UP at row 0 then logs the list end.
+        key(vm, controls.back, DENY)
         assert key(vm, controls.up, LIST_END) == "0"
-        controls.raw_console(vm, "\x7f")
+        key(vm, lambda vm: controls.raw_console(vm, "\x7f"), DENY)
         assert key(vm, controls.up, LIST_END) == "0"
         assert tabs(vm) == [], vm.serial
         assert len(BACK.findall(vm.serial)) == 2, vm.serial
@@ -198,4 +204,25 @@ def test_gallery_turn_stops_at_the_end(board, kernel_image, gallery_card, tmp_pa
         rows = [int(s) for s, _ in SEL.findall(vm.serial)]
         assert rows[LIST_ROWS - 1:] == list(range(LIST_ROWS - 2, -1, -1)), rows
         assert LIST_END.findall(vm.serial) == [str(LIST_ROWS - 1)] * 2, vm.serial
+        no_exception(vm)
+
+
+def test_gallery_one_turn_of_many_detents(board, kernel_image, gallery_card, need_mtools):
+    """One turn event of several detents moves one row per detent, at
+    most eight rows per event."""
+    with boot_rom(kernel_image, board, sd=gallery_card) as vm:
+        wait_ready(vm)
+        controls.raw_turn(vm, 3)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 3)]
+        assert rows == [1, 2, 3], vm.serial
+        controls.raw_turn(vm, 12)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 11)]
+        assert rows == list(range(1, 12)), vm.serial
+        controls.raw_turn(vm, -12)
+        rows = [int(s) for s, _ in wait_count(vm, SEL, 19)]
+        assert rows[11:] == list(range(10, 2, -1)), vm.serial
+        # The turn of twelve stopped at row 11 by the cap, not at the end.
+        controls.up(vm)
+        assert wait_count(vm, SEL, 20)[-1][0] == "2", vm.serial
+        assert LIST_END.findall(vm.serial) == [], vm.serial
         no_exception(vm)

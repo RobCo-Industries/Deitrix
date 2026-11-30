@@ -76,22 +76,22 @@ TEST(tab_change_redraws_and_logs)
 
     fake_reset();
     start(&app);
-    fake_raw_dial(1);
+    dx_app_step(&app); /* the first frame, then ready */
+    fake_tab(&app, 1);
+    dx_app_step(&app); /* INV */
+    dx_app_step(&app);
     fake_tap(FAKE_PAGE_PREV);
-    fake_raw_dial(-2);
-    fake_raw_dial(5);
-    dx_app_step(&app); /* ready, takes the dial +1 */
-    dx_app_step(&app); /* INV, takes LEFT */
-    dx_app_step(&app); /* STAT, takes the release */
-    dx_app_step(&app); /* nothing, takes dial -2 */
-    dx_app_step(&app); /* MAP, takes dial +5: the same tab */
-    /* A RIGHT repeat, routed as the shell gets it. */
-    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
+    dx_app_step(&app); /* LEFT: INV ignores it, the tab stays */
+    dx_app_step(&app); /* the release */
+    fake_tab(&app, 4);
     dx_app_step(&app); /* RADIO */
+    dx_app_step(&app);
+    fake_tab(&app, 4);
+    dx_app_step(&app); /* the tab shown: nothing */
+    dx_app_step(&app);
     CHECK_INT(app.tab, 4);
-    CHECK_EQ(fake.presents, 5);
-    CHECK_STR(fake.log, "deitrix: ready\ndeitrix: tab=INV\ndeitrix: tab=STAT\n"
-                        "deitrix: tab=MAP\ndeitrix: tab=RADIO\n");
+    CHECK_EQ(fake.presents, 3);
+    CHECK_STR(fake.log, "deitrix: ready\ndeitrix: tab=INV\ndeitrix: tab=RADIO\n");
 }
 
 TEST(clock_shown_and_wait_to_minute)
@@ -208,6 +208,7 @@ TEST(scheme_colour_used)
 
 typedef struct probe {
     char trace[256];
+    char reps[64];      /* the repeat flag of each event, '0' or '1' */
     unsigned answer[8]; /* per DX_UI_* type */
     uint32_t next_wake;
     int ticks;
@@ -232,11 +233,16 @@ static void p_leave(void *st)
 
 static unsigned p_event(void *st, const dx_ui_event_t *ev)
 {
-    static const char *const n[] = { "U", "D", "L", "R", "S", "B", "J" };
+    static const char *const n[] = { "U", "D", "L", "R", "S", "B", "M" };
     probe_t *p = st;
+    size_t r = strlen(p->reps);
 
     note(p, n[ev->type]);
     note(p, " ");
+    if (r + 1 < sizeof(p->reps)) {
+        p->reps[r] = ev->repeat ? '1' : '0';
+        p->reps[r + 1] = '\0';
+    }
     return p->answer[ev->type];
 }
 
@@ -276,37 +282,24 @@ static void route(dx_app_t *app, int type, int32_t delta)
     dx_app_route(app, &ev);
 }
 
-TEST(route_dial_skips_the_screen)
-{
-    dx_app_t app;
-
-    probe_start(&app);
-    route(&app, DX_UI_DIAL, 1);
-    CHECK_INT(app.tab, 1);
-    CHECK_STR(pa.trace, "enter leave ");
-    CHECK_STR(pb.trace, "enter ");
-    route(&app, DX_UI_DIAL, -2);
-    CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_DIAL, 3); /* back to the same tab: nothing */
-    CHECK_INT(app.tab, 2);
-    CHECK_STR(pb.trace, "enter leave ");
-    CHECK_INT(fake.tone_count, 2); /* two MOVE tones */
-}
-
-TEST(route_left_right_ignored_change_tab)
+TEST(route_page_events_ignored_do_nothing)
 {
     dx_app_t app;
 
     probe_start(&app);
     route(&app, DX_UI_PAGE_NEXT, 0);
-    CHECK_INT(app.tab, 1);
-    CHECK_STR(pa.trace, "enter R leave ");
     route(&app, DX_UI_PAGE_PREV, 0);
+    dx_app_route(&app, &(dx_ui_event_t){ DX_UI_PAGE_NEXT, 1, 0 });
     CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_PAGE_PREV, 0); /* wraps */
+    CHECK_INT(app.dirty, 0);
+    CHECK_STR(pa.trace, "enter R L R ");
+    CHECK_STR(pb.trace, "");
+    CHECK_INT(fake.tone_count, 0);
+    dx_app_set_tab(&app, 2); /* a screen with no event handler */
+    route(&app, DX_UI_PAGE_PREV, 0);
+    route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_PAGE_NEXT, 0); /* a screen with no event handler */
-    CHECK_INT(app.tab, 0);
+    CHECK_INT(fake.tone_count, 0);
 }
 
 TEST(route_left_right_handled_stay)
@@ -336,6 +329,80 @@ TEST(route_back_and_others_ignored_do_nothing)
     CHECK_STR(pa.trace, "enter B U S ");
     /* Each is a DENY. */
     CHECK_INT(fake.tone_count, 3);
+}
+
+static void input(dx_app_t *app, uint32_t type, uint32_t code, int32_t value)
+{
+    dx_event_t ev = { type, code, value };
+
+    dx_app_input(app, &ev);
+}
+
+TEST(input_routes_each_detent)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 3);
+    CHECK_STR(pa.trace, "enter D D D ");
+    CHECK_STR(pa.reps, "011");
+    /* The probe ignores them: one deny tone, for the fresh step. */
+    CHECK_INT(fake.tone_count, 1);
+}
+
+TEST(input_caps_a_long_turn)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 100);
+    CHECK_INT(strlen(pa.reps), DX_TURN_MAX);
+    CHECK_STR(pa.reps, "01111111");
+}
+
+TEST(input_click_and_long_push)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK);
+    CHECK_STR(pa.trace, "enter S ");
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    CHECK_STR(pa.trace, "enter S B ");
+    CHECK_STR(pa.reps, "00");
+}
+
+TEST(input_mode_sets_the_tab)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    fake_mode(2);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 2);
+    CHECK_STR(pa.trace, "enter leave ");
+    CHECK_STR(pb.trace, "");
+    CHECK_STR(pa.reps, "");
+}
+
+TEST(input_tuner_and_system_do_nothing)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    app.notice = "NOTICE";
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, 2);
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, -1);
+    input(&app, DX_EV_SYSTEM, 0, 1);
+    input(&app, DX_EV_SYSTEM, 1, 0);
+    CHECK_STR(pa.trace, "enter ");
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(app.dirty, 0);
+    CHECK_STR(app.notice, "NOTICE");
 }
 
 TEST(hint_and_tick)
@@ -763,7 +830,7 @@ TEST(radio_end_redraws_another_tab_once)
 
     radio_start(&app, 4);
     route(&app, DX_UI_SELECT, 0);
-    route(&app, DX_UI_DIAL, -4); /* to STAT, the radio plays on */
+    route(&app, DX_UI_MODE, 0); /* to STAT, the radio plays on */
     radio_step(&app);
     CHECK_INT(app.tab, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
@@ -916,7 +983,7 @@ TEST(mode_same_position_does_nothing)
     int tones, presents;
 
     mode_start(&app);
-    route(&app, DX_UI_DIAL, 1);
+    route(&app, DX_UI_MODE, 1);
     dx_app_step(&app);
     dx_app_step(&app);
     CHECK_INT(app.tab, 1);
@@ -973,25 +1040,6 @@ TEST(mode_absent_uses_the_event)
     route(&app, DX_UI_MODE, 2);
     CHECK_INT(app.tab, 2);
     CHECK_STR(pa.trace, "enter leave ");
-}
-
-TEST(relative_moves_start_from_the_mode_tab)
-{
-    dx_app_t app;
-
-    probe_start(&app);
-    fake_mode(2);
-    dx_app_step(&app);
-    CHECK_INT(app.tab, 2);
-    CHECK_INT(fake.mode_reads, 1);
-    route(&app, DX_UI_PAGE_NEXT, 0); /* CCC ignores it: wraps */
-    CHECK_INT(app.tab, 0);
-    route(&app, DX_UI_DIAL, -1); /* wraps back */
-    CHECK_INT(app.tab, 2);
-    route(&app, DX_UI_PAGE_PREV, 0);
-    CHECK_INT(app.tab, 1);
-    CHECK_INT(fake.mode, 2);
-    CHECK_INT(fake.mode_reads, 1);
 }
 
 TEST(mode_past_the_last_tab_keeps_the_tab)
@@ -1125,4 +1173,35 @@ TEST(start_tab_position_past_the_last_tab)
     CHECK_INT(set->last_tab, 1);
     CHECK_INT(set->changes, changes);
     CHECK_STR(fake.log, "deitrix: start tab=BBB mode=4\n");
+}
+
+/* From each tab of the ROM, on an empty card: LEFT and RIGHT, fresh and
+ * repeat, at the ends and past them, never move to another tab. */
+TEST(page_events_never_change_the_tab)
+{
+    dx_app_t app;
+    int tab, i;
+
+    fake_reset();
+    dx_ui_sound_block(0);
+    dx_content_load();
+    dx_radio_screen_reset();
+    dx_radio_attach(dx_content_radio());
+    start(&app);
+    dx_app_step(&app);
+    for (tab = 0; tab < dx_rom_screen_count; tab++) {
+        fake_clear_draws();
+        dx_app_set_tab(&app, tab);
+        dx_app_step(&app);
+        fake.log[0] = '\0';
+        for (i = 0; i < 16; i++) {
+            dx_ui_event_t ev = { i < 8 ? DX_UI_PAGE_PREV : DX_UI_PAGE_NEXT, (i % 3) == 1, 0 };
+
+            fake_clear_draws();
+            dx_app_route(&app, &ev);
+            dx_app_step(&app);
+        }
+        CHECK_INT(app.tab, tab);
+        CHECK(strstr(fake.log, "deitrix: tab=") == NULL);
+    }
 }

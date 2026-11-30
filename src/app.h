@@ -83,8 +83,8 @@ void dx_app_set_tab(dx_app_t *app, int tab);
  * The device's tab comes from a selector with one position per tab, and
  * its sub-pages from a wheel. A position below the tab count wins and is
  * stored in the settings. Else the saved last tab opens, and a selector
- * with no position yet sets the notice DX_MODE_NOTICE. A Pip-OS up to
- * ABI 1.6 has no mode selector: the saved last tab opens.
+ * with no position yet sets the notice DX_MODE_NOTICE. A device with no
+ * mode selector opens the saved last tab.
  */
 void dx_start_tab(dx_app_t *app);
 
@@ -92,14 +92,18 @@ void dx_start_tab(dx_app_t *app);
  * One iteration: ticks the services and the screen whose wake times
  * passed, redraws and presents when anything changed, then waits for
  * one event, the next minute change or the earliest wake time, and
- * routes the event.
+ * passes the event to dx_app_input.
  */
 void dx_app_step(dx_app_t *app);
 
-/* Routes one event: the dial changes the tab, every other event goes to
- * the screen first, and LEFT or RIGHT it ignores change the tab. The
- * repeats of a key whose press changed the level are dropped first:
- * see ui/latch.h. A mode event never reaches a screen: the shell reads
+/* Translates one platform event and routes it: once with repeat 0, then
+ * once more per further step with repeat 1. A turn of several detents is
+ * several steps. */
+void dx_app_input(dx_app_t *app, const dx_event_t *ev);
+
+/* Routes one event: it goes to the screen first. A page event the
+ * screen ignores does nothing. The further detents of a turn whose
+ * first step changed the level are dropped first: see ui/latch.h. A mode event never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
  * makes the shell read the mode once. The first event ends the notice. */
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);

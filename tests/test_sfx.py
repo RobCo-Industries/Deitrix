@@ -92,7 +92,7 @@ def move_and_select(vm):
     mark = len(vm.serial)
     controls.to_tab(vm, "INV")
     assert wait_tabs(vm, 1)[-1] == "INV", vm.serial
-    wait_for(vm, "no sound after dial", lambda: sounds_after(vm, mark) >= 1)
+    wait_for(vm, "no sound after the tab change", lambda: sounds_after(vm, mark) >= 1)
     inv_key(vm, controls.down, "cat=0 row=1")
     wait_for(vm, "no sound after down", lambda: sounds_after(vm, mark) >= 2)
     inv_key(vm, controls.select, "open=")
@@ -108,7 +108,7 @@ def test_full_plays_scroll_and_select(board, kernel_image, card, tmp_path, need_
         at = move_and_select(vm)
         wait_for(vm, "wanted three table plays", lambda: len(plays_after(vm, at)) >= 3)
         time.sleep(SETTLE_S)
-        # The dial changes the tab: mode, then the row move and the select.
+        # The mode selector changes the tab: mode, then the row move and the select.
         assert plays_after(vm, at) == [MODE, SCROLL, SELECT], vm.serial[at:]
         assert tones_after(vm, at) == [], vm.serial[at:]
         no_exception(vm)
@@ -151,9 +151,9 @@ def test_full_plays_mode_tab_and_highlight(board, kernel_image, card, tmp_path, 
         # LEFT back to the first category: tab again.
         at = step(vm, controls.page_prev, "cat=0", TAB)
         assert plays_after(vm, at) == [TAB], vm.serial[at:]
-        # LEFT on the first category changes the tab: mode.
+        # A tab change: mode.
         at = len(vm.serial)
-        controls.page_prev(vm)
+        controls.to_tab(vm, "STAT")
         assert wait_tabs(vm, 2)[-1] == "STAT", vm.serial
         wait_for(vm, "wanted the mode play", lambda: len(plays_after(vm, at)) >= 1)
         time.sleep(SETTLE_S)

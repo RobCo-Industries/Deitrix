@@ -20,7 +20,7 @@ The host tests link `tests/host/fake_platform.c` in its place. It has an in-memo
 
 ### `src/model/`
 
-Pure data code, with no drawing and no system calls. `nav.c` moves between tabs with wrap-around. `clock.c` turns Unix seconds into the minute of the day, its `HH:MM` text and the wait to the next minute. The other files are the data model: see [The data model](#the-data-model).
+Pure data code, with no drawing and no system calls. `mode.c` turns a read of the mode selector into the shell's answer: a position, none or absent. `clock.c` turns Unix seconds into the minute of the day, its `HH:MM` text and the wait to the next minute. The other files are the data model: see [The data model](#the-data-model).
 
 ### `src/services/`
 
@@ -60,7 +60,9 @@ Every platform call that starts a sound takes its kind first: `DX_SOUND_RADIO`, 
 
 Three calls reach the levels of ABI 1.6. `which` is a kind or `DX_LEVEL_MASTER`, 4, the value of `PIP_LEVEL_MASTER`. `dx_plat_level(which)` reads a level with `sound_level(which, PIP_LEVEL_ASK)`. `dx_plat_level_set(which, level)` sets one and returns the level before. `dx_plat_levels_store()` calls `sound_store`, which writes the master and the four levels to `/PIPBOY/PIPOS.SET`. Each passes the kernel's error code on, such as `DX_EIO` or `DX_ENOSPC`. Before 1.6 each returns `DX_ENOSYS` and calls nothing.
 
-`dx_plat_mode()` reads the mode selector. It gives one of three kinds of answer: the position the selector rests in, 0 to `DX_MODE_POSITIONS - 1`, or `DX_MODE_NONE` when a selector is there and gave no position yet, or `DX_MODE_ABSENT` when this Pip-OS has no selector. A Pip-OS up to ABI 1.6 has no mode selector and no call that reads one, so on it `dx_plat_mode()` always answers `DX_MODE_ABSENT` and calls nothing.
+The seam passes Pip-OS's events through as they are: `DX_EV_BUTTON`, `DX_EV_DIAL`, `DX_EV_TAPE`, `DX_EV_MODE` and `DX_EV_SYSTEM`. The one button is `DX_BTN_PUSH`, the push of the list knob. Its values are `DX_PRESS_RELEASE`, `DX_PRESS_DOWN`, `DX_PRESS_LONG` and `DX_PRESS_CLICK`, so a push ends as press, release and click, or as press, long push and release. A dial event's code names one of three dials: `DX_DIAL_LIST` for the list knob, `DX_DIAL_SUB` for the submenu wheel and `DX_DIAL_TUNE` for the tuner. Its value is the signed detent count. The seam passes an unknown type or code through too, and the UI drops it.
+
+`dx_plat_mode()` reads the mode selector with `pip_read_mode()` and hands the result to `dx_mode_from()` with the `hw_flags` of `sys_info`. It gives one of three answers. A read of 0 or more is the position, as it is: the shell judges a position past the last tab. A failed read is `DX_MODE_NONE` when `hw_flags` has `DX_HW_CONTROLS`, so a selector is there and gave no position yet. Without that bit it is `DX_MODE_ABSENT`. The Pip-OS in `external/` never sets `DX_HW_CONTROLS`, so before the first mode key since boot the read answers absent.
 
 The host fake gives a recorder instead. Each call becomes one line of a draw list, for example `text 8 4 "STAT" fg none s1`. Colours that match the theme print as `fg`, `dim`, `faint` or `bg`.
 
@@ -70,42 +72,53 @@ The host fake gives a recorder instead. Each call becomes one line of a draw lis
 
 ### Events and routing
 
-`dx_ui_translate()` turns a Pip-OS event into a `dx_ui_event_t`. A press gives an event and a repeat gives one with `repeat` set. A release gives none. A dial turn gives `DX_UI_DIAL` with its detents in `value`. A mode event, `DX_EV_MODE`, gives `DX_UI_MODE` with the position in `value`, as the event sent it. No Pip-OS up to ABI 1.6 sends a mode event. The dial push is SELECT. Button 6, the Back button of ABI 1.2, gives `DX_UI_BACK`. A LEFT press gives `DX_UI_PAGE_PREV` and a RIGHT press `DX_UI_PAGE_NEXT`, the page events. They name a page, not a key, because the device's tab comes from a selector with one position per tab, and its sub-pages from a wheel.
+`dx_ui_translate()` turns one Pip-OS event into a number of unit steps and the `dx_ui_event_t` of one step. `dx_app_input()` routes that event once per step, with `repeat` 0 on the first and 1 on each further one. So `repeat` now means a further detent of one turn. No control repeats in time.
+
+| Pip-OS event | UI event | Steps |
+|---|---|---|
+| List knob, a turn | `DX_UI_UP` back, `DX_UI_DOWN` forward | One per detent, at most `DX_TURN_MAX`, 8 |
+| Submenu wheel, a turn | `DX_UI_PAGE_PREV` back, `DX_UI_PAGE_NEXT` forward | One per detent, at most `DX_TURN_MAX` |
+| The push, a click | `DX_UI_SELECT` | 1 |
+| The push, a long push | `DX_UI_BACK` | 1 |
+| Mode selector | `DX_UI_MODE`, the position in `value` as the event sent it | 1 |
+| Tuner, a press, a release, a system event, a slot event, anything unknown | None | 0 |
+
+A turn of 0 detents gives no step. Pip-OS times the long push: 600 ms unless its `PIPOS.CFG` says else. The page events name a page, not a key, because the device's tab comes from a selector with one position per tab, and its sub-pages from a wheel.
 
 The navigation rule:
 
-- In a detail view or any nested level, BACK and LEFT both mean "back one level". The screen handles them. It handles RIGHT too, so no key changes the tab there.
-- At the top level of a tab, LEFT and RIGHT move between sub-tabs. When the screen ignores them, the shell changes the tab. The shell ignores BACK, so BACK never changes the tab. An ignored BACK plays the deny sound, like an ignored UP, DOWN or SELECT.
-- The dial push is SELECT. A dial turn always changes the tab.
+- In a detail view or any nested level, BACK and PAGE_PREV both mean "back one level". The screen handles them. It handles PAGE_NEXT too.
+- At the top level of a tab, the page events move between sub-tabs. When the screen ignores one, nothing happens, with no sound. The shell ignores BACK too, so BACK never changes the tab. An ignored BACK plays the deny sound, like an ignored UP, DOWN or SELECT.
+- Only the mode selector changes the tab.
 
-A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK` and for LEFT, repeats too. So a device with a Back button and the QEMU console behave the same. On the console, Backspace or a lone Escape is Back, and LEFT works too.
+A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK` and for `DX_UI_PAGE_PREV`, further detents too. So the long push, the console's Backspace and a turn back of the wheel all work the same.
 
-The SDK seals the ROM for ABI 1.6, the version its headers implement. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, and `sound_kind` and `sound_level`, new in 1.6. The loader checks only the major version, so the ROM still runs on a 1.0 to 1.3 Pip-OS. A 1.0 or 1.1 Pip-OS never sends button 6, and LEFT is the only way back there. Deitrix reads `abi_version` from `sys_info` before it trusts a newer field: `hw_flags` only from 1.3, the slot only from 1.4, `sample_rate` and `PIP_HW_AUDIO_MID` only from 1.5, `sound_kind` and `sound_level` only from 1.6. On an older Pip-OS it has no slot, plays every sound at the one volume and behaves as before.
+The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It still reads `abi_version` from `sys_info` before it trusts a field of 1.3 to 1.6.
 
-The device's tab comes from a selector with one position per tab, and its sub-pages from a wheel. So the shell can also set the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
+Deitrix does nothing with the tuner yet. Pip-OS sends nothing for the volume wheel, the flashlight button and the power button yet. On a real board it reads only the list knob and its push. The submenu wheel, the tuner and the mode selector come from the serial console and the script channel only, so on a board the tab changes only from the console.
 
-- A position below the tab count that is not the tab shown changes the tab, as a dial turn does: `leave`, `enter`, the save's last tab, the move sound, the redraw and the `deitrix: tab=` line.
+The shell sets the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
+
+- A position below the tab count that is not the tab shown changes the tab: `leave`, `enter`, the save's last tab, the mode sound, the redraw and the `deitrix: tab=` line.
 - The tab shown changes nothing: no `leave`, no `enter`, no redraw, no sound and no log line.
 - `DX_MODE_NONE` changes nothing. The event's value is not used then.
 - A position at or past the tab count, or any other negative value, changes nothing.
 - `DX_MODE_ABSENT`: the event's value takes the read's place, under the same rules.
 
-So when the selector passes two positions before the shell reads the first event, the first event already lands on the last position and the second finds the tab shown. A dial turn and an ignored LEFT or RIGHT still move from the tab shown, also when a mode event set it. On a Pip-OS up to ABI 1.6 no mode event comes, so of these rules only the read after a tape can run, and it answers absent.
+So when the selector passes two positions before the shell reads the first event, the first event already lands on the last position and the second finds the tab shown.
 
-A `PIP_EV_TAPE` event, new in 1.4, is not a key. The shell does not route it: it only wakes the services, and the tape slot service asks Pip-OS what changed.
+A `PIP_EV_TAPE` event, new in 1.4, is not a control. The shell does not route it: it only wakes the services, and the tape slot service asks Pip-OS what changed.
 
-The app shell routes each event:
+The app shell routes each step:
 
-1. While the shell has a notice, any routed event ends it and asks for a redraw.
-2. A mode event sets the tab by the rules above. The screen does not see it, and the held-key rule does not apply to it.
-3. A repeat of a latched key is dropped. See the held-key rule below.
-4. A dial turn changes the tab by its detents, with wrap-around. The screen does not see it.
-5. Every other event goes to the active screen. It returns `DX_UI_IGNORED`, or `DX_UI_HANDLED`, optionally with `DX_UI_DIRTY` to ask for a redraw, `DX_UI_LEVEL` when it opened or closed a nested view and `DX_UI_RESYNC` when the kernel's input state may have changed without an event, as while a holotape ran.
-6. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
-7. LEFT or RIGHT that the screen ignores moves to the previous or next tab.
-8. Anything else the screen ignores does nothing.
+1. While the shell has a notice, any routed step ends it and asks for a redraw.
+2. A mode event sets the tab by the rules above. The screen does not see it, and the latch does not apply to it.
+3. A further detent of a latched event is dropped. See the latch rule below.
+4. Every other step goes to the active screen. It returns `DX_UI_IGNORED`, or `DX_UI_HANDLED`, optionally with `DX_UI_DIRTY` to ask for a redraw, `DX_UI_LEVEL` when it opened or closed a nested view and `DX_UI_RESYNC` when the kernel's input state may have changed without an event, as while a holotape ran.
+5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
+6. Anything the screen ignores does nothing. An ignored page event plays no sound.
 
-The held-key rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh press that changes the level latches its key: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The repeats of that key are then dropped until the next fresh event of any key, the dial included. So a held LEFT that closes a view does not go on to change the sub-tab or the tab, and a held SELECT that opens a view does not act inside it. Other repeats still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and the clock setter's fields. A screen opens or closes a level on a fresh press only, since a repeat can arrive with no press before it, as after a tab change by the dial.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes a view does not go on to change the sub-tab. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 
@@ -113,11 +126,11 @@ A tab change calls `leave` on the old screen and `enter` on the new one, then re
 
 The footer names the keys that do something in the current state. Every hint follows one style, set in `ui/frame.h`:
 
-- Each group is `KEY: action`. The keys are `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `DIAL`.
+- Each group is `KEY: action`. The keys are `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `MODE`. They are the UI's names for the list knob's turn, the submenu wheel, the push, the long push and the mode selector.
 - Two spaces separate the groups.
 - Movement comes first, then SELECT, then BACK.
 - A hint has at most 38 characters, so it keeps one column free on each side.
-- No screen hint names the tab change. The header shows the tabs, and the dial always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no key of its own shows the shell's hint, `DIAL: change tab`.
+- No screen hint names the tab change. The header shows the tabs, and the mode selector always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no key of its own shows the shell's hint, `MODE: change tab`.
 - LEFT/RIGHT shows only where it does something other than paging, or where paging is the only thing to do. The sub-tab row shows the pages.
 
 `tests/host/test_hints.c` walks every state on three cards and checks each hint against these rules and this table:
@@ -129,7 +142,7 @@ The footer names the keys that do something in the current state. Every hint fol
 | INV | List | `UP/DOWN: move  SELECT: open` |
 | INV | Empty category | `LEFT/RIGHT: page` |
 | INV | Detail | `UP/DOWN: +/-  SELECT: mark  BACK: list` |
-| INV | No items | `DIAL: change tab` |
+| INV | No items | `MODE: change tab` |
 | DATA | NOTES list | `UP/DOWN: move  SELECT: open` |
 | DATA | NOTES, TAPES without entries | `LEFT/RIGHT: page` |
 | DATA | Note open, longer than the screen | `UP/DOWN: scroll  BACK: list` |
@@ -140,7 +153,7 @@ The footer names the keys that do something in the current state. Every hint fol
 | MAP | Two or more places | `UP/DOWN: place  SELECT: open` |
 | MAP | One place | `SELECT: open` |
 | MAP | No place, two maps | `LEFT/RIGHT: page` |
-| MAP | No place and one map, or no map | `DIAL: change tab` |
+| MAP | No place and one map, or no map | `MODE: change tab` |
 | MAP | Detail | `BACK: map` |
 | RADIO | Station | `UP/DOWN: move  SELECT: play` |
 | RADIO | Station on air | `UP/DOWN: move  SELECT: stop` |
@@ -153,7 +166,7 @@ The footer names the keys that do something in the current state. Every hint fol
 
 Every sound in this section is sfx: the key tones, the weep, the tables and the hum. Pip-OS plays it at its sfx level. One tone is not: a step in RADIO's sound levels plays the MOVE tone as the kind of its row, with `dx_ui_sound_as()`. It takes the same gates as `dx_ui_sound()`, which calls it with sfx.
 
-`dx_ui_sound()` plays a short tone through the platform: MOVE, SELECT, BACK or DENY. It plays nothing when the owner turned UI sounds off in the settings, or while the radio plays. `dx_ui_sound_for()` picks it: MOVE for a tab change or a handled key that changed the screen, SELECT or BACK when the screen handled one, and DENY for UP, DOWN, SELECT or BACK that the screen ignored on a fresh press. Repeats never deny. `DX_UI_SOUND` in `ui.h` turns every tone off when set to 0.
+`dx_ui_sound()` plays a short tone through the platform: MOVE, SELECT, BACK or DENY. It plays nothing when the user turned UI sounds off in the settings, or while the radio plays. `dx_ui_sound_for()` picks it: MOVE for a tab change or a handled step that changed the screen, SELECT or BACK when the screen handled one, and DENY for UP, DOWN, SELECT or BACK that the screen ignored on a fresh step. Further detents never deny, and an ignored page event or mode event plays nothing. `DX_UI_SOUND` in `ui.h` turns every tone off when set to 0.
 
 The weep is a short rising chirp under the first frame. The shell calls `dx_sfx_weep()` of `src/services/sfx.c` once, right after the first `present` and the `deitrix: ready` line. It sets the sample rate to 37500 Hz, plays the 5250 bytes of `dx_weep` with `sample` and sets the rate before back at once. The play keeps its rate, so later samples, such as the radio's, play at 8000 Hz again. `dx_sfx_weep_allowed()` makes the choice, from plain values so the host tests cover every case. The weep stays silent when:
 
@@ -165,7 +178,7 @@ The weep is a short rising chirp under the first frame. The shell calls `dx_sfx_
 
 The table is two glides summed. The bright one runs from 2344 to 4500 Hz by a constant ratio over 140 ms, with a peak of 66.9 steps and its second harmonic 10 dB under, 21.1 steps. The lower one starts 10 ms in and runs from 700 to 2300 Hz over 130 ms, also by a constant ratio, with a peak of 17.6 steps. Each fades in over 10 ms and out over 15 ms. The first and last bytes are 128. `tools/mkweep.py` writes `src/services/weep_table.c` and `.h` from `tools/weep_params.json`, with the exact arithmetic of Pip-OS's `tools/sound_table.py`, so the bytes are the same on every machine. The files are committed. `make weep-table` writes them again, and `make weep-table-check` stops the ROM and host test builds when they are stale.
 
-The table sounds come from `src/services/sfx_table.c`, see [CONTENT.md](CONTENT.md#sound-effects). The "UI sounds" setting has four values: 0 off, 1 on, 2 full, 3 full with the hum. The shell calls `dx_ui_sound_event()` with the sound and whether the tab changed. With full, `dx_ui_sound_table()` picks one table per event through `dx_sfx_play()`. A move plays `mode` when the tab changed, else `tab` with the result flag `DX_UI_TAB_MOVED`, else `scroll` with `DX_UI_ROW_MOVED`. A select plays `select` and a back plays `highlight`. Deny keeps its tone. Every other sound, and a table that cannot play, falls back to the tone. `dx_sfx_play()` follows the weep's rules: ABI 1.5 or later, both audio flags, and no radio. It sets the rate to 37500 Hz, starts the table with `sample` and sets the rate before back at once. It never waits for the play. RADIO offers full and full with the hum only when `dx_sfx_full()` says the kernel set both flags. A saved 3 on a kernel without them plays the tones, as a saved 2 does.
+The table sounds come from `src/services/sfx_table.c`, see [CONTENT.md](CONTENT.md#sound-effects). The "UI sounds" setting has four values: 0 off, 1 on, 2 full, 3 full with the hum. The shell calls `dx_ui_sound_event()` with the sound and whether the tab changed. With full, `dx_ui_sound_table()` picks one table per event through `dx_sfx_play()`. A move plays `mode` when the tab changed, which only the mode selector or the read after a holotape does, else `tab` with the result flag `DX_UI_TAB_MOVED`, else `scroll` with `DX_UI_ROW_MOVED`. A select plays `select` and a back plays `highlight`. Deny keeps its tone. Every other sound, and a table that cannot play, falls back to the tone. `dx_sfx_play()` follows the weep's rules: ABI 1.5 or later, both audio flags, and no radio. It sets the rate to 37500 Hz, starts the table with `sample` and sets the rate before back at once. It never waits for the play. RADIO offers full and full with the hum only when `dx_sfx_full()` says the kernel set both flags. A saved 3 on a kernel without them plays the tones, as a saved 2 does.
 
 ### The hum
 
@@ -265,7 +278,7 @@ Each step of `dx_app_step()`:
 3. Redraws when the tab or the minute changed, or a screen or a service asked for it: clear, header, body inside the clip, footer, then one `present`. The footer shows, in this order: the tape slot service's notice while it has one, else the shell's notice while it has one, else the hint.
 4. Logs on serial after the `present`: `deitrix: ready` after the first frame, `deitrix: tab=<NAME>` after a frame for a new tab.
 5. Reads the clock and the tick counter again, since the tick and the draw take time. Waits in `wait_event` until the earliest of the next whole minute, the screen's wake time and the services' wake times, or with no timeout when there is none. When the minute changed or the wake time passed during the draw, the timeout is 0 and the next step starts at once. The loop compares and subtracts ticks only through `dx_ticks_due` and `dx_ticks_since`, which mask the difference to 31 bits as the Pip-OS ABI asks.
-6. Translates the event and routes it. A `PIP_EV_TAPE` event only wakes every service for the next step.
+6. Translates the event and routes it, once per detent of a turn. A `PIP_EV_TAPE` event only wakes every service for the next step.
 
 The clock has whole seconds only, so the wait can end up to 1 s before the minute changes. Then the next step sees the same minute, does not redraw, and waits again, at most 1 s. The time is shown in UTC: Pip-OS has no time zone.
 
@@ -275,18 +288,18 @@ The framework allocates nothing. Widget state lives in structs the screen owns. 
 
 The list, text, gauge, key and value, and sub-tab widgets are structs the screen owns, with `dx_<name>_init()` and `dx_<name>_draw(widget, ctx, area)`. The list, the text block and the sub-tabs take keys through `dx_<name>_event()`, which returns `DX_UI_IGNORED` or `DX_UI_HANDLED | DX_UI_DIRTY`. The gauge and the key and value rows are read-only, so they have no event function.
 
-- `list.h`: rows from a callback, each with a label, an optional value at the right and flags for disabled and marked. UP and DOWN move the selection, repeats too. At either end the list stays and returns `DX_UI_IGNORED`. The window scrolls by one row to keep the selection in view. The selected row is drawn inverse. A long label is cut with `~` before the value. An empty list draws a centred message. A scroll bar shows at the right when the rows do not fit.
+- `list.h`: rows from a callback, each with a label, an optional value at the right and flags for disabled and marked. UP and DOWN move the selection, further detents too. At either end the list stays and returns `DX_UI_IGNORED`. The window scrolls by one row to keep the selection in view. The selected row is drawn inverse. A long label is cut with `~` before the value. An empty list draws a centred message. A scroll bar shows at the right when the rows do not fit.
 - `text.h`: a block of text wrapped to the area on word boundaries by `dx_wrap()`. A word longer than a line is split, `\n` forces a break and a tab counts as a space. UP and DOWN scroll a line at a time, with the same scroll bar. It keeps at most 128 lines and reads at most 256 KiB; a longer text ends with a `[text cut]` line.
 - `gauge.h`: a label, a bar for `value` of `max` and the numbers at the right. The value is clamped to 0 to `max`. `max` 0 draws an empty bar. The numbers sit right-aligned in a column of `value_cols` characters. Give every gauge of a group the same `value_cols`, from `dx_gauge_value_cols()`, and their bars share both edges. A selected gauge draws its row inverse, like a list's selected row. `value_only` shows the value without `/max`, and `pad` moves the label in from the left edge.
 - `kv.h`: read-only key and value rows, the values in one column after the longest key.
-- `subtabs.h`: a row of up to 5 labels under the header. LEFT and RIGHT move between them. At either end they return `DX_UI_IGNORED`, so the shell changes the main tab. The active label is bright and underlined.
+- `subtabs.h`: a row of up to 5 labels under the header. The page events move between them. At either end they return `DX_UI_IGNORED`, and nothing happens. The active label is bright and underlined.
 - `icon.h`: draws a 1-bit icon from `assets/` centred in an area. `dx_icon_find()` looks one up by its file name.
 - `vfont.h`: a stroke font for large text: digits, A to Z, space and `: - . / %`. Each glyph is a few polylines on a grid 4 units wide and 6 high, drawn with `line` at any unit size. From unit 3 the strokes are 2 px wide. The dots of `:` and `.` are filled squares, drawn with `rect`, as wide as the strokes around them would be. A character the font lacks draws as a crossed box. `dx_vfont_width()` measures a string.
 - `frame.h`: the header and the footer every tab shares.
 
 ### The widget gallery
 
-`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or LEFT comes back. Each list and text move and each detail key logs a `gallery:` line for the tests.
+`make gallery` builds a second ROM into `build/gallery/`, with its own card at `build/gallery/pipos/sd.img`. It is for the QEMU tests only and never goes on the default card. `tests/gallery/gallery.c` replaces `src/screens/`, so the same app shell runs it. It has five tabs, as the ROM has, so its header is laid out like the ROM's: LIST, TEXT, BAR, KV and TABS. TABS has four sub-tabs: ALL and TOOLS show a line of text, ICON shows the icons and FONT shows the vector font. The sample data is fixed. SELECT on a LIST row opens its detail, one level down, and BACK or a turn back of the wheel comes back. The mode selector changes the gallery's tab, as in the ROM, and a page event at the first or the last sub-tab of TABS does nothing. Each list and text move and each detail key logs a `gallery:` line for the tests.
 
 ## The data model
 
@@ -339,7 +352,7 @@ The last line comes from the start tab step below, after the loads and before `d
 6. The start tab, `dx_start_tab()`. It reads the mode once:
    - A position below the tab count: the ROM opens on it and stores it as the last tab, also when it is the first tab and nothing moved. No notice.
    - `DX_MODE_NONE`: the ROM opens on the saved last tab and shows the notice "Mode selector gives no position." in the footer until the first event.
-   - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. This is every start on a Pip-OS up to ABI 1.6.
+   - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. On the Pip-OS in `external/` no selector answers, so every cold start reads absent and logs `mode=absent`.
    - A position at or past the tab count: the ROM opens on the saved last tab. No notice, and the settings do not change.
 
    It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. Then the first frame and `deitrix: ready`.
@@ -414,9 +427,11 @@ sequenceDiagram
 
 ## Screens
 
+These sections name the controls by the UI's words: UP and DOWN for the list knob's turn, LEFT and RIGHT for the submenu wheel, SELECT for the push and BACK for the long push. Only the mode selector changes the tab.
+
 ### STAT
 
-`src/screens/stat.c` has three sub-tabs: STATUS, ATTRS and ABOUT. LEFT and RIGHT move between them. At STATUS, LEFT goes to the previous tab, and at ABOUT, RIGHT goes to the next. The sub-tab and the ATTRS selection stay when the tab is left, so a return shows the same view. No view of STAT changes state, so it writes no save.
+`src/screens/stat.c` has three sub-tabs: STATUS, ATTRS and ABOUT. LEFT and RIGHT, the submenu wheel, move between them. At STATUS a turn back, and at ABOUT a turn forward, does nothing. The sub-tab and the ATTRS selection stay when the tab is left, so a return shows the same view. No view of STAT changes state, so it writes no save.
 
 - STATUS shows the owner's name, the owner's line in dim text under it, then up to 6 gauges in file order. The gauges share one label column and one value column. The name uses the stroke font at unit 4, or unit 3 when 4 does not fit in 312 px. A name that fits neither, or holds a character the stroke font lacks, uses the normal font. `dx_stat_name_unit()` makes that choice. UP, DOWN, SELECT and Back do nothing, and the shell plays the deny tone.
 - ATTRS shows up to 12 attributes as a list: the name at the left, the value at the right. Ten rows fit, so 11 or 12 scroll. UP and DOWN move the selection. SELECT does nothing and denies. With no attributes it shows "No attributes in the profile.".
@@ -454,15 +469,15 @@ The keys:
 
 | View | Key | Does |
 |---|---|---|
-| List | UP, DOWN | Move the selection, repeats too |
-| List | LEFT, RIGHT | Change the category. At either end the shell changes the tab |
+| List | UP, DOWN | Move the selection, further detents too |
+| List | LEFT, RIGHT | Change the category. At either end nothing happens, with no sound |
 | List | SELECT | Opens the detail of the selected item |
-| Detail | UP, DOWN | Add or take one from the count, one per press or repeat, within 0 to 999 |
+| Detail | UP, DOWN | Add or take one from the count, one per detent, within 0 to 999 |
 | Detail | SELECT | Marks or unmarks the item |
 | Detail | BACK, LEFT | Back to the list, on the same row |
-| Detail | RIGHT | Nothing: it cannot change the tab |
+| Detail | RIGHT | Nothing. The tab handles it, so it plays no sound |
 
-At 0 or 999 the model refuses the step. The tab ignores the key, so the shell plays the deny tone for a press and nothing for a repeat. BACK at the list is ignored too.
+At 0 or 999 the model refuses the step. The tab ignores the key, so the shell plays the deny tone for a fresh step and nothing for a further detent. BACK at the list is ignored too.
 
 The tab keeps the active category and the selected row of each category while the ROM runs. Leaving the tab closes the detail, so coming back shows the list.
 
@@ -470,13 +485,13 @@ Changes go through `dx_items_add` and `dx_items_toggle_marked`. They count a cha
 
 The footer hints are in [Footer hints](#footer-hints). The state without items keeps the shell's hint.
 
-Each key the tab takes logs one serial line before the redraw, for the QEMU tests: `deitrix: inv cat=1 row=0`, `open=knife`, `count=3`, `refused count=999`, `marked=1`, `back row=0`, `end row=0` at a list end, and `idle` for a key that changes nothing. LEFT or RIGHT that changes the tab logs no `inv` line.
+Each key the tab takes logs one serial line before the redraw, for the QEMU tests: `deitrix: inv cat=1 row=0`, `open=knife`, `count=3`, `refused count=999`, `marked=1`, `back row=0`, `end row=0` at a list end, and `idle` for a key that changes nothing. LEFT or RIGHT that the tab ignores logs no `inv` line.
 
 ### DATA
 
-`src/screens/data.c` has three sub-tabs: NOTES, TAPES and CLOCK. It holds the sub-tabs and NOTES. `data_tapes.c` holds TAPES and `data_clock.c` holds CLOCK. LEFT and RIGHT move between the sub-tabs at the top level. At NOTES, LEFT goes to the previous tab, and at CLOCK, RIGHT goes to the next. Leaving the tab closes an open note or the setter, and drops the TAPES result line and the CLOCK status line. The sub-tab and the list selections stay.
+`src/screens/data.c` has three sub-tabs: NOTES, TAPES and CLOCK. It holds the sub-tabs and NOTES. `data_tapes.c` holds TAPES and `data_clock.c` holds CLOCK. LEFT and RIGHT move between the sub-tabs at the top level. At NOTES LEFT, and at CLOCK RIGHT, does nothing. Leaving the tab closes an open note or the setter, and drops the TAPES result line and the CLOCK status line. The sub-tab and the list selections stay.
 
-SELECT, BACK and LEFT open, close, store or launch only on a fresh press. Their repeats do nothing, and a held LEFT does not change the sub-tab or the tab from a nested level. Opening or closing a note or the setter returns `DX_UI_LEVEL`, so the shell's held-key rule drops the repeats of that key until the next press. UP and DOWN act on every repeat in the lists, the note text and the setter fields.
+SELECT, BACK and LEFT open, close, store or launch only on a fresh step. Further detents of LEFT do not change the sub-tab from a nested level. Opening or closing a note or the setter returns `DX_UI_LEVEL`, so the shell's latch drops the further detents of that turn. UP and DOWN act on every detent in the lists, the note text and the setter fields.
 
 NOTES lists the notes the model loaded, in name order, by title. Ten rows fit. UP and DOWN move the selection. SELECT opens the note: its title, a faint rule, then the body in the text widget, 38 columns and 9 lines. UP and DOWN scroll it. A body over 128 wrapped lines ends with `[text cut]`. The body comes from `dx_content_note_body` into a 4 KiB buffer the screen owns. A read error shows "The note could not be read." under the title. BACK or LEFT returns to the list with the same note selected. RIGHT does nothing there. With no notes the list shows "No notes on the card.". When the folder could not be read it shows "The notes were not read." and the reason.
 
@@ -485,7 +500,7 @@ TAPES lists the holotapes from `dx_plat_holo_list`, the seam's `holo_enumerate`.
 SELECT runs the selected tape:
 
 1. A data tape is not run: the result line says "Data tapes cannot be started.". Pip-OS would refuse it with `-PIP_ENOEXEC`, and that answer for a data tape gives the same line.
-2. `dx_autosave_flush()` writes any change that is not on the card, so a tape that crashes the device loses nothing. This includes changes the autosave gave up on. When a write fails, the tape does not run and the result line says "Save failed. SELECT again runs it.". The radio keeps playing. The next fresh SELECT runs the tape even if the write fails again. Moving the selection or leaving the sub-tab or the tab drops that line and the second chance. A held SELECT's repeats never count. A card that cannot be written must not block every tape, and the user must know the changes are not safe first.
+2. `dx_autosave_flush()` writes any change that is not on the card, so a tape that crashes the device loses nothing. This includes changes the autosave gave up on. When a write fails, the tape does not run and the result line says "Save failed. SELECT again runs it.". The radio keeps playing. The next fresh SELECT runs the tape even if the write fails again. Moving the selection or leaving the sub-tab or the tab drops that line and the second chance. Only a fresh SELECT counts. A card that cannot be written must not block every tape, and the user must know the changes are not safe first.
 3. `dx_radio_stop()` stops the radio. Pip-OS stops the sound when a tape starts, so the service must not think it still plays. After the tape the radio stays off.
 4. `dx_plat_holo_launch(file, "")` runs the tape. The ROM waits inside the call.
 5. `dx_tapes_poll()` asks for the slot changes, the listing is read again and the whole frame redraws, since the back buffer holds what the tape drew.
@@ -495,7 +510,7 @@ The result line shows under the list until the selection moves or the sub-tab is
 
 CLOCK shows the time as `HH:MM:SS` in the stroke font at unit 6, the date and the weekday under it, and "The clock runs in UTC.". `src/model/data_time.c` computes the weekday and converts Unix seconds to fields and back for 2000 to 2099. Without a clock the page shows `--:--:--` and "No clock. SELECT sets the time.". The tick reads the clock every 250 ms and asks for a redraw only when the second changed. On NOTES and TAPES the tick returns 0.
 
-SELECT opens the setter: year, month, day, hour and minute in one row, the active field inverse. It starts from the clock, or from 2026-01-01 00:00 when there is no clock or its year is outside 2000 to 2099. UP and DOWN change the active field, repeats too. Each field wraps at its ends: year 2000 to 2099, month 1 to 12, day 1 to the month's length, hour 0 to 23, minute 0 to 59. A change of year or month clamps the day. RIGHT moves to the next field and LEFT to the previous one. On the first field a fresh LEFT cancels, like BACK; a held LEFT stops there. SELECT stores the time with 0 seconds through `dx_plat_set_time`, the seam's `set_time`. Pip-OS also writes the clock chip when one answered at boot. On success the setter closes and the page shows "Time set." with "Lost at power-off without a clock chip." in dim text under it. The ABI does not say whether a chip is present, so the second line is true either way. A failed chip write shows "The clock chip did not take the time." and keeps the setter open. The clock keeps the new time then, as Pip-OS documents.
+SELECT opens the setter: year, month, day, hour and minute in one row, the active field inverse. It starts from the clock, or from 2026-01-01 00:00 when there is no clock or its year is outside 2000 to 2099. UP and DOWN change the active field, further detents too. Each field wraps at its ends: year 2000 to 2099, month 1 to 12, day 1 to the month's length, hour 0 to 23, minute 0 to 59. A change of year or month clamps the day. RIGHT moves to the next field and LEFT to the previous one. On the first field a fresh LEFT cancels, like BACK; further detents of LEFT stop there. SELECT stores the time with 0 seconds through `dx_plat_set_time`, the seam's `set_time`. Pip-OS also writes the clock chip when one answered at boot. On success the setter closes and the page shows "Time set." with "Lost at power-off without a clock chip." in dim text under it. The ABI does not say whether a chip is present, so the second line is true either way. A failed chip write shows "The clock chip did not take the time." and keeps the setter open. The clock keeps the new time then, as Pip-OS documents.
 
 The tab logs one line when a frame shows another view, just before the present. A launch logs the file before the call and the result after it. A store logs the seconds and the result:
 
@@ -515,14 +530,14 @@ The CLOCK page logs once a second while the time runs. DATA writes no save. The 
 
 ### MAP
 
-`src/screens/map.c` shows the maps of MAP.INI, one sub-tab per map in file order: LOCAL, then WORLD. A card with one map has one sub-tab. LEFT and RIGHT move between them. At the first sub-tab LEFT goes to DATA, and at the last RIGHT goes to RADIO. No view of MAP changes state, so it writes no save. Nothing ticks: the screen redraws only after a key.
+`src/screens/map.c` shows the maps of MAP.INI, one sub-tab per map in file order: LOCAL, then WORLD. A card with one map has one sub-tab. LEFT and RIGHT move between them. At the first sub-tab LEFT, and at the last RIGHT, does nothing. No view of MAP changes state, so it writes no save. Nothing ticks: the screen redraws only after a key.
 
 - The map view draws the map's lines in dim, fitted into the pane between the sub-tab row and the status row with `dx_map_fit()`. The fit keeps the aspect ratio, centres the map and leaves a margin of 8 px. The pane is the clip rectangle while the map draws. Each place is a 5 px square in fg. The selected place is a reticle: a 9 px ring around a 3 px dot, with a 3 px tick out of each side. The map's title sits at the right of the sub-tab row in dim text. Under a faint rule, the status row shows the selected place's name at the left and its kind at the right in dim text. UP and DOWN cycle the places in file order and wrap at both ends. SELECT opens the detail. With no places the row says "No places on this map.", and UP, DOWN and SELECT deny. With one place UP and DOWN deny too. A map with places and no lines shows the places alone.
 - The detail shows the place's name in the title row, then four key rows: the kind, the position as the file gives it, the map's title and the place's number, such as "2 of 7". Under them a locator shows the whole map in a faint frame, the other places dim and the place as the reticle. Back or LEFT returns to the map with the same place selected. RIGHT does nothing and stays in the detail. UP, DOWN and SELECT deny.
 
 The format has no owner position and no unit, so the detail shows no distance. It has no note per place either.
 
-When MAP.INI is missing, ignored or holds no valid map, the body shows "No map on the card." and a dim reason, such as "MAP.INI missing", "MAP.INI line 4" or "MAP.INI holds no map.". The keys do nothing there, and LEFT and RIGHT change the tab.
+When MAP.INI is missing, ignored or holds no valid map, the body shows "No map on the card." and a dim reason, such as "MAP.INI missing", "MAP.INI line 4" or "MAP.INI holds no map.". The controls do nothing there. LEFT and RIGHT play no sound.
 
 Leaving the tab closes the detail. The sub-tab and each map's selected place stay.
 
@@ -554,10 +569,10 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 | Row | Key | Does |
 |---|---|---|
 | Station | SELECT | Starts it, or stops it when it plays. Starting one stops the station before |
-| Station | LEFT, RIGHT | Not handled: the shell changes the tab |
-| Volume | LEFT, RIGHT | The level goes to the next multiple of 10 down or up, within 0 to 100. Repeats too. At a limit a press plays the deny tone and the tab stays |
+| Station | LEFT, RIGHT | Not handled: nothing happens, with no sound |
+| Volume | LEFT, RIGHT | The level goes to the next multiple of 10 down or up, within 0 to 100, further detents too. At a limit a fresh step plays the deny tone |
 | Volume | SELECT | On ABI 1.6 or later, opens the sound levels. Before, does nothing |
-| UI sounds | SELECT, LEFT, RIGHT | Turns UI sounds on or off. A repeat does nothing and the tab stays |
+| UI sounds | SELECT, LEFT, RIGHT | Steps the UI sounds setting. A further detent does nothing |
 
 BACK does nothing on any row. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
 
@@ -576,10 +591,10 @@ The footer hints are in [Footer hints](#footer-hints).
 | Key | Does |
 |---|---|
 | UP, DOWN | Move one row. At an end the key is ignored, so a press plays the deny tone |
-| LEFT, RIGHT | The row's level to the next multiple of 5, within 0 to 100. Repeats too. One `dx_plat_level_set` per step, then the MOVE tone as the row's kind. The key returns `DX_UI_SOUNDED`, so the shell plays nothing more. At a limit, or when the set fails, a press plays the deny tone. They never close the view or change the tab |
-| SELECT, BACK | Close the view on a fresh press. A repeat does nothing. The test is `DX_UI_BACK`, not `dx_ui_is_back()`, since LEFT lowers a level here |
+| LEFT, RIGHT | The row's level to the next multiple of 5, within 0 to 100, further detents too. One `dx_plat_level_set` per step, then the MOVE tone as the row's kind. The key returns `DX_UI_SOUNDED`, so the shell plays nothing more. At a limit, or when the set fails, a fresh step plays the deny tone. They never close the view |
+| SELECT, BACK | Close the view on a fresh step. A further detent does nothing. The test is `DX_UI_BACK`, not `dx_ui_is_back()`, since LEFT lowers a level here |
 
-A dial turn changes the tab. The tab's `leave` closes the view, and `dx_radio_screen_reset()` does too. The values stay. After a close the cursor is on Volume.
+A move of the mode selector changes the tab. The tab's `leave` closes the view, and `dx_radio_screen_reset()` does too. The values stay. After a close the cursor is on Volume.
 
 Each key in the view logs one line: `deitrix: radio levels radio=40 sfx=100 recordings=50 games=30` at the open, `level row=2`, `level end row=3`, `level radio=45`, `level refused games=0`, `level failed sfx rc=-5`, `levels closed`, and `idle` for a key that changes nothing.
 
@@ -598,7 +613,7 @@ Culvert is a pipe-turning puzzle, a game tape of about 14 KiB. Its save `CULVERT
 | `logic.c`, `logic.h` | Pieces, the level generator, the flood fill, the solved test, the seed, the timer and the save record. Pure. |
 | `game.c`, `game.h` | The state machine: title, play, pause, solved, exit. Pure. |
 | `draw.c`, `draw.h` | The screens, through the drawing calls |
-| `input.c`, `input.h` | Maps one kernel event to the game's input: a button through a table of keys, a dial with its value. Any other event maps to nothing. Pure. |
+| `input.c`, `input.h` | Maps one kernel event to the game's input. A turn of the list knob is UP or DOWN, of the submenu wheel LEFT or RIGHT, once per detent and at most 8 times. A turn of the tuner is the game's dial event with its detents. The click of the push is SELECT and its long push BACK. Any other event maps to nothing. Pure. |
 | `main.c` | `pip_main()`, the event loop, the log lines, the sounds and the save calls |
 | `icon.pbm` | The 32x32 META icon, a pipe elbow |
 
@@ -631,6 +646,6 @@ The save is `CULVERT`, 30 bytes, little-endian:
 
 A record of another size, magic, version or class count, a bad CRC or a level of 0 is ignored, and the game starts fresh.
 
-Pip-OS empties the event queue when the tape starts. A SELECT still held from the launch then sends only repeats and its release. The game acts on a press, and only the arrows repeat, so the title waits for a fresh key.
+A push still down from the launch sends nothing more to the tape, as Pip-OS's input rules say. So the title waits for a fresh click.
 
 The tape logs one line per step on the serial console, after the frame is on screen: `culvert: title`, `culvert: level n= w= h= seed=`, `culvert: cursor x= y=`, `culvert: turn x= y= connected=`, `culvert: menu item=`, `culvert: pause`, `culvert: resume`, `culvert: solved level= moves=`, `culvert: done` when the message shows, `culvert: idle` for a key that changes nothing, and `culvert: exit rc=0`. It also logs `culvert: load rc=` and `culvert: save rc=`. Before the exit line, `culvert stats: grid draws= ms=` gives the number of full grid redraws and their total time from `ticks_ms`.

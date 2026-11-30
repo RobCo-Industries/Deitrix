@@ -64,8 +64,8 @@ void dx_data_log_reset(void)
     data.logged[0] = '\0';
 }
 
-/* A repeat that must not close the note: LEFT is handled so it cannot
- * change the tab; BACK is ignored, which plays no tone for a repeat. */
+/* A repeat that must not close the note: LEFT is handled; BACK is
+ * ignored, which plays no tone for a repeat. */
 static unsigned swallow(const dx_ui_event_t *ev)
 {
     return ev->type == DX_UI_PAGE_PREV ? DX_UI_HANDLED : DX_UI_IGNORED;
