@@ -427,10 +427,16 @@ def test_culvert_selector_moves_while_the_tape_runs(board, kernel_image, card, n
         controls.raw_mode(vm, 0)
         assert wait_count(vm, MODE_LINE, 2) == ["2", "0"], vm.serial
         # Each turn gives one more tape line while the tape runs, or the
-        # kill line once Pip-OS ended it.
+        # kill line once Pip-OS ended it. The kill can also come between
+        # two turns, so every look compares with the count from before
+        # the first turn.
+        kills = len(KILL_LINE.findall(vm.serial))
         killed = False
         for _ in range(40):
-            seen, kills = len(lines(vm)), len(KILL_LINE.findall(vm.serial))
+            if len(KILL_LINE.findall(vm.serial)) > kills:
+                killed = True
+                break
+            seen = len(lines(vm))
             controls.down(vm)
             deadline = time.monotonic() + TIMEOUT
             while len(lines(vm)) == seen and len(KILL_LINE.findall(vm.serial)) == kills:
