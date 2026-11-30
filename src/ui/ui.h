@@ -44,7 +44,7 @@ enum {
     DX_UI_DOWN,
     /*
      * The previous and the next sub-page. The submenu wheel sends them.
-     * When the screen ignores one, nothing happens.
+     * When the screen ignores a fresh one, the deny tone plays.
      */
     DX_UI_PAGE_PREV,
     DX_UI_PAGE_NEXT,
@@ -67,22 +67,30 @@ typedef struct dx_ui_event {
  * - The list knob's turn sends UP and DOWN, one per detent. Its click
  *   is SELECT, its long push BACK.
  * - The submenu wheel sends DX_UI_PAGE_PREV and DX_UI_PAGE_NEXT. At the
- *   top level of a tab they move between sub-tabs. When the screen
- *   ignores them, nothing happens. The shell ignores BACK too.
- * - In a detail view or any nested level, BACK and PAGE_PREV both mean
- *   "back one level". The screen handles them, and PAGE_NEXT too.
+ *   top level of a tab they move between sub-tabs, and wrap at the
+ *   ends. When the screen ignores a fresh one, the deny tone plays. The
+ *   shell ignores BACK too.
+ * - The wheel pages from every view. From a nested view it closes the
+ *   view and moves the sub-tab. Only BACK goes back one level.
  * - The mode selector sends the mode event. It never reaches a screen:
  *   the shell shows the tab at the selector's position.
  * - The tuner sends nothing yet.
  * A screen returns DX_UI_LEVEL with an event that opens or closes a
  * level; the shell then swallows the further detents of that turn
  * (ui/latch.h). A screen with levels tests dx_ui_is_back(), so the long
- * push, the QEMU console's Backspace and the wheel's turn back all work
- * the same.
+ * push and the QEMU console's Backspace work the same.
  */
 
-/* 1 for DX_UI_BACK and DX_UI_PAGE_PREV, further detents too, else 0. */
+/* 1 for DX_UI_BACK, further detents too, else 0. */
 int dx_ui_is_back(const dx_ui_event_t *ev);
+
+/*
+ * The direction of a list knob detent for a value: 1 for a detent
+ * clockwise, -1 for one back, 0 for any other event. Further detents
+ * count too. Clockwise is the next row in a list and the larger value in
+ * an editor, so an editor asks this and never names UP or DOWN.
+ */
+int dx_ui_turn(const dx_ui_event_t *ev);
 
 /*
  * The number of unit steps of a platform event, 0 for none, and in *out
@@ -229,8 +237,8 @@ void dx_ui_sound_block(int blocked);
 /*
  * The sound for an event's outcome: MOVE for a tab change, SELECT or
  * BACK when the screen handled one, MOVE when it handled another key
- * and asked for a redraw, DENY when it ignored UP, DOWN, SELECT or BACK
- * on a fresh press, else none.
+ * and asked for a redraw, DENY when it ignored UP, DOWN, SELECT, BACK,
+ * PAGE_PREV or PAGE_NEXT on a fresh press, else none.
  */
 int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed);
 

@@ -25,24 +25,25 @@
 
 /* The hints of docs/ARCHITECTURE.md's table, the shell's own last. */
 static const char *const table[] = {
-    "LEFT/RIGHT: page",
-    "UP/DOWN: move",
-    "UP/DOWN: move  SELECT: open",
-    "UP/DOWN: +/-  SELECT: mark  BACK: list",
-    "UP/DOWN: scroll  BACK: list",
-    "BACK: list",
-    "UP/DOWN: move  SELECT: run tape",
-    "SELECT: set time",
-    "UP/DOWN: set  SELECT: ok  BACK: cancel",
-    "UP/DOWN: place  SELECT: open",
-    "SELECT: open",
-    "BACK: map",
-    "UP/DOWN: move  SELECT: play",
-    "UP/DOWN: move  SELECT: stop",
-    "UP/DOWN: move  LEFT/RIGHT: volume",
-    "UP/DOWN: move  SELECT: sound on/off",
-    "LEFT/RIGHT: volume  SELECT: levels",
-    "LEFT/RIGHT: level  SELECT: done",
+    "WHEEL: page",
+    "TURN: move",
+    "TURN: move  PUSH: open",
+    "TURN: +/-  PUSH: mark  HOLD: list",
+    "TURN: scroll  HOLD: list",
+    "HOLD: list",
+    "TURN: move  PUSH: run tape",
+    "PUSH: set time",
+    "TURN: set  PUSH: next  HOLD: back",
+    "TURN: set  PUSH: store  HOLD: back",
+    "TURN: place  PUSH: open",
+    "PUSH: open",
+    "HOLD: map",
+    "TURN: move  PUSH: play",
+    "TURN: move  PUSH: stop",
+    "TURN: move  WHEEL: volume",
+    "TURN: move  PUSH: sound on/off",
+    "WHEEL: volume  PUSH: levels",
+    "WHEEL: level  PUSH: done",
     DX_FRAME_HINT,
 };
 #define TABLE_N ((int)(sizeof(table) / sizeof(table[0])))
@@ -50,9 +51,12 @@ static const char *const table[] = {
 static int seen[TABLE_N];
 static char unknown[64];
 
-/* The keys in their order: movement, then SELECT, then BACK, then the
- * shell's MODE. */
-static const char *const keys[] = { "UP/DOWN", "LEFT/RIGHT", "SELECT", "BACK", "MODE" };
+/* The keys in their order: the list knob's turn, the submenu wheel and
+ * the tuner, then the knob's push, then its long push, then the shell's
+ * MODE, always last. */
+static const char *const keys[] = { "TURN", "WHEEL", "TUNER", "PUSH", "HOLD", "MODE" };
+#define KEYS_N ((int)(sizeof(keys) / sizeof(keys[0])))
+#define KEY_MODE (KEYS_N - 1)
 
 static int action_ok(const char *a, size_t n)
 {
@@ -86,7 +90,7 @@ static int style_ok(const char *h, int own)
         int k;
         int found = -1;
 
-        for (k = 0; k < (int)(sizeof(keys) / sizeof(keys[0])); k++) {
+        for (k = 0; k < KEYS_N; k++) {
             size_t kl = strlen(keys[k]);
 
             if (n > kl + 2 && strncmp(p, keys[k], kl) == 0 && p[kl] == ':' && p[kl + 1] == ' ') {
@@ -96,7 +100,7 @@ static int style_ok(const char *h, int own)
                 }
             }
         }
-        if (found <= last || (own && found == 4)) {
+        if (found <= last || (own && found == KEY_MODE)) {
             return 0;
         }
         last = found;
@@ -231,6 +235,34 @@ static int radio_levels(void)
     return ok;
 }
 
+/* The walks seldom push four times in a row with no wheel event: open
+ * the clock setter on DATA's CLOCK, push to the minute, read the hint. */
+static int clock_minute(void)
+{
+    static const int keys_in[] = { DX_UI_PAGE_NEXT, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_SELECT,
+                                   DX_UI_SELECT, DX_UI_SELECT, DX_UI_SELECT };
+    dx_app_t app;
+    int i, ok;
+
+    dx_content_load();
+    reset_screens();
+    if (dx_app_init(&app, dx_rom_screens, dx_rom_screen_count) != 0) {
+        return 0;
+    }
+    dx_app_set_tab(&app, 2);
+    fake_clear_draws();
+    dx_app_step(&app);
+    for (i = 0; i < (int)(sizeof(keys_in) / sizeof(keys_in[0])); i++) {
+        dx_ui_event_t ev = { keys_in[i], 0, 0 };
+
+        dx_app_route(&app, &ev);
+        dx_app_step(&app);
+    }
+    ok = dx_data_clock_nested() && check_hint(&app);
+    reset_screens();
+    return ok;
+}
+
 static const char ITEMS_EMPTY_CAT[] =
     "version = 1\n[categories]\ntools = TOOLS\nspare = SPARE\n"
     "[item.knife]\nname = Folding knife\ncat = tools\n";
@@ -267,9 +299,11 @@ TEST(every_hint_follows_the_style)
     CHECK(walk(3u, 4000));
     CHECK_STR(unknown, "");
     /* The walks saw the Volume row's hint of a Pip-OS before 1.6. */
-    CHECK(seen[14]);
-    CHECK(!seen[16] && !seen[17]);
+    CHECK(seen[15]);
+    CHECK(!seen[17] && !seen[18]);
     CHECK(radio_levels());
+    CHECK_STR(unknown, "");
+    CHECK(clock_minute());
     CHECK_STR(unknown, "");
     for (i = 0; i < TABLE_N; i++) {
         if (!seen[i]) {
@@ -283,15 +317,23 @@ TEST(every_hint_follows_the_style)
 
 TEST(the_rules_refuse_a_bad_hint)
 {
-    CHECK(style_ok("UP/DOWN: move  SELECT: open", 1));
-    CHECK(!style_ok("UP/DOWN: move   SELECT: open", 1));    /* three spaces */
-    CHECK(!style_ok("SELECT: open  UP/DOWN: move", 1));     /* order */
-    CHECK(!style_ok("UP/DN: move", 1));                     /* key name */
-    CHECK(!style_ok("UP/DOWN: move  MODE: tab", 1));        /* a screen names the tab */
+    CHECK(style_ok("TURN: move  PUSH: open", 1));
+    CHECK(style_ok("TURN: move  TUNER: tune  PUSH: play", 1)); /* all three in order */
+    CHECK(style_ok("TURN: +/-  PUSH: mark  HOLD: list", 1));
+    CHECK(!style_ok("TURN: move   PUSH: open", 1));        /* three spaces */
+    CHECK(!style_ok("PUSH: open  TURN: move", 1));         /* order */
+    CHECK(!style_ok("HOLD: list  PUSH: open", 1));         /* order */
+    CHECK(!style_ok("TUNER: tune  WHEEL: page", 1));       /* order */
+    CHECK(!style_ok("TRN: move", 1));                      /* key name */
+    CHECK(!style_ok("UP/DOWN: move", 1));                  /* an old key */
+    CHECK(!style_ok("LEFT/RIGHT: page", 1));               /* an old key */
+    CHECK(!style_ok("SELECT: open", 1));                   /* an old key */
+    CHECK(!style_ok("BACK: list", 1));                     /* an old key */
+    CHECK(!style_ok("TURN: move  MODE: tab", 1));          /* a screen names the tab */
     CHECK(style_ok(DX_FRAME_HINT, 0));
-    CHECK(!style_ok("UP/DOWN: place  SELECT: open  RIGHT: map", 1)); /* RIGHT alone */
-    CHECK(!style_ok("UP/DOWN: move  SELECT: open  BACK: back to it", 1)); /* 39 */
-    CHECK(!style_ok("BACK", 1));                            /* no action */
+    CHECK(!style_ok("TURN: place  PUSH: open  WHEELS: map", 1)); /* a longer key */
+    CHECK(!style_ok("TURN: move  PUSH: open  HOLD: back home", 1)); /* 39 */
+    CHECK(!style_ok("HOLD", 1));                           /* no action */
 }
 
 TEST(zz_no_leaks)

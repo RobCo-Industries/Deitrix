@@ -2,9 +2,8 @@
  * The rule of a turn of several detents, one for every tab. A fresh
  * step that changes the level (a screen opens or closes a nested view)
  * latches its event. The further detents of that turn are then
- * swallowed until the next fresh event, so a turn back of the submenu
- * wheel that closed a view does not go on to change the sub-tab. The
- * shell applies it in dx_app_route(), so no screen has to. Further
+ * swallowed until the next fresh event, so a held key that opened or
+ * closed a view does not go on to act in the next view. The shell applies it in dx_app_route(), so no screen has to. Further
  * detents that do not follow a level change still reach the screen: UP
  * and DOWN in lists and text, and value changes.
  */

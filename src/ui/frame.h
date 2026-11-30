@@ -10,15 +10,22 @@
 /*
  * The footer hints follow one style, checked by tests/host/test_hints.c
  * and listed in docs/ARCHITECTURE.md: "KEY: action" groups two spaces
- * apart, the keys UP/DOWN, LEFT/RIGHT, SELECT, BACK and DIAL, movement
- * first, then SELECT, then BACK, at most DX_HINT_MAX characters. A
- * screen's hint never names the tab change: the header shows the tabs.
- * DX_FRAME_HINT is the shell's own, for a state with no key of its own.
+ * apart, at most DX_HINT_MAX characters. The keys name the controls of
+ * the device, in this order inside a hint:
+ *   TURN   a turn of the list knob
+ *   WHEEL  the submenu wheel
+ *   TUNER  the radio tuner
+ *   PUSH   the click of the list knob
+ *   HOLD   the long push of the list knob
+ *   MODE   the mode selector, named by the shell's own hint only
+ * A screen's hint never names the tab change: the header shows the tabs.
+ * DX_FRAME_HINT is the shell's own, for a state with no control of its
+ * own.
  */
 #define DX_HINT_MAX   38
 #define DX_FRAME_HINT "MODE: change tab"
 /* A top level whose only keys move between sub-tabs. */
-#define DX_HINT_PAGE  "LEFT/RIGHT: page"
+#define DX_HINT_PAGE  "WHEEL: page"
 
 /* The body area between the header and the footer rules. */
 dx_rect_t dx_frame_body(void);

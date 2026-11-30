@@ -16,7 +16,7 @@ those values from the "about" line instead.
 import re
 import time
 
-from test_deitrix import TAB_LINE, boot_rom, golden, tabs, wait_ready, wait_tabs
+from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
 from pipos_testing import TIMEOUT, no_exception, screenshot, script
 from conftest import serial_line
@@ -136,9 +136,13 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         golden(img.crop(ABOUT_TOP), "stat_about_top")
         golden(img.crop(ABOUT_BOTTOM), "stat_about_bottom")
 
-        # RIGHT on the last sub-tab does nothing.
+        # RIGHT on the last sub-tab wraps to STATUS, LEFT back to ABOUT.
+        before = count(vm, STATUS)
         controls.page_next(vm)
-        quiet(vm, TAB_LINE)
+        wait_count(vm, STATUS, before + 1)
+        n = count(vm, ABOUT)
+        controls.page_prev(vm)
+        wait_count(vm, ABOUT, n + 1)
         assert tabs(vm) == [], vm.serial
         # To INV and back on STAT: ABOUT stays.
         controls.to_tab(vm, "INV")
@@ -156,9 +160,10 @@ def test_stat_walk(board, kernel_image, card, tmp_path, need_mtools):
         controls.page_prev(vm)
         wait_count(vm, STATUS, before + 1)
         golden(settled(vm, tmp_path), "stat")
-        # LEFT on the first sub-tab does nothing.
+        # LEFT on the first sub-tab wraps to ABOUT.
+        n = count(vm, ABOUT)
         controls.page_prev(vm)
-        quiet(vm, TAB_LINE)
+        wait_count(vm, ABOUT, n + 1)
         assert tabs(vm) == ["INV", "STAT"], vm.serial
         no_exception(vm)
 

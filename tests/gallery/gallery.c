@@ -102,7 +102,8 @@ static void list_enter(void *st)
     }
 }
 
-/* One level down: the detail of a row. BACK or LEFT goes back up. */
+/* One level down: the detail of a row. BACK goes back up. The wheel is
+ * ignored: LIST has no pages, so the shell plays the deny tone. */
 static unsigned detail_event(const dx_ui_event_t *ev)
 {
     if (dx_ui_is_back(ev)) {
@@ -111,8 +112,7 @@ static unsigned detail_event(const dx_ui_event_t *ev)
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     log2("detail", detail, "", -1);
-    /* RIGHT stays inside the level. */
-    return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
+    return DX_UI_IGNORED;
 }
 
 static unsigned list_event(void *st, const dx_ui_event_t *ev)
@@ -181,7 +181,7 @@ static void list_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
 static const char *list_hint(void *st)
 {
     (void)st;
-    return detail >= 0 ? "BACK/LEFT: back to the list" : "UP/DOWN: select  SELECT: open";
+    return detail >= 0 ? "HOLD: list" : "TURN: move  PUSH: open";
 }
 
 static const dx_screen_t s_list = {
@@ -237,7 +237,7 @@ static void text_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
 static const char *text_hint(void *st)
 {
     (void)st;
-    return "UP/DOWN: scroll";
+    return "TURN: scroll";
 }
 
 static const dx_screen_t s_text = {
@@ -395,9 +395,9 @@ static void tabs_draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
     }
     ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 12, sub_text[subs.active], ctx->theme.fg,
                    DX_COLOR_NONE, 1);
-    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 44, "LEFT and RIGHT change the page.",
+    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 44, "The wheel changes the page.",
                    ctx->theme.dim, DX_COLOR_NONE, 1);
-    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 60, "They stop at the first and the last.",
+    ctx->gfx->text(area.x + 4, area.y + DX_SUBTABS_H + 60, "After the last comes the first.",
                    ctx->theme.dim, DX_COLOR_NONE, 1);
 }
 

@@ -20,10 +20,13 @@ void dx_subtabs_init(dx_subtabs_t *st, const char *const *labels, int count)
 
 unsigned dx_subtabs_event(dx_subtabs_t *st, const dx_ui_event_t *ev)
 {
-    if (ev->type == DX_UI_PAGE_PREV && st->active > 0) {
-        st->active--;
-    } else if (ev->type == DX_UI_PAGE_NEXT && st->active < st->count - 1) {
-        st->active++;
+    if (st->count < 2) {
+        return DX_UI_IGNORED;
+    }
+    if (ev->type == DX_UI_PAGE_PREV) {
+        st->active = st->active > 0 ? st->active - 1 : st->count - 1;
+    } else if (ev->type == DX_UI_PAGE_NEXT) {
+        st->active = st->active < st->count - 1 ? st->active + 1 : 0;
     } else {
         return DX_UI_IGNORED;
     }

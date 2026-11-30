@@ -85,7 +85,18 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
 
 int dx_ui_is_back(const dx_ui_event_t *ev)
 {
-    return ev->type == DX_UI_BACK || ev->type == DX_UI_PAGE_PREV;
+    return ev->type == DX_UI_BACK;
+}
+
+int dx_ui_turn(const dx_ui_event_t *ev)
+{
+    if (ev->type == DX_UI_DOWN) {
+        return 1;
+    }
+    if (ev->type == DX_UI_UP) {
+        return -1;
+    }
+    return 0;
 }
 
 int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed)
@@ -110,6 +121,8 @@ int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed)
     case DX_UI_DOWN:
     case DX_UI_SELECT:
     case DX_UI_BACK:
+    case DX_UI_PAGE_PREV:
+    case DX_UI_PAGE_NEXT:
         return DX_SND_DENY;
     default:
         return DX_SND_NONE;

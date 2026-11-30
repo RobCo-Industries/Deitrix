@@ -163,7 +163,7 @@ TEST(first_view_draw_list)
               "text 12 194 \"UI sounds\" dim none s1\n"
               "text 300 194 \"On\" fg none s1\n");
     CHECK(inside_body());
-    check_hint("UP/DOWN: move  SELECT: play");
+    check_hint("TURN: move  PUSH: play");
     /* Off at start: no line until what is shown changes. */
     CHECK_STR(fake.log, "");
 }
@@ -200,14 +200,14 @@ TEST(start_stop_and_switch)
               "text 12 194 \"UI sounds\" dim none s1\n"
               "text 300 194 \"On\" fg none s1\n");
     CHECK(inside_body());
-    check_hint("UP/DOWN: move  SELECT: stop");
+    check_hint("TURN: move  PUSH: stop");
     /* A held SELECT does nothing more. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_IGNORED);
     CHECK_INT(fake.seq_count, 1);
     /* Another station switches: the tune stops, the stream starts. */
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
     CHECK_STR(last_log(), "deitrix: radio row=1");
-    check_hint("UP/DOWN: move  SELECT: play");
+    check_hint("TURN: move  PUSH: play");
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: radio station=2");
     CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
@@ -319,7 +319,7 @@ TEST(block_follows_the_track_and_its_wrap)
     CHECK(fake_find_text("ON AIR") == NULL);
     CHECK(strstr(fake.log, "deitrix: radio shows Playing Once\n"
                            "deitrix: radio shows Off\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: play") != NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: play") != NULL);
 }
 
 TEST(station_with_nothing_to_play)
@@ -339,7 +339,7 @@ TEST(station_with_nothing_to_play)
     CHECK(!has_text("ON AIR"));
     CHECK(inside_body());
     CHECK_STR(last_log(), "deitrix: radio shows Cannot play Gone");
-    check_hint("UP/DOWN: move  SELECT: play");
+    check_hint("TURN: move  PUSH: play");
     /* A file that breaks while it streams says the same. */
     key(DX_UI_UP);
     key(DX_UI_UP);
@@ -377,7 +377,7 @@ TEST(volume_to_both_limits)
         key(DX_UI_DOWN);
     }
     CHECK_STR(last_log(), "deitrix: radio row=4");
-    check_hint("UP/DOWN: move  LEFT/RIGHT: volume");
+    check_hint("TURN: move  WHEEL: volume");
     draw();
     /* The row is inverse, the station list has no selection. */
     CHECK(strstr(fake.draws, "text 12 28 \"Morning\" fg none s1\n") != NULL);
@@ -474,7 +474,7 @@ TEST(ui_sounds_toggle)
     }
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: radio end row=5");
-    check_hint("UP/DOWN: move  SELECT: sound on/off");
+    check_hint("TURN: move  PUSH: sound on/off");
     changes = set->changes;
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: radio sound=0");
@@ -544,7 +544,7 @@ TEST(ui_sounds_step_once_per_detent)
     CHECK_INT(app.tab, TAB_RADIO);
 }
 
-TEST(page_keys_on_a_station_do_nothing)
+TEST(page_keys_on_a_station_deny)
 {
     dx_app_t app;
 
@@ -557,12 +557,21 @@ TEST(page_keys_on_a_station_do_nothing)
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
-    steps(&app, fake_tap(FAKE_PAGE_NEXT));
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(strstr(fake.log, "tab=") == NULL);
-    steps(&app, fake_tap(FAKE_PAGE_PREV));
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(strstr(fake.log, "tab=") == NULL);
+    /* Through the shell each fresh tap plays one deny tone. */
+    {
+        int tones = fake.tone_count;
+
+        steps(&app, fake_tap(FAKE_PAGE_NEXT));
+        CHECK_INT(app.tab, TAB_RADIO);
+        CHECK(strstr(fake.log, "tab=") == NULL);
+        CHECK_INT(fake.tone_count, tones + 1);
+        CHECK_INT(fake.tones[tones][0], 180);
+        steps(&app, fake_tap(FAKE_PAGE_PREV));
+        CHECK_INT(app.tab, TAB_RADIO);
+        CHECK(strstr(fake.log, "tab=") == NULL);
+        CHECK_INT(fake.tone_count, tones + 2);
+        CHECK_INT(fake.tones[tones + 1][0], 180);
+    }
     /* On a setting: the tab stays. */
     dx_radio_screen_reset();
     dx_settings_set_station(dx_content_settings(), 4);
@@ -628,7 +637,7 @@ TEST(no_file)
     CHECK(has_text("Radio off."));
     CHECK(inside_body());
     /* The cursor starts on the volume; the settings still work. */
-    check_hint("UP/DOWN: move  LEFT/RIGHT: volume");
+    check_hint("TURN: move  WHEEL: volume");
     CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: radio end row=0");
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
@@ -778,7 +787,7 @@ TEST(tuner_on_full_starts_late_and_stops)
     CHECK_INT(fake.seq_count, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
     CHECK_INT(dx_radio_current(), 0);
-    check_hint("UP/DOWN: move  SELECT: stop");
+    check_hint("TURN: move  PUSH: stop");
     /* UI sounds stay blocked while it tunes. */
     dx_ui_sound(DX_SND_MOVE);
     CHECK_INT(fake.tone_count, 0);
@@ -875,7 +884,7 @@ TEST(tuner_failed_delayed_start)
     CHECK(flags & DX_UI_DIRTY);
     draw();
     CHECK_STR(last_log(), "deitrix: radio shows Cannot play Hearth");
-    check_hint("UP/DOWN: move  SELECT: play");
+    check_hint("TURN: move  PUSH: play");
     /* UI sounds play again. */
     clear_sounds();
     dx_ui_sound(DX_SND_MOVE);

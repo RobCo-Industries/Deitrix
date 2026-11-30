@@ -148,14 +148,30 @@ TEST(first_view_draw_list)
               "line 0 193 319 193 faint\n"
               "text 12 197 \"2 entries, 1.5 kg\" dim none s1\n");
     CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
 }
 
 TEST(categories_and_empty_category)
 {
     load(SMALL);
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
-    CHECK_STR(fake.log, "");
+    /* LEFT at the first category lands on the last: EMPTY. */
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_STR(last_log(), "deitrix: inv cat=2 row=0");
+    draw();
+    CHECK(has_text("Nothing here."));
+    CHECK(!has_text("0 entries"));
+    CHECK(inside_body());
+    CHECK_STR(inv->hint(inv->st), "WHEEL: page");
+    /* Nothing to open, nothing to move. */
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
+    CHECK_STR(last_log(), "deitrix: inv idle");
+    /* RIGHT at the last category lands on the first: TOOLS. */
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+    CHECK_STR(fake.log, "deitrix: inv cat=2 row=0\ndeitrix: inv idle\n"
+                        "deitrix: inv end row=0\ndeitrix: inv idle\ndeitrix: inv cat=0 row=0\n");
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=1 row=0");
     draw();
@@ -166,23 +182,22 @@ TEST(categories_and_empty_category)
               "text 12 48 \"Rye bread\" bg dim s1\n"
               "line 0 193 319 193 faint\n"
               "text 12 197 \"1 entry\" dim none s1\n");
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    draw();
-    CHECK(has_text("Nothing here."));
-    CHECK(!has_text("0 entries"));
-    CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "LEFT/RIGHT: page");
-    /* Nothing to open, nothing to move. */
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: inv idle");
-    CHECK_STR(fake.log, "deitrix: inv cat=1 row=0\ndeitrix: inv cat=2 row=0\n"
-                        "deitrix: inv idle\ndeitrix: inv end row=0\ndeitrix: inv idle\n");
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+}
+
+/* One category: the wheel does nothing, and no hint names it. */
+TEST(one_category_ignores_the_wheel)
+{
+    load("version = 1\n[categories]\ntools = TOOLS\n"
+         "[item.knife]\nname = Folding knife\ncat = tools\ncount = 1\n");
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
+    CHECK_STR(fake.log, "");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
+    /* One empty category: the shell's hint. */
+    load("version = 1\n[categories]\nempty = EMPTY\n");
+    CHECK(inv->hint(inv->st) == NULL);
 }
 
 TEST(list_moves_and_ends)
@@ -222,7 +237,7 @@ TEST(detail_view)
               "text 84 96 \"No\" fg none s1\n"
               "text 4 120 \"A small knife with a wooden handle.\" dim none s1\n");
     CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: +/-  SELECT: mark  BACK: list");
+    CHECK_STR(inv->hint(inv->st), "TURN: +/-  PUSH: mark  HOLD: list");
     /* An item without weight or note: no Weight row, no note. */
     CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
@@ -242,33 +257,33 @@ TEST(count_to_both_limits)
     load(SMALL);
     key(DX_UI_SELECT);
     changes = it->changes;
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: inv count=0");
     CHECK_INT(it->changes, changes + 1);
     /* At 0: refused, press and repeat, and no change counted. */
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
     CHECK_STR(last_log(), "deitrix: inv refused count=0");
-    CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_IGNORED);
+    CHECK_INT(send(DX_UI_UP, 1), DX_UI_IGNORED);
     CHECK_INT(it->changes, changes + 1);
     /* A press then repeats: one step per event, up to 999. */
-    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
     for (i = 2; i <= 999; i++) {
-        fake.log[0] = '\0';
-        CHECK_INT(send(DX_UI_UP, 1), DX_UI_HANDLED | DX_UI_DIRTY);
-        CHECK_INT(it->items[0].count, i);
-    }
-    CHECK_STR(last_log(), "deitrix: inv count=999");
-    CHECK_INT(it->changes, changes + 1000);
-    CHECK_INT(send(DX_UI_UP, 1), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: inv refused count=999");
-    CHECK_INT(it->changes, changes + 1000);
-    for (i = 998; i >= 0; i--) {
         fake.log[0] = '\0';
         CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_HANDLED | DX_UI_DIRTY);
         CHECK_INT(it->items[0].count, i);
     }
+    CHECK_STR(last_log(), "deitrix: inv count=999");
+    CHECK_INT(it->changes, changes + 1000);
     CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
+    CHECK_STR(last_log(), "deitrix: inv refused count=999");
+    CHECK_INT(it->changes, changes + 1000);
+    for (i = 998; i >= 0; i--) {
+        fake.log[0] = '\0';
+        CHECK_INT(send(DX_UI_UP, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+        CHECK_INT(it->items[0].count, i);
+    }
+    CHECK_INT(send(DX_UI_UP, 1), DX_UI_IGNORED);
     CHECK_INT(it->items[0].count, 0);
 }
 
@@ -290,13 +305,13 @@ TEST(mark_back_and_summary)
     CHECK_INT(it->items[1].marked, 1);
     draw();
     CHECK(has_text("Yes"));
-    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY);
-    /* RIGHT is handled and changes nothing. */
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: inv idle");
-    /* LEFT goes back, with the same row selected. */
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
-    CHECK_STR(last_log(), "deitrix: inv back row=1");
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
+    /* The wheel closes the detail and pages: RIGHT to FOOD. */
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_STR(last_log(), "deitrix: inv cat=1 row=0");
+    /* LEFT goes back to TOOLS, with the same row selected. */
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(last_log(), "deitrix: inv cat=0 row=1");
     draw();
     /* The row shows the mark and the new count; the weight stays. */
     CHECK(strstr(fake.draws, "rect 0 64 320 16 fg fill\n"
@@ -350,19 +365,17 @@ TEST(shell_routing_and_leave)
     dx_app_set_tab(&app, TAB_INV);
     n = fake_tap(FAKE_DOWN);
     n += fake_tap(FAKE_SELECT);
-    n += fake_tap(FAKE_PAGE_NEXT); /* stays in the detail */
-    n += fake_tap(FAKE_UP);
+    n += fake_tap(FAKE_DOWN);
     steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);
-    CHECK(strstr(fake.log, "deitrix: inv open=rope\ndeitrix: inv idle\n"
-                           "deitrix: inv count=21\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") != NULL);
+    CHECK(strstr(fake.log, "deitrix: inv open=rope\ndeitrix: inv count=21\n") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") != NULL);
     /* A refused press denies with a tone; a refused repeat is silent. */
     dx_items_set_count(dx_content_items(), 1, 999);
     tones = fake.tone_count;
-    steps(&app, fake_tap(FAKE_UP));
+    steps(&app, fake_tap(FAKE_DOWN));
     CHECK_INT(fake.tone_count, tones + 1);
-    route(&app, DX_UI_UP, 1);
+    route(&app, DX_UI_DOWN, 1);
     CHECK_INT(fake.tone_count, tones + 1);
     /* A tab move leaves from the detail; the way back shows the list at
      * the same category and row. */
@@ -372,14 +385,14 @@ TEST(shell_routing_and_leave)
     steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: open") != NULL);
     CHECK(fake_find_text("999 m") != NULL);
     CHECK_INT(fake_find_text("Rope")->bg, fake.theme.fg);
-    /* LEFT at the first category does nothing. */
+    /* LEFT at the first category lands on the last. */
     fake.log[0] = '\0';
     steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, TAB_INV);
-    CHECK_STR(fake.log, "");
+    CHECK_STR(fake.log, "deitrix: inv cat=2 row=0\n");
 }
 
 TEST(mode_event_leaves_from_the_detail)
@@ -390,7 +403,7 @@ TEST(mode_event_leaves_from_the_detail)
     CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
     dx_app_set_tab(&app, TAB_INV);
     steps(&app, fake_tap(FAKE_DOWN) + fake_tap(FAKE_SELECT) + 1);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") != NULL);
     /* The selector moves away and back, one step each. */
     steps(&app, fake_mode(TAB_INV + 1));
     steps(&app, fake_mode(TAB_INV));
@@ -398,8 +411,8 @@ TEST(mode_event_leaves_from_the_detail)
     dx_app_step(&app);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") == NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: open") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") == NULL);
 }
 
 /* Six words of 20 letters: 125 characters, one word per line. */
@@ -479,49 +492,46 @@ TEST(limits_stay_inside_the_body)
         }
         draw();
         CHECK(inside_body());
-        key(DX_UI_PAGE_NEXT);
+        if (cat < 4) {
+            key(DX_UI_PAGE_NEXT); /* past the last it would wrap */
+        }
     }
     /* The last category, UVWXY, holds two items. */
     CHECK_STR(last_log(), "deitrix: inv end row=1");
 }
 
 /* The held-key rule through the shell: a held SELECT opens the detail
- * once, a held LEFT or BACK closes it once, and the category and the
- * tab stay. */
+ * once, a held BACK closes it once, and the category and the tab stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const int backs[2] = { DX_UI_PAGE_PREV, DX_UI_BACK };
     dx_app_t app;
-    int i;
 
-    for (i = 0; i < 2; i++) {
-        load(SMALL);
-        CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
-        dx_app_set_tab(&app, TAB_INV);
-        dx_app_step(&app);
-        steps(&app, fake_tap(FAKE_PAGE_NEXT));
-        fake.log[0] = '\0';
-        held(&app, DX_UI_SELECT, 12);
-        CHECK_STR(fake.log, "deitrix: inv open=bread\n");
-        fake.log[0] = '\0';
-        held(&app, backs[i], 12);
-        CHECK_INT(app.tab, TAB_INV);
-        CHECK_STR(fake.log, "deitrix: inv back row=0\n");
-        CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
-        /* The next fresh press acts again: FOOD to TOOLS. */
-        steps(&app, fake_tap(FAKE_PAGE_PREV));
-        CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
-        CHECK_INT(app.tab, TAB_INV);
-    }
+    load(SMALL);
+    CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(&app, TAB_INV);
+    dx_app_step(&app);
+    steps(&app, fake_tap(FAKE_PAGE_NEXT));
+    fake.log[0] = '\0';
+    held(&app, DX_UI_SELECT, 12);
+    CHECK_STR(fake.log, "deitrix: inv open=bread\n");
+    fake.log[0] = '\0';
+    held(&app, DX_UI_BACK, 12);
+    CHECK_INT(app.tab, TAB_INV);
+    CHECK_STR(fake.log, "deitrix: inv back row=0\n");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
+    /* The next fresh press acts again: FOOD to TOOLS. */
+    steps(&app, fake_tap(FAKE_PAGE_PREV));
+    CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+    CHECK_INT(app.tab, TAB_INV);
 }
 
-/* A turn of three detents back on the submenu wheel: the first closes
- * the detail, the two further ones are swallowed, so the category
- * stays. */
-TEST(wheel_turn_closes_the_detail_once)
+/* A turn of two detents back on the submenu wheel from the detail: each
+ * detent pages, so the first closes the detail and moves to TOOLS, and
+ * the second, with the wrap, to EMPTY. */
+TEST(wheel_turn_closes_the_detail_and_pages)
 {
     dx_app_t app;
-    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, -3 };
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, -2 };
 
     load(SMALL);
     CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
@@ -531,10 +541,59 @@ TEST(wheel_turn_closes_the_detail_once)
     CHECK_STR(last_log(), "deitrix: inv open=bread");
     fake.log[0] = '\0';
     dx_app_input(&app, &ev);
-    CHECK_STR(fake.log, "deitrix: inv back row=0\n");
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(fake.log, "deitrix: inv cat=0 row=0\ndeitrix: inv cat=2 row=0\n");
+    CHECK_STR(inv->hint(inv->st), "WHEEL: page");
     CHECK_INT(app.tab, TAB_INV);
-    /* Still FOOD: the next fresh turn back goes to TOOLS. */
-    steps(&app, fake_tap(FAKE_PAGE_PREV));
-    CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+}
+
+/* Clockwise adds one, a turn back takes one, every detent counts. */
+TEST(clockwise_adds_in_the_detail)
+{
+    dx_app_t app;
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_LIST, 3 };
+
+    load(SMALL);
+    key(DX_UI_SELECT);
+    CHECK_STR(last_log(), "deitrix: inv open=knife");
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: inv count=2");
+    CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: inv count=3");
+    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: inv count=2");
+    /* A turn of three detents through the shell. */
+    CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(&app, TAB_INV);
+    dx_app_step(&app);
+    dx_app_input(&app, &ev);
+    CHECK_INT(dx_content_items()->items[0].count, 5);
+}
+
+/* One category: the wheel has nowhere to page, so the detail stays and
+ * each fresh detent plays the deny tone. */
+TEST(the_only_category_keeps_its_detail)
+{
+    dx_app_t app;
+    int tones;
+
+    load("version = 1\n[categories]\ntools = TOOLS\n"
+         "[item.knife]\nname = Folding knife\ncat = tools\ncount = 1\n");
+    CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(&app, TAB_INV);
+    dx_app_step(&app);
+    steps(&app, fake_tap(FAKE_SELECT));
+    CHECK_STR(last_log(), "deitrix: inv open=knife");
+    fake.log[0] = '\0';
+    tones = fake.tone_count;
+    route(&app, DX_UI_PAGE_NEXT, 0);
+    route(&app, DX_UI_PAGE_PREV, 0);
+    CHECK_STR(inv->hint(inv->st), "TURN: +/-  PUSH: mark  HOLD: list");
+    CHECK_STR(fake.log, "");
+    CHECK_INT(fake.tone_count, tones + 2);
+    CHECK_INT(fake.tones[tones][0], 180);
+    CHECK_INT(fake.tones[tones + 1][0], 180);
+    /* The long push still closes it. */
+    route(&app, DX_UI_BACK, 0);
+    CHECK_STR(fake.log, "deitrix: inv back row=0\n");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
 }

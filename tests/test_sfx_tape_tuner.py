@@ -90,6 +90,11 @@ def test_tape_start_ends_before_the_launch_under_a_key_burst(board, kernel_image
         time.sleep(SETTLE_S)
         mark = len(vm.serial)
         controls.select(vm)
+        # The burst waits for the start sound. On a slow host 60 detents can
+        # reach the kernel before the ROM reads its click, and a full queue
+        # drops the click.
+        wait_for(vm, "no tape start sound",
+                 lambda: "len=%d " % TAPE_START[1] in vm.serial[mark:])
         for _ in range(60):
             controls.page_prev(vm)
             if "ev=holo_start" in vm.serial[mark:]:

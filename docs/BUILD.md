@@ -85,7 +85,7 @@ This builds the ROM, the Pip-OS kernel and a card, then boots the card in QEMU o
 | Up, Down | List knob, a turn | Moves up or down, one step per detent, at most eight steps from one turn |
 | Enter | List knob, a push | Selects |
 | Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
-| Left, Right | Submenu wheel | The previous or the next sub-page. At the first or the last one it does nothing. Inside a nested view a turn back goes back one level. |
+| Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail, an open note, the clock setter and a place's detail it closes the view and changes the sub-page. With one sub-page it does nothing and the view stays. |
 | `[`, `]` | Radio tuner | Nothing yet |
 | `-`, `=`, `l`, `p` | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. |
 | Ctrl-A, then x | | Quits QEMU |

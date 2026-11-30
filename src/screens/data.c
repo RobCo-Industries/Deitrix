@@ -2,7 +2,8 @@
  * The DATA tab: three sub-tabs. NOTES lists the notes on the card and
  * opens one, TAPES lists and runs the holotapes, CLOCK shows the time
  * and sets it. Leaving the tab closes an open note or the setter and
- * keeps the sub-tab and the selections.
+ * keeps the sub-tab and the selections. A wheel detent in an open note
+ * or the setter closes it and pages, so the wheel pages from every view.
  */
 #include "screens/screens.h"
 
@@ -62,13 +63,6 @@ void dx_data_log(const char *line)
 void dx_data_log_reset(void)
 {
     data.logged[0] = '\0';
-}
-
-/* A repeat that must not close the note: LEFT is handled; BACK is
- * ignored, which plays no tone for a repeat. */
-static unsigned swallow(const dx_ui_event_t *ev)
-{
-    return ev->type == DX_UI_PAGE_PREV ? DX_UI_HANDLED : DX_UI_IGNORED;
 }
 
 static const dx_notes_t *notes(void)
@@ -152,15 +146,12 @@ static void open_note(void)
 
 static unsigned note_event(const dx_ui_event_t *ev)
 {
-    if (dx_ui_is_back(ev)) {
+    if (ev->type == DX_UI_BACK) {
         if (ev->repeat) {
-            return swallow(ev); /* closes on a fresh press only */
+            return DX_UI_IGNORED; /* closes on a fresh push only, no tone */
         }
         data.open = 0;
         return DX_UI_HANDLED | DX_UI_DIRTY;
-    }
-    if (ev->type == DX_UI_PAGE_NEXT) {
-        return DX_UI_HANDLED;
     }
     return dx_text_event(&data.text, ev);
 }
@@ -177,10 +168,15 @@ static unsigned routed(const dx_ui_event_t *ev)
     unsigned r;
     int was;
 
+    int page = ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT;
+
     if (data.subs.active == SUB_NOTES && data.open) {
-        return note_event(ev);
+        if (!page) {
+            return note_event(ev);
+        }
+        data.open = 0; /* the wheel closes the note and pages */
     }
-    if (data.subs.active == SUB_CLOCK && dx_data_clock_nested()) {
+    if (data.subs.active == SUB_CLOCK && dx_data_clock_nested() && !page) {
         return dx_data_clock_event(ev);
     }
     was = data.subs.active;
@@ -213,17 +209,20 @@ static unsigned routed(const dx_ui_event_t *ev)
 }
 
 /* An event that opened or closed a note or the setter changed the
- * level: the shell then swallows the repeats of its key (ui/latch.h). */
+ * level: the shell then swallows the repeats of its key (ui/latch.h).
+ * A wheel detent that closes a note or the setter pages, with no level
+ * change, so the rest of the turn pages on. */
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
-    int before;
+    int before, paged;
     unsigned r;
 
     (void)st;
     setup();
     before = nested();
+    paged = before && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT);
     r = routed(ev);
-    if (nested() != before) {
+    if (nested() != before && !paged) {
         r |= DX_UI_HANDLED | DX_UI_LEVEL;
     }
     return r;
@@ -328,10 +327,10 @@ static const char *hint(void *st)
         break;
     }
     if (data.open) {
-        return data.text.count > data.text.visible ? "UP/DOWN: scroll  BACK: list"
-                                                   : "BACK: list";
+        return data.text.count > data.text.visible ? "TURN: scroll  HOLD: list"
+                                                   : "HOLD: list";
     }
-    return data.notes.count > 0 ? "UP/DOWN: move  SELECT: open" : DX_HINT_PAGE;
+    return data.notes.count > 0 ? "TURN: move  PUSH: open" : DX_HINT_PAGE;
 }
 
 const dx_screen_t dx_screen_data = {

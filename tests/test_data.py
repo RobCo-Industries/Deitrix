@@ -21,7 +21,7 @@ import time
 
 import pytest
 
-from test_deitrix import TAB_LINE, boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
+from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
 from test_stat import count, key, quiet, settled, wait_count
 from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot, script
@@ -82,15 +82,25 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         quiet(vm, NOTES)
         assert key(vm, controls.up, NOTES) == ("2", "0", "4")
 
-        # SELECT opens SHOP01; RIGHT, UP and DOWN stay in it.
+        # SELECT opens SHOP01; UP and DOWN stay in it.
         name, top, lines, cut = key(vm, controls.select, NOTE)
         assert (name, top, cut) == ("SHOP01.TXT", "0", ""), vm.serial
         golden(settled(vm, tmp_path), "data_note")
-        for k in (controls.page_next, controls.up, controls.down):
+        for k in (controls.up, controls.down):
             k(vm)
         quiet(vm, NOTES)
         assert tabs(vm) == ["DATA"], vm.serial
-        # LEFT goes back with the same note selected.
+        # LEFT closes the note and pages to CLOCK; RIGHT shows the list
+        # with the same note selected.
+        before = count(vm, CLOCK)
+        controls.page_prev(vm)
+        assert wait_count(vm, CLOCK, before + 1)[-1] == ("none", ""), vm.serial
+        assert key(vm, controls.page_next, NOTES) == ("2", "0", "4")
+        # RIGHT closes the note and pages to TAPES; LEFT shows the list.
+        key(vm, controls.select, NOTE)
+        before = count(vm, TAPES_LINE)
+        controls.page_next(vm)
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "0", ""), vm.serial
         assert key(vm, controls.page_prev, NOTES) == ("2", "0", "4")
         # So does the long push.
         key(vm, controls.select, NOTE)
@@ -103,10 +113,10 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 3) == ["DATA", "MAP", "DATA"], vm.serial
         assert wait_count(vm, NOTES, before + 1)[-1] == ("2", "0", "4")
-        # LEFT on NOTES does nothing.
+        # LEFT on NOTES wraps to CLOCK, which has no clock here.
+        before = count(vm, CLOCK)
         controls.page_prev(vm)
-        quiet(vm, NOTES)
-        quiet(vm, TAB_LINE)
+        assert wait_count(vm, CLOCK, before + 1)[-1] == ("none", ""), vm.serial
         assert tabs(vm) == ["DATA", "MAP", "DATA"], vm.serial
         no_exception(vm)
 
@@ -273,34 +283,34 @@ def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools
 
         # The setter starts at 2026-01-01 00:00 without a clock.
         assert key(vm, controls.select, SETTER) == ("0", "2026-01-01 00:00", "")
-        # LEFT on the first field cancels.
-        assert key(vm, controls.page_prev, CLOCK) == ("none", "")
-        # So does Back, from any field.
-        key(vm, controls.select, SETTER)
-        assert key(vm, controls.page_next, SETTER) == ("1", "2026-01-01 00:00", "")
-        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 00:00", "")
+        # The long push on the year cancels.
         assert key(vm, controls.back, CLOCK) == ("none", "")
+        # The push goes to the next field, the turn sets it.
+        key(vm, controls.select, SETTER)
+        assert key(vm, controls.select, SETTER) == ("1", "2026-01-01 00:00", "")
+        assert key(vm, controls.more, SETTER) == ("1", "2026-02-01 00:00", "")
+        # The wheel closes the setter without storing and pages.
+        key(vm, controls.page_next, NOTES)
         assert "data set_time" not in vm.serial, vm.serial
+        assert key(vm, controls.page_prev, CLOCK) == ("none", "")
 
         # A known state for the golden: month active, 2026-02-01 07:00.
         key(vm, controls.select, SETTER)
-        for k in (controls.page_next, controls.page_next, controls.page_next):
-            key(vm, k, SETTER)
+        key(vm, controls.select, SETTER)
+        key(vm, controls.more, SETTER)
+        key(vm, controls.select, SETTER)
+        key(vm, controls.select, SETTER)
         for _ in range(7):
-            key(vm, controls.up, SETTER)
-        assert key(vm, controls.page_prev, SETTER) == ("2", "2026-01-01 07:00", "")
-        key(vm, controls.page_prev, SETTER)
-        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 07:00", "")
+            key(vm, controls.more, SETTER)
+        assert key(vm, controls.back, SETTER) == ("2", "2026-02-01 07:00", "")
+        assert key(vm, controls.back, SETTER) == ("1", "2026-02-01 07:00", "")
         golden(settled(vm, tmp_path), "data_setter")
-        # RIGHT on the last field stays in the setter and in the tab.
+        # Three pushes walk to the minute.
         for field in ("2", "3", "4"):
-            assert key(vm, controls.page_next, SETTER)[0] == field
-        n = len(tabs(vm))
-        controls.page_next(vm)
-        quiet(vm, SETTER)
-        assert len(tabs(vm)) == n, vm.serial
+            assert key(vm, controls.select, SETTER)[0] == field
 
-        # SELECT stores it: without a chip the clock runs from there.
+        # The push on the minute stores it: without a chip the clock
+        # runs from there.
         before = count(vm, CLOCK)
         controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]
@@ -321,10 +331,13 @@ def test_data_clock_with_rtc(board, kernel_image, card, tmp_path, need_mtools):
         when, note = to_clock(vm)
         assert re.fullmatch(r"09:30:\d\d 2026-11-23 Monday", when), when
         assert note == ""
-        # The setter starts from the clock; one year up, then store.
+        # The setter starts from the clock; one year up, four pushes to
+        # the minute, then the push that stores.
         assert key(vm, controls.select, SETTER)[1] in ("2026-11-23 09:30", "2026-11-23 09:31")
-        _, start, _ = key(vm, controls.up, SETTER)
+        _, start, _ = key(vm, controls.more, SETTER)
         assert start.startswith("2027-11-23 09:3"), start
+        for field in ("1", "2", "3", "4"):
+            assert key(vm, controls.select, SETTER)[0] == field
         before = count(vm, CLOCK)
         controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]
@@ -355,7 +368,7 @@ def test_data_tapes_failed_save(board, kernel_image, card, tmp_path, need_mtools
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
-            ("0", "0", "1", "Save failed. SELECT again runs it.")
+            ("0", "0", "1", "Save failed. Push again runs it.")
         assert "deitrix: save DEITRIX.SAV failed" in vm.serial, vm.serial
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)
@@ -402,7 +415,7 @@ def test_data_tapes_save_gave_up(board, kernel_image, card, tmp_path, need_mtool
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
-            ("0", "0", "1", "Save failed. SELECT again runs it.")
+            ("0", "0", "1", "Save failed. Push again runs it.")
         quiet(vm, TAPES_LINE)
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)

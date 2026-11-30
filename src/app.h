@@ -102,7 +102,7 @@ void dx_app_step(dx_app_t *app);
 void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 
 /* Routes one event: it goes to the screen first. A page event the
- * screen ignores does nothing. The further detents of a turn whose
+ * screen ignores plays the deny tone on a fresh detent. The further detents of a turn whose
  * first step changed the level are dropped first: see ui/latch.h. A mode event never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
  * makes the shell read the mode once. The first event ends the notice. */

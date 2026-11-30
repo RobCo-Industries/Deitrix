@@ -127,6 +127,15 @@ static int body_inside(void)
     return fake_points_inside(dx_frame_body());
 }
 
+/* 1 when the log's last line is `line`, its newline included. */
+static int log_ends_with(const char *line)
+{
+    size_t n = strlen(fake.log);
+    size_t m = strlen(line);
+
+    return n >= m && strcmp(fake.log + n - m, line) == 0;
+}
+
 static const char *hint(void)
 {
     return dx_screen_stat.hint(NULL);
@@ -152,7 +161,7 @@ TEST(status_full_profile)
     t = fake_find_text("1/1");
     CHECK(t != NULL && t->x == 316 - 3 * 8);
     CHECK_INT(fake_find_text("0/9999")->x, 316 - 6 * 8);
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     CHECK_STR(fake.log, "");
 }
 
@@ -193,7 +202,7 @@ TEST(attrs_full_list_scrolls)
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, 0);
     CHECK_STR(fake.log, "deitrix: stat shows ATTRS sel=0 top=0\n");
-    CHECK_STR(hint(), "UP/DOWN: move");
+    CHECK_STR(hint(), "TURN: move");
     draw_body();
     CHECK(body_inside());
     /* Ten rows of 16 px fit under the sub-tabs. */
@@ -239,7 +248,7 @@ TEST(about_full_profile)
     key(DX_UI_PAGE_NEXT);
     CHECK_STR(fake.log, "deitrix: stat about Deitrix=0.1.0 | Pip-OS=7.1.0 | ABI=1.2 | "
                         "SoC=BCM2836 | RAM=960 MiB | Uptime=1d 01:01:01 | Time=no clock\n");
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     draw_body();
     CHECK(body_inside());
     CHECK_INT(fake_find_text("Deitrix")->y, 42 + 6);
@@ -251,11 +260,10 @@ TEST(about_full_profile)
     CHECK_INT(fake_find_text("About line 3 is as long as allowed..")->y + DX_ROW_H - 1 <=
                   DX_BODY_BOTTOM,
               1);
-    /* RIGHT on the last sub-tab: the tab and the page stay. */
+    /* RIGHT on the last sub-tab: the first, on the same tab. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, 0);
-    draw_body();
-    CHECK(fake_find_text("Deitrix") != NULL);
+    CHECK(log_ends_with("deitrix: stat shows STATUS\n"));
 }
 
 TEST(about_clock_and_no_sysinfo)
@@ -285,7 +293,7 @@ TEST(minimal_profile)
     key(DX_UI_PAGE_NEXT);
     draw_body();
     CHECK(fake_find_text("No attributes in the profile.") != NULL);
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     fake.tone_count = 0;
     key(DX_UI_DOWN);
     CHECK_INT(fake.tones[0][0], DENY_HZ);
@@ -334,11 +342,14 @@ TEST(status_ignores_keys)
     CHECK_INT(fake.presents, 0);
     CHECK_INT(fake.tone_count, 4);
     CHECK_INT(app.tab, 0);
-    /* LEFT on the first sub-tab: nothing happens. */
+    /* LEFT on the first sub-tab: the last, with the move tone. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, 0);
-    CHECK_INT(fake.presents, 0);
-    CHECK_INT(fake.tone_count, 4);
+    CHECK_INT(fake.presents, 1);
+    CHECK_INT(fake.tone_count, 5);
+    CHECK_INT(fake.tones[4][0], 1400);
+    draw_body();
+    CHECK(fake_find_text("Deitrix") != NULL);
 }
 
 TEST(sub_tab_kept_across_tabs)
@@ -474,7 +485,8 @@ TEST(zz_no_leaks)
 }
 
 /* A held key through the shell: one fresh event, then `repeats`
- * repeats, each routed, then one step. */
+ * repeats, each routed, then one step. Each step starts a fresh draw
+ * list, so many redraws never fill it. */
 static void held(dx_app_t *a, int type, int repeats)
 {
     dx_ui_event_t ev = { type, 0, 0 };
@@ -483,18 +495,36 @@ static void held(dx_app_t *a, int type, int repeats)
     for (i = 0; i <= repeats; i++) {
         ev.repeat = i > 0;
         dx_app_route(a, &ev);
+        fake_clear_draws();
         dx_app_step(a);
     }
 }
 
 /* The held-key rule through the shell. STAT has no nested view, so a
- * held LEFT on the first page does nothing, fresh or repeat. */
-TEST(held_left_on_the_first_page_does_nothing)
+ * long turn back moves one page per detent and wraps. Thirteen detents
+ * on three pages are four rounds and one step back: ABOUT. */
+TEST(a_long_turn_back_goes_round_the_pages)
 {
     boot(FULL);
     held(&app, DX_UI_PAGE_PREV, 12);
     CHECK_INT(app.tab, 0);
-    CHECK_STR(fake.log, "");
+    draw_body();
+    CHECK(fake_find_text("Deitrix") != NULL);
+}
+
+/* A wheel turn of four detents from STATUS: one page per detent, round
+ * the three pages, so ATTRS. A stop at the end would leave ABOUT. */
+TEST(a_turn_of_four_lands_one_page_on)
+{
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, 4 };
+
+    boot(FULL);
+    dx_app_input(&app, &ev);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, 0);
+    CHECK(log_ends_with("deitrix: stat shows ATTRS sel=0 top=0\n"));
+    draw_body();
+    CHECK(fake_find_text("Deitrix") == NULL);
 }
 
 static int about_lines(void)

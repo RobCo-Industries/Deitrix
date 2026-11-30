@@ -148,7 +148,7 @@ TEST(first_view)
     /* The rule over the place row. */
     CHECK(strstr(fake.draws, "line 4 193 315 193 faint\n") != NULL);
     CHECK(fake_all_points_inside(dx_frame_body()));
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     /* Later frames log the view and the time the map took. */
     fake.log[0] = '\0';
     key(DX_UI_DOWN);
@@ -201,15 +201,15 @@ TEST(detail_and_back)
 {
     const fake_text_t *t;
     int i;
-    static const int backs[2] = { DX_UI_BACK, DX_UI_PAGE_PREV };
+    static const int backs[1] = { DX_UI_BACK };
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 1; i++) {
         boot(SAMPLE);
         to_map();
         key(DX_UI_DOWN);
         key(DX_UI_SELECT);
         CHECK_STR(last_view(), "deitrix: map detail LOCAL place=1");
-        CHECK_STR(hint(), "BACK: map");
+        CHECK_STR(hint(), "HOLD: map");
         draw_body();
         t = fake_find_text("Spring");
         CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 23);
@@ -218,11 +218,9 @@ TEST(detail_and_back)
         CHECK(fake_find_text("Alder Brook") != NULL);
         CHECK(fake_find_text("2 of 3") != NULL);
         CHECK(fake_all_points_inside(dx_frame_body()));
-        /* RIGHT, UP, DOWN and SELECT stay in the detail; only RIGHT is
-         * handled, the rest deny. */
+        /* UP, DOWN and SELECT stay in the detail and deny. */
         fake.tone_count = 0;
         fake.log[0] = '\0';
-        key(DX_UI_PAGE_NEXT);
         key(DX_UI_UP);
         key(DX_UI_DOWN);
         key(DX_UI_SELECT);
@@ -237,7 +235,62 @@ TEST(detail_and_back)
     }
 }
 
-TEST(sub_tabs_and_their_ends)
+/* The wheel closes the detail and shows the other map. Each map keeps
+ * its place. */
+TEST(wheel_closes_the_detail_and_shows_the_other_map)
+{
+    boot(SAMPLE);
+    to_map();
+    key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
+    CHECK_STR(last_view(), "deitrix: map detail LOCAL place=1");
+    key(DX_UI_PAGE_NEXT);
+    CHECK_INT(app.tab, TAB_MAP);
+    CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
+}
+
+/* A turn of two from the detail pages twice and ends on the map it
+ * started from, with the detail closed. */
+TEST(a_wheel_turn_from_the_detail_pages_each_detent)
+{
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, 2 };
+
+    boot(SAMPLE);
+    to_map();
+    key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
+    CHECK_STR(last_view(), "deitrix: map detail LOCAL place=1");
+    dx_app_input(&app, &ev);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, TAB_MAP);
+    CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
+}
+
+/* With one map the wheel has nowhere to page: the detail stays and a
+ * fresh detent denies. */
+TEST(one_map_keeps_its_detail)
+{
+    boot(LOCAL_ONLY);
+    to_map();
+    key(DX_UI_SELECT);
+    CHECK_STR(hint(), "HOLD: map");
+    fake.tone_count = 0;
+    fake.log[0] = '\0';
+    key(DX_UI_PAGE_NEXT);
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(hint(), "HOLD: map");
+    CHECK_STR(fake.log, "");
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[0][0], DENY_HZ);
+    CHECK_INT(fake.tones[1][0], DENY_HZ);
+    key(DX_UI_BACK);
+    CHECK_STR(hint(), "PUSH: open");
+}
+
+TEST(sub_tabs_wrap)
 {
     boot(SAMPLE);
     to_map();
@@ -245,13 +298,14 @@ TEST(sub_tabs_and_their_ends)
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
-    /* RIGHT on the last sub-tab does nothing. */
-    fake.log[0] = '\0';
+    /* RIGHT on the last sub-tab lands on the first, LEFT comes back. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_STR(last_view(), "");
+    CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
     /* To RADIO and back by the mode selector: WORLD and its place. */
     tab(TAB_MAP + 1);
     CHECK_INT(app.tab, TAB_MAP + 1);
@@ -263,13 +317,12 @@ TEST(sub_tabs_and_their_ends)
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     key(DX_UI_UP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
-    /* LEFT to LOCAL, its place kept, then LEFT does nothing. */
+    /* LEFT to LOCAL, its place kept, then LEFT wraps to WORLD. */
     key(DX_UI_PAGE_PREV);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
-    fake.log[0] = '\0';
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_STR(last_view(), "");
+    CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
 }
 
 TEST(tab_move_leaves_the_detail)
@@ -285,7 +338,7 @@ TEST(tab_move_leaves_the_detail)
     tab(TAB_MAP);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "");
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=2");
 }
@@ -294,11 +347,11 @@ TEST(one_map_one_place)
 {
     boot(LOCAL_ONLY);
     to_map();
-    CHECK_STR(hint(), "SELECT: open");
+    CHECK_STR(hint(), "PUSH: open");
     draw_body();
     CHECK(fake_find_text("local") != NULL); /* the default title */
     CHECK(fake_find_text("WORLD") == NULL);
-    /* One place: UP and DOWN deny. LEFT and RIGHT do nothing. */
+    /* One place: UP and DOWN deny. One map: LEFT and RIGHT deny too. */
     fake.tone_count = 0;
     key(DX_UI_UP);
     key(DX_UI_DOWN);
@@ -307,7 +360,9 @@ TEST(one_map_one_place)
     key(DX_UI_PAGE_NEXT);
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tone_count, 4);
+    CHECK_INT(fake.tones[2][0], DENY_HZ);
+    CHECK_INT(fake.tones[3][0], DENY_HZ);
 }
 
 TEST(no_places)
@@ -363,7 +418,7 @@ static void empty_case(const char *file, const char *reason)
     key(DX_UI_PAGE_NEXT);
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_INT(fake.tone_count, 4);
+    CHECK_INT(fake.tone_count, 6);
 }
 
 TEST(no_file)
@@ -491,14 +546,13 @@ static void held(dx_app_t *a, int type, int repeats)
 }
 
 /* The held-key rule through the shell: a held SELECT opens the detail
- * once, a held LEFT or BACK closes it once, and the map and the tab
- * stay. */
+ * once, a held long push closes it once, and the map and the tab stay. */
 TEST(held_keys_open_and_close_once)
 {
-    static const int backs[2] = { DX_UI_PAGE_PREV, DX_UI_BACK };
+    static const int backs[1] = { DX_UI_BACK };
     int i, n;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 1; i++) {
         boot(SAMPLE);
         to_map();
         fake.log[0] = '\0';

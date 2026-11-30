@@ -185,7 +185,12 @@ TEST(sound_for_outcome)
     CHECK_INT(snd(DX_UI_SELECT, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
     CHECK_INT(snd(DX_UI_BACK, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
     CHECK_INT(snd(DX_UI_DOWN, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
-    CHECK_INT(snd(DX_UI_PAGE_PREV, 0, DX_UI_IGNORED, 0), DX_SND_NONE);
+    /* A page event that goes nowhere denies once, on its fresh detent. */
+    CHECK_INT(snd(DX_UI_PAGE_PREV, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
+    CHECK_INT(snd(DX_UI_PAGE_NEXT, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
+    CHECK_INT(snd(DX_UI_PAGE_PREV, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_PAGE_NEXT, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_PAGE_NEXT, 0, hd, 0), DX_SND_MOVE);
 }
 
 static void no_row(void *user, int index, dx_row_t *out)
@@ -282,8 +287,11 @@ TEST(subtab_move_plays_tab_on_full)
     unsigned r;
 
     dx_subtabs_init(&st, labels, 3);
-    /* LEFT at the first: no move, no flag. */
-    CHECK_INT(dx_subtabs_event(&st, &left), DX_UI_IGNORED);
+    /* LEFT at the first lands on the last: a sub-tab move too. */
+    r = dx_subtabs_event(&st, &left);
+    CHECK_INT(r, DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_INT(st.active, 2);
+    CHECK_INT(dx_ui_sound_table(dx_ui_sound_for(&left, r, 0), r, 0), DX_SFX_ID_TAB);
     /* An INV category change is a sub-tab move: tab, not scroll. */
     r = dx_subtabs_event(&st, &right);
     CHECK_INT(r, DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
@@ -350,8 +358,9 @@ TEST(text_cut)
 
 TEST(is_back)
 {
-    static const int yes[] = { DX_UI_BACK, DX_UI_PAGE_PREV };
-    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
+    static const int yes[] = { DX_UI_BACK };
+    static const int no[] = { DX_UI_UP,     DX_UI_DOWN,   DX_UI_PAGE_PREV,
+                              DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
     unsigned i;
     int rep;
 
@@ -422,4 +431,25 @@ TEST(latch_ignores_repeats)
     noted(&l, DX_UI_SELECT, 1, DX_UI_HANDLED | DX_UI_LEVEL, 0);
     CHECK_INT(swallowed(&l, DX_UI_SELECT, 1), 0);
     CHECK_INT(l.on, 0);
+}
+
+TEST(turn_gives_the_direction)
+{
+    static const int none[] = { DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK,
+                                DX_UI_MODE };
+    unsigned i;
+    int rep;
+
+    for (rep = 0; rep <= 1; rep++) {
+        dx_ui_event_t down = { DX_UI_DOWN, rep, 0 };
+        dx_ui_event_t up = { DX_UI_UP, rep, 0 };
+
+        CHECK_EQ(dx_ui_turn(&down), 1);
+        CHECK_EQ(dx_ui_turn(&up), -1);
+        for (i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
+            dx_ui_event_t ev = { none[i], rep, 0 };
+
+            CHECK_EQ(dx_ui_turn(&ev), 0);
+        }
+    }
 }

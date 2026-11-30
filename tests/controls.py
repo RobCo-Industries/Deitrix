@@ -44,6 +44,16 @@ def down(vm, n=1):
     _turn(vm, LIST, 1, n)
 
 
+def more(vm, n=1):
+    """Adds to a value `n` times: a detent clockwise each, as `down`."""
+    _turn(vm, LIST, 1, n)
+
+
+def less(vm, n=1):
+    """Takes from a value `n` times: a detent back each, as `up`."""
+    _turn(vm, LIST, -1, n)
+
+
 def select(vm):
     """Selects: a click of the list knob."""
     click(vm)

@@ -174,7 +174,7 @@ def test_full_keeps_the_tone_for_a_count_change(board, kernel_image, card, tmp_p
         wait_for(vm, "wanted two table plays", lambda: len(plays_after(vm, 0)) >= 2)
         time.sleep(SETTLE_S)
         at = len(vm.serial)
-        inv_key(vm, controls.up, "count=")
+        inv_key(vm, controls.more, "count=")
         wait_for(vm, "wanted the move tone", lambda: len(tones_after(vm, at)) >= 1)
         time.sleep(SETTLE_S)
         assert tones_after(vm, at) == [1400], vm.serial[at:]
