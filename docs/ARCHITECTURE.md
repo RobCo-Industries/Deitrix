@@ -81,7 +81,8 @@ The host fake gives a recorder instead. Each call becomes one line of a draw lis
 | The push, a click | `DX_UI_SELECT` | 1 |
 | The push, a long push | `DX_UI_BACK` | 1 |
 | Mode selector | `DX_UI_MODE`, the position in `value` as the event sent it | 1 |
-| Tuner, a press, a release, a system event, a slot event, anything unknown | None | 0 |
+| Tuner, a turn | `DX_UI_TUNE_DOWN` back, `DX_UI_TUNE_UP` forward | One per detent, at most `DX_TURN_MAX` |
+| A press, a release, a system event, a slot event, anything unknown | None | 0 |
 
 A turn of 0 detents gives no step. Pip-OS times the long push: 600 ms unless its `PIPOS.CFG` says else. The page events name a page, not a key, because the device's tab comes from a selector with one position per tab, and its sub-pages from a wheel.
 
@@ -97,7 +98,7 @@ A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob det
 
 The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It still reads `abi_version` from `sys_info` before it trusts a field of 1.3 to 1.6.
 
-Deitrix does nothing with the tuner yet. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The UI drops it: no redraw, no tone, and the notice stays. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs, and the system event carries the new master. DATA's audio page reads the master from Pip-OS at its next frame. The buttons turn the screen white, off or on, and Deitrix runs and draws on. The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first, so a change the autosave has not written is lost. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
+Only RADIO takes the tuner's events. Every other screen ignores them, and the shell plays the deny sound for a fresh one. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The UI drops it: no redraw, no tone, and the notice stays. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs, and the system event carries the new master. DATA's audio page reads the master from Pip-OS at its next frame. The buttons turn the screen white, off or on, and Deitrix runs and draws on. The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first, so a change the autosave has not written is lost. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
 The shell sets the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
 
@@ -134,7 +135,7 @@ The footer names the controls that do something in the current state. Every hint
 - A hint has at most 38 characters, so it keeps one column free on each side.
 - No screen hint names the tab change. The header shows the tabs, and the mode selector always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no control of its own shows the shell's hint, `MODE: change tab`.
 - `WHEEL` shows only where it does something other than paging, or where paging is the only thing to do. The sub-tab row shows the pages.
-- No hint names `TUNER`: the tuner sends no UI event.
+- Only RADIO's station rows name `TUNER`, since only RADIO takes the tuner's events.
 
 `tests/host/test_hints.c` walks every state on three cards and checks each hint against these rules and this table:
 
@@ -164,8 +165,8 @@ The footer names the controls that do something in the current state. Every hint
 | MAP | No place, two maps | `WHEEL: page` |
 | MAP | No place and one map, or no map | `MODE: change tab` |
 | MAP | Detail | `HOLD: map` |
-| RADIO | Station | `TURN: move  PUSH: play` |
-| RADIO | Station on air | `TURN: move  PUSH: stop` |
+| RADIO | Station | `TURN: move  TUNER: tune  PUSH: play` |
+| RADIO | Station on air | `TURN: move  TUNER: tune  PUSH: stop` |
 | RADIO | Volume | `TURN: move  WHEEL: volume` |
 | RADIO | UI sounds | `TURN: move  PUSH: sound on/off` |
 
@@ -173,7 +174,7 @@ The footer names the controls that do something in the current state. Every hint
 
 Every sound in this section is sfx: the key tones, the weep, the tables and the hum. Pip-OS plays it at its sfx level. One tone is not: a step on DATA's audio page plays the MOVE tone as the kind of its row, with `dx_ui_sound_as()`. It takes the same gates as `dx_ui_sound()`, which calls it with sfx.
 
-`dx_ui_sound()` plays a short tone through the platform: MOVE, SELECT, BACK or DENY. It plays nothing when the user turned UI sounds off in the settings, or while the radio plays. `dx_ui_sound_for()` picks it: MOVE for a tab change or a handled step that changed the screen, SELECT or BACK when the screen handled one, and DENY for UP, DOWN, SELECT, BACK or a page event that the screen ignored on a fresh step. Further detents never deny, and a mode event plays nothing. `DX_UI_SOUND` in `ui.h` turns every tone off when set to 0.
+`dx_ui_sound()` plays a short tone through the platform: MOVE, SELECT, BACK or DENY. It plays nothing when the user turned UI sounds off in the settings, or while the radio plays. `dx_ui_sound_for()` picks it: MOVE for a tab change or a handled step that changed the screen, SELECT or BACK when the screen handled one, and DENY for UP, DOWN, SELECT, BACK, a page event or a tuner event that the screen ignored on a fresh step. Further detents never deny, and a mode event plays nothing. `DX_UI_SOUND` in `ui.h` turns every tone off when set to 0.
 
 The weep is a short rising chirp under the first frame. The shell calls `dx_sfx_weep()` of `src/services/sfx.c` once, right after the first `present` and the `deitrix: ready` line. It sets the sample rate to 37500 Hz, plays the 5250 bytes of `dx_weep` with `sample` and sets the rate before back at once. The play keeps its rate, so later samples, such as the radio's, play at 8000 Hz again. `dx_sfx_weep_allowed()` makes the choice, from plain values so the host tests cover every case. The weep stays silent when:
 
@@ -384,7 +385,7 @@ The radio plays whatever tab is shown. Its states are off, playing a tune and pl
 
 Pip-OS has one voice, and a UI tone would replace the radio. So while the radio plays, it blocks the UI tones with `dx_ui_sound_block()`. They come back when it stops.
 
-With UI sounds on `Full` a station starts through a fourth state, tuning. The RADIO tab stops the radio, which lifts the block, and plays the `tuner` table. Then `dx_radio_tune()` sets the state to `DX_RADIO_TUNING`, makes the station current and blocks UI sounds again. So no other UI sound plays between the stop and the start. The service's tick starts the station once `dx_radio_tuned()` says so. At least 100 ms, `DX_RADIO_TUNING_MS`, must have passed since the tuner was asked for, and `audio_status` must read idle. So the station never cuts the tuner. After 300 ms, `DX_RADIO_TUNING_MAX_MS`, the station starts whatever the status says, so a stuck status cannot keep the radio silent. If the station's file is gone or the play fails then, the service logs `deitrix: radio cannot play` and ends in the state of a failed immediate start. A stop while tuning calls no `audio_stop`: only the tuner plays then. A stop plays the tuner too. The tab then returns `DX_UI_SOUNDED`, so the shell plays no `select` over it. With `On` or `Off` the station starts at once, as before.
+With UI sounds on `Full` a station starts through a fourth state, tuning. The RADIO tab stops the radio, which lifts the block, and plays the `tuner` table. Then `dx_radio_tune()` sets the state to `DX_RADIO_TUNING`, makes the station current and blocks UI sounds again. So no other UI sound plays between the stop and the start. The service's tick starts the station once `dx_radio_tuned()` says so. At least 100 ms, `DX_RADIO_TUNING_MS`, must have passed since the tuner was asked for, and `audio_status` must read idle. So the station never cuts the tuner. After 300 ms, `DX_RADIO_TUNING_MAX_MS`, the station starts whatever the status says, so a stuck status cannot keep the radio silent. If the station's file is gone or the play fails then, the service logs `deitrix: radio cannot play` and ends in the state of a failed immediate start. A stop while tuning calls no `audio_stop`: only the tuner plays then. A stop plays the tuner too. The tab then returns `DX_UI_SOUNDED`, so the shell plays no `select` over it. With `On` or `Off` a push starts the station at once, as before. The tuner uses the tuning state on every setting of UI sounds, and plays the `tuner` table only on `Full`. A second `dx_radio_tune()` while tuning stops no sound: it takes the new station and a new time. So of the stations a fast spin passes, only the last one starts.
 
 Before a holotape starts on `Full`, TAPES plays `tape_start` and waits for `audio_status` to turn 0, 500 ms at most, `DX_SFX_DRAIN_MS`. Pip-OS stops a ROM's sound when a tape starts, so the sound must end first. The wait goes through `dx_plat_wait` in 10 ms steps, as the main loop waits, so the kernel keeps its services running. The kernel's clock ends the wait, not a count of steps, because a key ends a step at once. A cap of 5000 steps, `DX_SFX_DRAIN_ROUNDS`, ends it if the clock stands still. A key in the wait is dropped. When the tape returns with a status of 0 or more, TAPES plays `tape_stop`.
 
@@ -599,9 +600,12 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 |---|---|---|
 | Station | SELECT | Starts it, or stops it when it plays. Starting one stops the station before |
 | Station | LEFT, RIGHT | Not handled: nothing happens, and a fresh step plays the deny tone |
+| Any row | TUNE_DOWN, TUNE_UP | Moves the cursor one station and tunes it. On a setting row the cursor counts as just past the last station |
 | Volume | LEFT, RIGHT | The level goes to the next multiple of 10 down or up, within 0 to 100, further detents too. At a limit a fresh step plays the deny tone |
 | Volume | SELECT | Does nothing, and logs `idle` |
 | UI sounds | SELECT, LEFT, RIGHT | Steps the UI sounds setting. A further detent does nothing |
+
+A tuner step onto another station stops the radio, halts the hum, plays the `tuner` table when `dx_ui_sound_play()` allows it, and calls `dx_radio_tune()`, never `dx_radio_play()`. So the stations a spin passes open no file, and the one it ends on starts from the service's tick, 100 ms after the last detent at the earliest. A step onto the station on air, or onto the one that waits in the tuning state, only moves the cursor. A step onto a station that cannot play leaves the radio off and shows "Station has nothing to play.". A step past the first or the last station is ignored, so the shell plays the deny tone once for a fresh step. With no stations the tuner is ignored.
 
 BACK does nothing on any row. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
 
@@ -615,7 +619,7 @@ Without RADIO.INI, or with a file the loader ignored, the list area says "No sta
 
 The footer hints are in [Footer hints](#footer-hints).
 
-Each key the tab takes logs one serial line before the redraw: `deitrix: radio row=3`, `end row=0`, `station=4`, `off`, `volume=70`, `refused volume=100`, `sound=0`, and `idle` for a key that changes nothing. A start that fails adds `deitrix: radio cannot play`. A frame that shows another state logs `deitrix: radio shows Playing Hearth`, `shows Off` or `shows Cannot play Lullaby`, just before the present.
+Each key the tab takes logs one serial line before the redraw: `deitrix: radio row=3`, `end row=0`, `station=4`, `off`, `volume=70`, `refused volume=100`, `sound=0`, and `idle` for a key that changes nothing. A tuner step logs `station=2` when it tunes, `row=0` when it lands on the station on air and `end row=4` at an end. A start that fails adds `deitrix: radio cannot play`. A frame that shows another state logs `deitrix: radio shows Playing Hearth`, `shows Off` or `shows Cannot play Lullaby`, just before the present.
 
 ## Holotapes
 

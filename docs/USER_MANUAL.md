@@ -51,7 +51,7 @@ The screen is 320 by 240 pixels. Pip-OS doubles it on a 640 by 480 display.
 | Body | Middle | The page. A status row at the bottom of the body shows a summary or a result on some pages. |
 | Footer | Bottom row | The controls that do something on this view, such as `TURN: move  PUSH: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
 
-The footer names the controls of the device. `TURN` is a turn of the list knob, `WHEEL` a turn of the submenu wheel, `PUSH` a push of the list knob and `HOLD` a long push. `TUNER` names the radio tuner, but no footer shows it: the tuner does nothing in Deitrix. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `WHEEL: page`.
+The footer names the controls of the device. `TURN` is a turn of the list knob, `WHEEL` a turn of the submenu wheel, `PUSH` a push of the list knob and `HOLD` a long push. `TUNER` is a turn of the radio tuner, which only RADIO uses. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `WHEEL: page`.
 
 ### The unsaved mark
 
@@ -76,7 +76,7 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
 | Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. On the audio page it closes the page and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
-| Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
+| Radio tuner | On RADIO, moves to the previous or the next station and tunes it, one station per detent. On any other tab it does nothing and the low tone plays. Culvert uses it too. | `TUNER` |
 | Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. The audio page shows the new level at its next frame. | None |
 | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. | None |
 | Power button | A short press: Pip-OS turns the screen off, and back on. Deitrix runs on. Held 3 s, or `[input] power_hold_ms`: Pip-OS halts. | None |
@@ -101,7 +101,7 @@ A turn of the submenu wheel from inside a view closes it and moves one sub-tab p
 
 With `system_sound = yes` in `PIPOS.CFG`, a short rising chirp plays when the first screen appears. It stays silent when UI sounds are off or the radio plays, and with the system sound off, the default.
 
-A control that does something plays a short tone. A turn of the list knob or of the submenu wheel, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO or on the audio page.
+A control that does something plays a short tone. A turn of the list knob, the submenu wheel or the tuner, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO or on the audio page.
 
 With UI sounds on `Full`, these actions play a sound of their own in place of their tones:
 
@@ -112,11 +112,11 @@ With UI sounds on `Full`, these actions play a sound of their own in place of th
 | A list row moves | `scroll` |
 | PUSH | `select` |
 | HOLD | `highlight` |
-| PUSH starts a station or stops one | `tuner` |
+| PUSH or the tuner starts a station, or PUSH stops one | `tuner` |
 | PUSH starts a holotape | `tape_start`, before the tape starts |
 | A holotape ends and returns to Deitrix | `tape_stop` |
 
-When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after PUSH. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO and the audio page offer only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
+When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A station tuned by the tuner starts a moment after the last detent, on every setting of UI sounds. A holotape starts once `tape_start` ends, half a second at most after PUSH. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO and the audio page offer only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
 
 ### The hum
 
@@ -137,7 +137,7 @@ Type the keys in the terminal that runs `make run`. They are the development key
 | Enter | A push of the list knob: PUSH |
 | Backspace, or Escape alone | A long push: HOLD, after the hold time |
 | Left, Right | A turn of the submenu wheel: WHEEL |
-| `[`, `]` | A turn of the tuner |
+| `[`, `]` | A turn of the tuner: TUNER |
 | `-`, `=` | A turn of the volume wheel |
 | `l` | A press of the flashlight button |
 | `p` | A short press of the power button |
@@ -502,11 +502,14 @@ RADIO plays music. It lists the stations, says what plays and holds two settings
 
 TURN moves one cursor through the stations, then Volume, then UI sounds. The selected row is inverse, the Volume bar too.
 
+The tuner moves the same cursor, one station per detent, and tunes that station at once. It stops at the first and the last station: a turn past either end does nothing and the low tone plays once. On a fast spin the station starts only where the spin ends, a moment after the last detent: the stations it passes stay silent. Tuning to the station that plays changes nothing. A station with nothing to play stops the radio and says so. With no stations the tuner does nothing.
+
 ![RADIO with Volume selected](../tests/golden/radio_volume.png)
 
 | Row | Key | What it does |
 |---|---|---|
-| A station | PUSH | Starts it. On the station that plays, stops it. |
+| A station | PUSH | Starts it. On the station that plays, stops it and turns the radio off. |
+| Any row | TUNER | Moves to the previous or the next station and tunes it. From Volume or UI sounds, a turn back tunes the last station. |
 | Volume | WHEEL | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
 | UI sounds | PUSH, WHEEL | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
 
