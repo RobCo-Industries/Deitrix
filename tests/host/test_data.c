@@ -179,15 +179,17 @@ TEST(notes_one_open_and_back)
     CHECK(t != NULL && t->x == 4 && t->y == 42 + 26);
     CHECK(fake_find_text("Second line.") != NULL);
     CHECK(body_inside());
-    /* In the note: UP, DOWN, RIGHT and SELECT do not leave it or the tab. */
-    key(DX_UI_PAGE_NEXT);
+    /* In the note: UP, DOWN and SELECT do not leave it or the tab. */
     key(DX_UI_DOWN);
     key(DX_UI_UP);
+    key(DX_UI_SELECT);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note ONLY.TXT top=0 lines=2");
-    /* LEFT goes back to the list. */
+    /* LEFT closes the note and pages back to CLOCK; RIGHT shows the list. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(last_log(), "deitrix: data clock none | ");
+    key(DX_UI_PAGE_NEXT);
     CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=1");
     /* So does Back. */
     key(DX_UI_SELECT);
@@ -291,7 +293,7 @@ TEST(note_scrolls_and_is_cut)
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=95 lines=104");
     draw_body();
     CHECK(body_inside());
-    key(DX_UI_PAGE_PREV);
+    key(DX_UI_BACK);
     key(DX_UI_DOWN);
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data note B.TXT top=0 lines=128 cut");
@@ -1614,7 +1616,7 @@ TEST(held_long_push_closes_the_setter_once)
     CHECK(dx_data_clock_nested());
 }
 
-TEST(held_keys_open_and_close_a_note_once)
+TEST(held_select_and_long_push_open_and_close_a_note_once)
 {
     fake_reset();
     add_note("A.TXT", "Alpha\nBody.\n");
@@ -1627,11 +1629,6 @@ TEST(held_keys_open_and_close_a_note_once)
     hold(DX_UI_UP, 2);
     hold(DX_UI_SELECT, 8);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
-    /* A held LEFT closes the note and stays on NOTES and on DATA. */
-    hold(DX_UI_PAGE_PREV, 8);
-    CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
-    CHECK_STR(hint(), "TURN: move  PUSH: open");
     /* A held BACK closes it once. */
     key(DX_UI_SELECT);
     hold(DX_UI_BACK, 8);
@@ -1643,15 +1640,49 @@ TEST(held_keys_open_and_close_a_note_once)
     key(DX_UI_SELECT);
     key(DX_UI_DOWN);
     key_ev(DX_UI_BACK, 1);
-    key_ev(DX_UI_PAGE_PREV, 1);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     key(DX_UI_BACK);
-    /* After a fresh press, LEFT acts again: at the list it lands on
-     * the last sub-tab, CLOCK. */
+}
+
+/* A wheel detent closes the note and pages; the selection stays. */
+TEST(wheel_closes_the_note_and_pages)
+{
+    fake_reset();
+    add_note("A.TXT", "Alpha\nBody.\n");
+    add_note("B.TXT", "Beta\nBody.\n");
+    add_note("C.TXT", "Gamma\nBody.\n");
+    boot();
+    key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
+    CHECK_STR(last_log(), "deitrix: data note B.TXT top=0 lines=1");
+    key(DX_UI_PAGE_NEXT);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
+    CHECK_STR(hint(), "WHEEL: page");
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(last_log(), "deitrix: data notes sel=1 top=0 count=3");
+    key(DX_UI_SELECT);
+    CHECK_STR(last_log(), "deitrix: data note B.TXT top=0 lines=1");
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data clock none | ");
+}
+
+/* A turn of two back from a note pages twice: CLOCK, then TAPES. */
+TEST(a_wheel_turn_from_a_note_pages_each_detent)
+{
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, -2 };
+
+    fake_reset();
+    add_note("A.TXT", "Alpha\nBody.\n");
+    boot();
+    key(DX_UI_SELECT);
+    CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
+    dx_app_input(&app, &ev);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, DATA_TAB);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
 }
 
 /* ---- The tape sounds ------------------------------------------------------ */

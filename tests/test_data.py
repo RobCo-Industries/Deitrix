@@ -82,15 +82,25 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         quiet(vm, NOTES)
         assert key(vm, controls.up, NOTES) == ("2", "0", "4")
 
-        # SELECT opens SHOP01; RIGHT, UP and DOWN stay in it.
+        # SELECT opens SHOP01; UP and DOWN stay in it.
         name, top, lines, cut = key(vm, controls.select, NOTE)
         assert (name, top, cut) == ("SHOP01.TXT", "0", ""), vm.serial
         golden(settled(vm, tmp_path), "data_note")
-        for k in (controls.page_next, controls.up, controls.down):
+        for k in (controls.up, controls.down):
             k(vm)
         quiet(vm, NOTES)
         assert tabs(vm) == ["DATA"], vm.serial
-        # LEFT goes back with the same note selected.
+        # LEFT closes the note and pages to CLOCK; RIGHT shows the list
+        # with the same note selected.
+        before = count(vm, CLOCK)
+        controls.page_prev(vm)
+        assert wait_count(vm, CLOCK, before + 1)[-1] == ("none", ""), vm.serial
+        assert key(vm, controls.page_next, NOTES) == ("2", "0", "4")
+        # RIGHT closes the note and pages to TAPES; LEFT shows the list.
+        key(vm, controls.select, NOTE)
+        before = count(vm, TAPES_LINE)
+        controls.page_next(vm)
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "0", ""), vm.serial
         assert key(vm, controls.page_prev, NOTES) == ("2", "0", "4")
         # So does the long push.
         key(vm, controls.select, NOTE)
