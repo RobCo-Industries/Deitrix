@@ -62,7 +62,7 @@ Three calls reach the levels of ABI 1.6. `which` is a kind or `DX_LEVEL_MASTER`,
 
 The seam passes Pip-OS's events through as they are: `DX_EV_BUTTON`, `DX_EV_DIAL`, `DX_EV_TAPE`, `DX_EV_MODE` and `DX_EV_SYSTEM`. The one button is `DX_BTN_PUSH`, the push of the list knob. Its values are `DX_PRESS_RELEASE`, `DX_PRESS_DOWN`, `DX_PRESS_LONG` and `DX_PRESS_CLICK`, so a push ends as press, release and click, or as press, long push and release. A dial event's code names one of three dials: `DX_DIAL_LIST` for the list knob, `DX_DIAL_SUB` for the submenu wheel and `DX_DIAL_TUNE` for the tuner. Its value is the signed detent count. The seam passes an unknown type or code through too, and the UI drops it.
 
-`dx_plat_mode()` reads the mode selector with `pip_read_mode()` and hands the result to `dx_mode_from()` with the `hw_flags` of `sys_info`. It gives one of three answers. A read of 0 or more is the position, as it is: the shell judges a position past the last tab. A failed read is `DX_MODE_NONE` when `hw_flags` has `DX_HW_CONTROLS`, so a selector is there and gave no position yet. Without that bit it is `DX_MODE_ABSENT`. The Pip-OS in `external/` never sets `DX_HW_CONTROLS`, so before the first mode key since boot the read answers absent.
+`dx_plat_mode()` reads the mode selector with `pip_read_mode()` and hands the result to `dx_mode_from()` with the `hw_flags` of `sys_info`. It gives one of three answers. A read of 0 or more is the position, as it is: the shell judges a position past the last tab. A failed read is `DX_MODE_NONE` when `hw_flags` has `DX_HW_CONTROLS`, so a selector is there and gave no position yet. Without that bit it is `DX_MODE_ABSENT`. Pip-OS sets `DX_HW_CONTROLS` when the control expander answered at boot. QEMU has no expander unless a test adds one, so there the read answers absent before the first mode key since boot.
 
 The host fake gives a recorder instead. Each call becomes one line of a draw list, for example `text 8 4 "STAT" fg none s1`. Colours that match the theme print as `fg`, `dim`, `faint` or `bg`.
 
@@ -97,7 +97,7 @@ A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob det
 
 The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It still reads `abi_version` from `sys_info` before it trusts a field of 1.3 to 1.6.
 
-Deitrix does nothing with the tuner yet. Pip-OS sends nothing for the volume wheel, the flashlight button and the power button yet. On a real board it reads only the list knob and its push. The submenu wheel, the tuner and the mode selector come from the serial console and the script channel only, so on a board the tab changes only from the console.
+Deitrix does nothing with the tuner yet. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The UI drops it: no redraw, no tone, and the notice stays. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs. The buttons turn the screen white, off or on, and Deitrix runs and draws on. The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first, so a change the autosave has not written is lost. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
 The shell sets the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
 
@@ -357,7 +357,7 @@ The last line comes from the start tab step below, after the loads and before `d
 6. The start tab, `dx_start_tab()`. It reads the mode once:
    - A position below the tab count: the ROM opens on it and stores it as the last tab, also when it is the first tab and nothing moved. No notice.
    - `DX_MODE_NONE`: the ROM opens on the saved last tab and shows the notice "Mode selector gives no position." in the footer until the first event.
-   - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. On the Pip-OS in `external/` no selector answers, so every cold start reads absent and logs `mode=absent`.
+   - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. QEMU has no control expander unless a test adds one, so a cold start there reads absent and logs `mode=absent`.
    - A position at or past the tab count: the ROM opens on the saved last tab. No notice, and the settings do not change.
 
    It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. Then the first frame and `deitrix: ready`.
@@ -455,7 +455,7 @@ The tab logs one line when a frame shows another view, just before the present. 
 ```
 deitrix: stat shows ATTRS sel=3 top=0
 deitrix: stat shows STATUS
-deitrix: stat about Deitrix=0.1.0 | Pip-OS=7.1.0 | ABI=1.3 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
+deitrix: stat about Deitrix=0.1.0 | Pip-OS=8.0.0 | ABI=2.0 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
 ```
 
 ABOUT logs its line when the page shows and when the uptime's minute changes, not on every frame. A test that needs a newer value leaves the page and comes back. The profile's gauge data is `dx_profile_gauge_t` in `model/profile.h`, apart from the widget's `dx_gauge_t`. `src/screens/stat_draw.c` draws the name and the gauges.
@@ -507,11 +507,11 @@ SELECT runs the selected tape:
 1. A data tape is not run: the result line says "Data tapes cannot be started.". Pip-OS would refuse it with `-PIP_ENOEXEC`, and that answer for a data tape gives the same line.
 2. `dx_autosave_flush()` writes any change that is not on the card, so a tape that crashes the device loses nothing. This includes changes the autosave gave up on. When a write fails, the tape does not run and the result line says "Save failed. Push again runs it.". The radio keeps playing. The next fresh SELECT runs the tape even if the write fails again. Moving the selection or leaving the sub-tab or the tab drops that line and the second chance. Only a fresh SELECT counts. A card that cannot be written must not block every tape, and the user must know the changes are not safe first.
 3. `dx_radio_stop()` stops the radio. Pip-OS stops the sound when a tape starts, so the service must not think it still plays. After the tape the radio stays off.
-4. `dx_plat_holo_launch(file, "")` runs the tape. The ROM waits inside the call.
+4. `dx_plat_holo_launch(file, "")` runs the tape. The ROM waits inside the call. A move of the mode selector while the tape runs makes Pip-OS end it one second later, and the call returns -43, `-PIP_ECANCELED`. The seam has no name for it. The log says `deitrix: data tape rc=-43`, and no `tape_stop` plays, since the result is negative.
 5. `dx_tapes_poll()` asks for the slot changes, the listing is read again and the whole frame redraws, since the back buffer holds what the tape drew.
 6. `launch()` adds `DX_UI_RESYNC` to its result, whatever the tape returned, and the shell reads the mode, since the selector can move while a tape runs. The two early returns of steps 1 and 2 do not.
 
-The result line shows under the list until the selection moves or the sub-tab is left: "Tape ended, status N." for an exit status, "Tape was stopped by the system." for a fault, "Not a holotape." for a file that fails validation, "Card error." for a read error, "Tape not found." when the file vanished, "Tape pulled while running." for `-PIP_ENODEV`, when the slot card of the running tape left, and "The tape could not start." for any other error.
+The result line shows under the list until the selection moves or the sub-tab is left: "Tape ended, status N." for an exit status, "Tape was stopped by the system." for a fault, "Not a holotape." for a file that fails validation, "Card error." for a read error, "Tape not found." when the file vanished, "Tape pulled while running." for `-PIP_ENODEV`, when the slot card of the running tape left, and "The tape could not start." for any other error. That includes -43, a tape the mode selector ended. The line then shows only when the selector is back on DATA, since the tab's `leave` drops it.
 
 CLOCK shows the time as `HH:MM:SS` in the stroke font at unit 6, the date and the weekday under it, and "The clock runs in UTC.". `src/model/data_time.c` computes the weekday and converts Unix seconds to fields and back for 2000 to 2099. Without a clock the page shows `--:--:--` and "No clock. Push to set the time.". The tick reads the clock every 250 ms and asks for a redraw only when the second changed. On NOTES and TAPES the tick returns 0.
 
@@ -581,7 +581,7 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 
 BACK does nothing on any row. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
 
-The tab reads the stations from `dx_content_radio()`, the settings from `dx_content_settings()`, and what plays from `dx_radio_current()` and `dx_radio_failed()`. A start sets the last station with `dx_settings_set_station`. A stop keeps it. The volume goes through `dx_settings_set_volume` and `dx_radio_set_volume`, the UI sounds through `dx_settings_set_ui_sound` and `dx_ui_sound_enable`. Each setter counts a change only when the value changes, and the autosave writes DEITRIX.SAV. A refused step counts none.
+The tab reads the stations from `dx_content_radio()`, the settings from `dx_content_settings()`, and what plays from `dx_radio_current()` and `dx_radio_failed()`. A start sets the last station with `dx_settings_set_station`. A stop keeps it. The Volume row draws `settings.volume`, the saved volume, not a read of the master. So a turn of the volume wheel leaves the row's number, and the next step on the row sets the master from that number. A wheel turn counts no change and is not saved. The volume goes through `dx_settings_set_volume` and `dx_radio_set_volume`, the UI sounds through `dx_settings_set_ui_sound` and `dx_ui_sound_enable`. Each setter counts a change only when the value changes, and the autosave writes DEITRIX.SAV. A refused step counts none.
 
 At start the cursor goes to the last station. The radio does not resume: the station is only selected. Without stations the cursor starts on Volume.
 
