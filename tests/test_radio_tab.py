@@ -144,8 +144,9 @@ def test_radio_survives_a_reboot(board, kernel_image, card, tmp_path, need_mtool
         walk(vm, 0, 3)
         key(vm, controls.select, "station=4")
         key(vm, controls.select, "off")
-        # A save after the last change.
-        at = vm.serial.index("deitrix: radio off")
+        # A save after the last change. The station is the change: turning
+        # the radio off stores nothing, so the save may come before "off".
+        at = vm.serial.index("deitrix: radio station=4")
         deadline = time.monotonic() + 20
         while not SAVE_OK.search(vm.serial, at):
             assert time.monotonic() < deadline, vm.serial[at:]
