@@ -1,4 +1,4 @@
-/* The levels view of the RADIO tab against the fake platform. */
+/* The audio page of DATA's SETTINGS against the fake platform. */
 #include "rc_test.h"
 #include "tfmt.h"
 
@@ -7,6 +7,7 @@
 #include "app.h"
 #include "content.h"
 #include "fake_platform.h"
+#include "screens/data_view.h"
 #include "screens/radio_screen.h"
 #include "screens/screens.h"
 #include "services/services.h"
@@ -15,14 +16,18 @@
 #define CHECK_INT(a, b) CHECK_EQ((int64_t)(a), (int64_t)(b))
 
 #define INI_PATH  "/PIPBOY/DATA/RADIO.INI"
+#define TAB_DATA  2
 #define TAB_RADIO 4
 #define DENY_HZ   180
 #define MOVE_HZ   1400
 
-#define HINT_VOLUME_OLD "TURN: move  WHEEL: volume"
-#define HINT_VOLUME     "WHEEL: volume  PUSH: levels"
-#define HINT_VIEW       "WHEEL: level  PUSH: done"
+#define HINT_SETTINGS "PUSH: open"
+#define HINT_ROW      "TURN: move  PUSH: adjust  HOLD: back"
+#define HINT_ADJUST   "TURN: level  PUSH: done"
+#define HINT_VOLUME   "TURN: move  WHEEL: volume"
+#define NOTE_ADJUST   "Turn to set the level. Push when done."
 
+static const dx_screen_t *const data = &dx_screen_data;
 static const dx_screen_t *const radio = &dx_screen_radio;
 
 /* 1 a tune, 2 a looping track. */
@@ -31,8 +36,21 @@ static const char SMALL[] =
     "[station.1]\nname = Morning\nkind = tune\nfile = MORN.TUN\n"
     "[station.2]\nname = Hearth\nkind = pcm\nfile = HEARTH.PCM\n";
 
+static unsigned send(int type, int repeat)
+{
+    dx_ui_event_t ev = { type, repeat, 0 };
+
+    return data->event(data->st, &ev);
+}
+
+static unsigned key(int type)
+{
+    return send(type, 0);
+}
+
 /* Loads `ini` (NULL: no file) as the card's RADIO.INI and starts the
- * radio as dx_main does, on a fake kernel of ABI `abi`. */
+ * radio as dx_main does, on a fake kernel of ABI `abi`, then shows
+ * DATA's SETTINGS: one wheel detent back from NOTES. */
 static void load_at(const char *ini, uint32_t abi)
 {
     fake_reset();
@@ -49,21 +67,11 @@ static void load_at(const char *ini, uint32_t abi)
     dx_radio_attach(dx_content_radio());
     dx_service_radio.init(fake.ticks);
     dx_radio_screen_reset();
+    dx_data_reset();
     dx_autosave_attach(dx_content_settings(), dx_content_items());
     dx_service_autosave.init(fake.ticks);
+    key(DX_UI_PAGE_PREV);
     fake.log[0] = '\0';
-}
-
-static unsigned send(int type, int repeat)
-{
-    dx_ui_event_t ev = { type, repeat, 0 };
-
-    return radio->event(radio->st, &ev);
-}
-
-static unsigned key(int type)
-{
-    return send(type, 0);
 }
 
 static void draw(void)
@@ -71,7 +79,7 @@ static void draw(void)
     dx_ctx_t c = fake_ctx();
 
     fake_clear_draws();
-    radio->draw(radio->st, &c, dx_frame_body());
+    data->draw(data->st, &c, dx_frame_body());
 }
 
 /* The last log line, without its line end. */
@@ -121,30 +129,30 @@ static int tones_of(uint32_t hz)
 
 static void check_hint(const char *want)
 {
-    const char *h = radio->hint(radio->st);
+    const char *h = data->hint(data->st);
 
     CHECK_STR(h, want);
     CHECK(strlen(h) <= DX_HINT_MAX);
 }
 
-/* With no station the cursor starts on the Volume row. */
-static void open_view(void)
+/* The page open on its first row, on an empty card of ABI 1.6. */
+static void open_page(void)
 {
     load_at(NULL, DX_ABI_1_6);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
-    CHECK(dx_radio_levels_is_open());
+    CHECK(dx_data_audio_is_open());
 }
 
-/* Through the app shell with the radio service. */
-static const dx_service_t *const radio_only[] = { &dx_service_radio };
-
-static void shell_start(dx_app_t *app)
+/* The page open and adjusting its first row. */
+static void adjust_page(void)
 {
-    CHECK_INT(dx_app_init(app, dx_rom_screens, dx_rom_screen_count), 0);
-    dx_app_set_tab(app, TAB_RADIO);
-    CHECK_INT(dx_app_start_services(app, radio_only, 1), 0);
-    dx_app_step(app);
+    open_page();
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK(dx_data_audio_adjusting());
 }
+
+/* Through the app shell with the radio service, on SETTINGS. */
+static const dx_service_t *const radio_only[] = { &dx_service_radio };
 
 static void step(dx_app_t *app)
 {
@@ -160,6 +168,14 @@ static void steps(dx_app_t *app, int n)
     while (n-- > 0) {
         step(app);
     }
+}
+
+static void shell_start(dx_app_t *app)
+{
+    CHECK_INT(dx_app_init(app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_app_set_tab(app, TAB_DATA);
+    CHECK_INT(dx_app_start_services(app, radio_only, 1), 0);
+    dx_app_step(app);
 }
 
 /* A held key through the shell: one fresh event, then `repeats`
@@ -181,62 +197,61 @@ static void held(dx_app_t *app, int type, int repeats)
 TEST(select_opens_the_view_on_1_6)
 {
     load_at(NULL, DX_ABI_1_6);
-    CHECK(dx_radio_levels_there());
-    check_hint(HINT_VOLUME);
+    CHECK(dx_data_audio_there());
+    check_hint(HINT_SETTINGS);
     fake.levels[DX_SOUND_RADIO] = 40;
     fake.levels[DX_SOUND_RECORDINGS] = 55;
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_INT(fake.level_calls, 4);
     CHECK_INT(fake.level_set_count, 0);
-    CHECK_STR(fake.log, "deitrix: radio levels radio=40 sfx=100 recordings=55 games=100\n");
-    check_hint(HINT_VIEW);
-    /* A repeat of SELECT opens nothing: it is the view's now. */
+    CHECK_STR(fake.log, "deitrix: audio open radio=40 sfx=100 recordings=55 games=100\n");
+    check_hint(HINT_ROW);
+    /* A further detent of the push leaves the page as it is. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: radio idle");
-    CHECK(dx_radio_levels_is_open());
+    CHECK_STR(last_log(), "deitrix: audio idle");
+    CHECK(dx_data_audio_is_open());
+    CHECK(!dx_data_audio_adjusting());
     CHECK_INT(fake.level_calls, 4);
 }
 
 TEST(longest_open_line)
 {
-    open_view();
-    CHECK_STR(fake.log, "deitrix: radio levels radio=100 sfx=100 recordings=100 games=100\n");
-    CHECK_INT(strlen(fake.log), 65);
+    open_page();
+    CHECK_STR(fake.log, "deitrix: audio open radio=100 sfx=100 recordings=100 games=100\n");
+    CHECK_INT(strlen(fake.log), 63);
 }
 
 TEST(a_repeat_of_select_does_not_open)
 {
     load_at(NULL, DX_ABI_1_6);
     send(DX_UI_SELECT, 1);
-    CHECK(!dx_radio_levels_is_open());
+    CHECK(!dx_data_audio_is_open());
     CHECK_INT(fake.level_calls, 0);
-    CHECK_STR(last_log(), "deitrix: radio idle");
+    check_hint(HINT_SETTINGS);
 }
 
-/* Before 1.6: no view, today's hint, no level call in a walk. */
+/* Before 1.6: the row is dim, a push is ignored, no level call in a walk. */
 static void no_view_on(uint32_t abi)
 {
     static const int keys[] = { DX_UI_SELECT, DX_UI_UP, DX_UI_SELECT, DX_UI_DOWN, DX_UI_DOWN,
-                                DX_UI_SELECT, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_BACK, DX_UI_UP,
-                                DX_UI_UP, DX_UI_SELECT, DX_UI_DOWN, DX_UI_SELECT };
+                                DX_UI_SELECT, DX_UI_BACK, DX_UI_UP, DX_UI_UP, DX_UI_SELECT,
+                                DX_UI_DOWN, DX_UI_SELECT };
     size_t i;
 
     load_at(SMALL, abi);
-    CHECK(!dx_radio_levels_there());
-    key(DX_UI_DOWN);
-    key(DX_UI_DOWN);
-    check_hint(HINT_VOLUME_OLD);
+    CHECK(!dx_data_audio_there());
+    check_hint(DX_HINT_PAGE);
+    draw();
+    CHECK(strstr(fake.draws, "rect 0 48 320 16 dim fill\ntext 12 48 \"Audio\" bg dim s1\n") != NULL);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: radio idle");
-    CHECK(!dx_radio_levels_is_open());
+    CHECK(!dx_data_audio_is_open());
     for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
         key(keys[i]);
         draw();
-        radio->hint(radio->st);
+        data->hint(data->st);
     }
-    dx_radio_stop();
     CHECK_INT(fake.level_calls, 0);
-    CHECK(!dx_radio_levels_is_open());
+    CHECK(!dx_data_audio_is_open());
 }
 
 TEST(no_view_before_1_6)
@@ -247,35 +262,42 @@ TEST(no_view_before_1_6)
 
 TEST(select_and_back_close_left_does_not)
 {
-    open_view();
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
-    CHECK(dx_radio_levels_is_open());
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
-    CHECK_STR(last_log(), "deitrix: radio levels closed");
-    CHECK(!dx_radio_levels_is_open());
-    check_hint(HINT_VOLUME);
+    open_page();
+    /* The push starts adjusting, the next push ends it. */
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: audio adjust radio");
+    CHECK(dx_data_audio_adjusting());
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: audio done radio");
+    CHECK(!dx_data_audio_adjusting());
+    /* The long push while adjusting ends it and keeps the page. */
     key(DX_UI_SELECT);
-    CHECK(dx_radio_levels_is_open());
-    /* A repeat of BACK does nothing. */
+    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(last_log(), "deitrix: audio done radio");
+    CHECK(!dx_data_audio_adjusting());
+    CHECK(dx_data_audio_is_open());
+    /* A further detent of either does nothing. */
     CHECK_INT(send(DX_UI_BACK, 1), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: radio idle");
-    CHECK(dx_radio_levels_is_open());
+    CHECK_STR(last_log(), "deitrix: audio idle");
+    CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
+    CHECK(dx_data_audio_is_open());
+    CHECK(!dx_data_audio_adjusting());
+    /* The long push on a row closes the page. */
     CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
-    CHECK(!dx_radio_levels_is_open());
-    /* The cursor is on the Volume row: LEFT changes the master. */
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY);
-    CHECK_STR(last_log(), "deitrix: radio volume=70");
-    CHECK_INT(fake.volume, 70);
-    CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
+    CHECK_STR(last_log(), "deitrix: audio closed");
+    CHECK(!dx_data_audio_is_open());
+    check_hint(HINT_SETTINGS);
+    CHECK_INT(fake.level_set_count, 0);
 }
 
 TEST(reset_closes_the_view)
 {
-    open_view();
-    dx_radio_screen_reset();
-    CHECK(!dx_radio_levels_is_open());
-    dx_radio_levels_close(); /* closed: nothing */
-    CHECK(!dx_radio_levels_is_open());
+    adjust_page();
+    dx_data_reset();
+    CHECK(!dx_data_audio_is_open());
+    CHECK(!dx_data_audio_adjusting());
+    dx_data_audio_close(); /* closed: nothing */
+    CHECK(!dx_data_audio_is_open());
 }
 
 /* ---- Drawing --------------------------------------------------------------- */
@@ -289,58 +311,89 @@ TEST(view_draw_list)
     fake.levels[DX_SOUND_GAMES] = 0;
     key(DX_UI_SELECT);
     draw();
-    CHECK_STR(fake.draws,
-              "text 12 23 \"SOUND LEVELS\" fg none s1\n"
-              "line 0 41 319 41 faint\n"
-              "rect 0 48 320 16 fg fill\n"
-              "text 12 48 \"Radio tunes\" bg fg s1\n"
-              "text 300 48 \"40\" bg fg s1\n"
-              "rect 108 51 176 10 bg outline\n"
-              "rect 110 53 68 6 bg fill\n"
-              "text 12 64 \"Effects\" dim none s1\n"
-              "text 292 64 \"100\" fg none s1\n"
-              "rect 108 67 176 10 dim outline\n"
-              "rect 110 69 172 6 fg fill\n"
-              "text 12 80 \"Recordings\" dim none s1\n"
-              "text 300 80 \"55\" fg none s1\n"
-              "rect 108 83 176 10 dim outline\n"
-              "rect 110 85 94 6 fg fill\n"
-              "text 12 96 \"Games\" dim none s1\n"
-              "text 308 96 \"0\" fg none s1\n"
-              "rect 108 99 176 10 dim outline\n"
-              "text 12 120 \"Stations that play a tune\" dim none s1\n");
+    CHECK(strstr(fake.draws, "text 172 23 \"SETTINGS\" fg none s1\n") != NULL);
+    CHECK(strstr(fake.draws,
+                 "line 0 41 319 41 faint\n"
+                 "text 12 46 \"AUDIO\" fg none s1\n"
+                 "line 0 64 319 64 faint\n"
+                 "rect 0 70 320 16 fg fill\n"
+                 "text 12 70 \"Radio tunes\" bg fg s1\n"
+                 "text 300 70 \"40\" bg fg s1\n"
+                 "rect 108 73 176 10 bg outline\n"
+                 "rect 110 75 68 6 bg fill\n"
+                 "text 12 86 \"Effects\" dim none s1\n"
+                 "text 292 86 \"100\" fg none s1\n"
+                 "rect 108 89 176 10 dim outline\n"
+                 "rect 110 91 172 6 fg fill\n"
+                 "text 12 102 \"Recordings\" dim none s1\n"
+                 "text 300 102 \"55\" fg none s1\n"
+                 "rect 108 105 176 10 dim outline\n"
+                 "rect 110 107 94 6 fg fill\n"
+                 "text 12 118 \"Games\" dim none s1\n"
+                 "text 308 118 \"0\" fg none s1\n"
+                 "rect 108 121 176 10 dim outline\n"
+                 "text 12 142 \"Stations that play a tune\" dim none s1\n") != NULL);
     CHECK(inside_body());
     /* The last row selected: its line under the rows. */
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
     draw();
-    CHECK(strstr(fake.draws, "text 12 120 \"Holotape games\" dim none s1\n") != NULL);
-    CHECK(strstr(fake.draws, "rect 0 96 320 16 fg fill\n"
-                             "text 12 96 \"Games\" bg fg s1\n"
-                             "text 308 96 \"0\" bg fg s1\n"
-                             "rect 108 99 176 10 bg outline\n"
-                             "text 12 120") != NULL);
+    CHECK(strstr(fake.draws, "text 12 142 \"Holotape games\" dim none s1\n") != NULL);
+    CHECK(strstr(fake.draws, "rect 0 118 320 16 fg fill\n"
+                             "text 12 118 \"Games\" bg fg s1\n"
+                             "text 308 118 \"0\" bg fg s1\n"
+                             "rect 108 121 176 10 bg outline\n"
+                             "text 12 142") != NULL);
     CHECK(inside_body());
+}
+
+TEST(adjusting_shows_its_mark_and_note)
+{
+    adjust_page();
+    draw();
+    CHECK(strstr(fake.draws, "text 2 70 \">\" bg fg s1\n") != NULL);
+    CHECK(strstr(fake.draws, "text 12 142 \"" NOTE_ADJUST "\" dim none s1\n") != NULL);
+    CHECK(inside_body());
+    check_hint(HINT_ADJUST);
+    key(DX_UI_SELECT);
+    draw();
+    CHECK(strstr(fake.draws, "\">\"") == NULL);
+    CHECK(strstr(fake.draws, NOTE_ADJUST) == NULL);
+    check_hint(HINT_ROW);
 }
 
 /* ---- Keys ------------------------------------------------------------------ */
 
 TEST(up_down_move_and_stop_at_both_ends)
 {
-    open_view();
+    open_page();
     CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: radio level end row=0");
+    CHECK_STR(last_log(), "deitrix: audio end row=radio");
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
-    CHECK_STR(last_log(), "deitrix: radio level row=1");
+    CHECK_STR(last_log(), "deitrix: audio row=sfx");
     CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
-    CHECK_STR(last_log(), "deitrix: radio level row=3");
+    CHECK_STR(last_log(), "deitrix: audio row=games");
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: radio level end row=3");
+    CHECK_STR(last_log(), "deitrix: audio end row=games");
     CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
-    CHECK_STR(last_log(), "deitrix: radio level row=2");
+    CHECK_STR(last_log(), "deitrix: audio row=recordings");
     CHECK_INT(fake.level_set_count, 0);
+}
+
+TEST(a_turn_on_a_row_never_sets)
+{
+    open_page();
+    key(DX_UI_DOWN);
+    key(DX_UI_DOWN);
+    send(DX_UI_DOWN, 1);
+    key(DX_UI_UP);
+    send(DX_UI_UP, 1);
+    key(DX_UI_UP);
+    CHECK_INT(fake.level_set_count, 0);
+    CHECK_INT(fake.levels[DX_SOUND_RADIO], 100);
+    CHECK_INT(fake.levels[DX_SOUND_GAMES], 100);
 }
 
 TEST(steps_of_five_by_row_and_kind)
@@ -362,27 +415,30 @@ TEST(steps_of_five_by_row_and_kind)
         if (i > 0) {
             key(DX_UI_DOWN);
         }
-        /* Off the grid: the next multiple of 5 each way. */
-        CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        key(DX_UI_SELECT); /* adjust */
+        /* Off the grid: the next multiple of 5 each way. Clockwise adds. */
+        CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 85);
-        tfmt(want, sizeof(want), "deitrix: radio level %s=85", names[i]);
+        tfmt(want, sizeof(want), "deitrix: audio %s=85", names[i]);
         CHECK_STR(last_log(), want);
-        CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 90);
-        CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
-        CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+        CHECK_INT(send(DX_UI_UP, 1), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
         CHECK_INT(fake.levels[kinds[i]], 80);
         CHECK_INT(fake.level_set_count, sets + 4);
         CHECK_INT(fake.level_sets[sets].which, kinds[i]);
         CHECK_INT(fake.level_sets[sets].level, 85);
         CHECK_INT(fake.level_sets[sets + 3].which, kinds[i]);
         CHECK_INT(fake.level_sets[sets + 3].level, 80);
+        key(DX_UI_SELECT); /* done */
     }
     /* From 83 down: 80. */
     fake.levels[DX_SOUND_RADIO] = 83;
+    key(DX_UI_BACK);
     key(DX_UI_SELECT);
     key(DX_UI_SELECT);
-    key(DX_UI_PAGE_PREV);
+    key(DX_UI_UP);
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 80);
     /* The master never moved. */
     CHECK_INT(fake.volume, 80);
@@ -394,9 +450,9 @@ TEST(limits_refuse_with_one_deny)
     int sets;
     int v;
 
-    open_view();
+    adjust_page();
     for (v = 100; v > 0; v -= 5) {
-        send(DX_UI_PAGE_PREV, 1);
+        send(DX_UI_UP, 1);
     }
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 0);
     /* The steps store once, after the quiet time. */
@@ -406,16 +462,18 @@ TEST(limits_refuse_with_one_deny)
     CHECK_INT(fake.store_count, 1);
     fake.tone_count = 0;
     sets = fake.level_set_count;
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: radio level refused radio=0");
+    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED);
+    CHECK_STR(last_log(), "deitrix: audio refused radio=0");
     CHECK_INT(tones_of(DENY_HZ), 1);
-    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_UP, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 1);
+    key(DX_UI_SELECT);
     key(DX_UI_DOWN);
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: radio level refused sfx=100");
+    key(DX_UI_SELECT);
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED);
+    CHECK_STR(last_log(), "deitrix: audio refused sfx=100");
     CHECK_INT(tones_of(DENY_HZ), 2);
-    CHECK_INT(send(DX_UI_PAGE_NEXT, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_DOWN, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 2);
     CHECK_INT(fake.level_set_count, sets);
     /* No change counted: no second store. */
@@ -424,8 +482,8 @@ TEST(limits_refuse_with_one_deny)
     CHECK_INT(fake.store_count, 1);
     draw();
     /* An empty bar: the outline only. */
-    CHECK(strstr(fake.draws, "text 308 48 \"0\" fg none s1\nrect 108 51 176 10 dim outline\n"
-                             "rect 0 64") != NULL);
+    CHECK(strstr(fake.draws, "text 308 70 \"0\" fg none s1\nrect 108 73 176 10 dim outline\n"
+                             "rect 0 86") != NULL);
 }
 
 TEST(held_left_in_the_view_never_changes_the_tab)
@@ -435,10 +493,15 @@ TEST(held_left_in_the_view_never_changes_the_tab)
     load_at(NULL, DX_ABI_1_6);
     shell_start(&app);
     steps(&app, fake_tap(FAKE_SELECT));
-    held(&app, DX_UI_PAGE_PREV, 30);
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(dx_radio_levels_is_open());
+    CHECK(dx_data_audio_is_open());
+    steps(&app, fake_tap(FAKE_SELECT));
+    CHECK(dx_data_audio_adjusting());
+    held(&app, DX_UI_UP, 30);
+    CHECK_INT(app.tab, TAB_DATA);
+    CHECK(dx_data_audio_is_open());
+    CHECK(dx_data_audio_adjusting());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 0);
+    CHECK_STR(data->hint(data->st), HINT_ADJUST);
     CHECK(strstr(fake.log, "deitrix: tab=") == NULL);
 }
 
@@ -448,7 +511,7 @@ TEST(held_left_in_the_view_never_changes_the_tab)
 static unsigned step_as_shell(int type)
 {
     dx_ui_event_t ev = { type, 0, 0 };
-    unsigned r = radio->event(radio->st, &ev);
+    unsigned r = data->event(data->st, &ev);
 
     dx_ui_sound_event(dx_ui_sound_for(&ev, r, 0), r, 0);
     return r;
@@ -460,16 +523,17 @@ TEST(a_step_plays_the_move_tone_as_its_kind)
                                       DX_SOUND_GAMES };
     int i;
 
-    open_view();
+    open_page();
     for (i = 0; i < 4; i++) {
         int at, set;
 
         if (i > 0) {
             key(DX_UI_DOWN);
         }
+        key(DX_UI_SELECT);
         at = fake.audio_count;
         set = fake.level_set_count;
-        step_as_shell(DX_UI_PAGE_PREV);
+        step_as_shell(DX_UI_UP);
         /* One tone, after the set, and nothing from the shell. */
         CHECK_INT(fake.audio_count, at + 1);
         CHECK_INT(fake.level_set_count, set + 1);
@@ -478,26 +542,27 @@ TEST(a_step_plays_the_move_tone_as_its_kind)
         CHECK_INT(fake.audio[at].n, MOVE_HZ);
         CHECK_INT(fake.audio[at].first, 12);
         CHECK_INT(fake.audio[at].kind, kinds[i]);
+        key(DX_UI_SELECT);
     }
 }
 
 TEST(no_tone_with_ui_sounds_off)
 {
-    open_view();
+    adjust_page();
     fake.audio_count = 0;
     dx_ui_sound_enable(DX_UI_SOUND_OFF);
-    CHECK_INT(step_as_shell(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(step_as_shell(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
     CHECK_INT(fake.level_set_count, 1);
     CHECK_INT(fake.audio_count, 0);
 }
 
 TEST(a_tone_not_a_table_on_full)
 {
-    open_view();
+    adjust_page();
     fake.audio_count = 0;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
-    step_as_shell(DX_UI_PAGE_PREV);
+    step_as_shell(DX_UI_UP);
     CHECK_INT(fake.audio_count, 1);
     CHECK_INT(fake.audio[0].op, FAKE_AU_TONE);
     CHECK_INT(fake.audio[0].n, MOVE_HZ);
@@ -508,17 +573,16 @@ TEST(a_tone_not_a_table_on_full)
 TEST(no_tone_while_a_station_plays)
 {
     load_at(SMALL, DX_ABI_1_6);
-    /* Start the recorded station, then go to the Volume row. */
-    key(DX_UI_DOWN);
-    key(DX_UI_SELECT);
+    /* Start the recorded station. */
+    CHECK_INT(dx_radio_play(1, 0), 0);
     CHECK_INT(dx_radio_current(), 1);
-    key(DX_UI_DOWN);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
     fake.audio_count = 0;
     fake.tone_count = 0;
-    CHECK_INT(step_as_shell(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(step_as_shell(DX_UI_UP), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
     CHECK_INT(fake.levels[DX_SOUND_RECORDINGS], 95);
     CHECK_INT(fake.tone_count, 0);
     CHECK_INT(fake.audio_count, 0);
@@ -526,7 +590,37 @@ TEST(no_tone_while_a_station_plays)
     dx_radio_stop();
 }
 
-/* ---- The dial -------------------------------------------------------------- */
+/* ---- The wheel and the mode selector ------------------------------------- */
+
+TEST(the_wheel_closes_the_page_and_pages)
+{
+    dx_app_t app;
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_SUB, 2 };
+
+    /* From a row. */
+    open_page();
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK(!dx_data_audio_is_open());
+    check_hint(DX_HINT_PAGE); /* NOTES on an empty card */
+    /* From adjusting: the level keeps its last value. */
+    adjust_page();
+    key(DX_UI_UP);
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK(!dx_data_audio_is_open());
+    CHECK(!dx_data_audio_adjusting());
+    CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
+    /* Two detents through the shell: NOTES, then TAPES. */
+    load_at(NULL, DX_ABI_1_6);
+    shell_start(&app);
+    steps(&app, fake_tap(FAKE_SELECT));
+    CHECK(dx_data_audio_is_open());
+    fake.log[0] = '\0';
+    dx_app_input(&app, &ev);
+    dx_app_step(&app);
+    CHECK(!dx_data_audio_is_open());
+    CHECK(strstr(fake.log, "deitrix: data tapes") != NULL);
+    CHECK_INT(app.tab, TAB_DATA);
+}
 
 TEST(the_dial_changes_the_tab_and_closes_the_view)
 {
@@ -536,22 +630,37 @@ TEST(the_dial_changes_the_tab_and_closes_the_view)
     load_at(NULL, DX_ABI_1_6);
     shell_start(&app);
     n = fake_tap(FAKE_SELECT);
-    n += fake_tap(FAKE_PAGE_PREV);
+    n += fake_tap(FAKE_SELECT);
+    n += fake_tap(FAKE_UP);
     steps(&app, n);
-    CHECK(dx_radio_levels_is_open());
+    CHECK(dx_data_audio_is_open());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
     steps(&app, fake_tab(&app, 0));
-    CHECK(app.tab != TAB_RADIO);
-    CHECK(!dx_radio_levels_is_open());
-    steps(&app, fake_tab(&app, TAB_RADIO));
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(!dx_radio_levels_is_open());
-    CHECK_STR(radio->hint(radio->st), HINT_VOLUME);
-    fake.log[0] = '\0';
-    steps(&app, fake_tap(FAKE_UP));
-    CHECK(strstr(fake.log, "deitrix: radio row=") != NULL ||
-          strstr(fake.log, "deitrix: radio end row=") != NULL);
+    CHECK(app.tab != TAB_DATA);
+    CHECK(!dx_data_audio_is_open());
+    steps(&app, fake_tab(&app, TAB_DATA));
+    CHECK_INT(app.tab, TAB_DATA);
+    CHECK(!dx_data_audio_is_open());
+    CHECK(!dx_data_audio_adjusting());
+    CHECK_STR(data->hint(data->st), HINT_SETTINGS);
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
+}
+
+/* ---- RADIO's Volume row -------------------------------------------------- */
+
+TEST(radio_volume_push_opens_nothing)
+{
+    dx_ui_event_t ev = { DX_UI_SELECT, 0, 0 };
+
+    load_at(NULL, DX_ABI_1_6);
+    fake.level_calls = 0;
+    fake.log[0] = '\0';
+    /* With no station the cursor starts on the Volume row. */
+    CHECK_INT(radio->event(radio->st, &ev), DX_UI_IGNORED);
+    CHECK_STR(fake.log, "deitrix: radio idle\n");
+    CHECK_INT(fake.level_calls, 0);
+    CHECK(!dx_data_audio_is_open());
+    CHECK_STR(radio->hint(radio->st), HINT_VOLUME);
 }
 
 /* ---- Failed calls ---------------------------------------------------------- */
@@ -561,8 +670,8 @@ TEST(a_failed_read_keeps_the_view_closed)
     load_at(NULL, DX_ABI_1_6);
     fake.level_rc = DX_EIO;
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
-    CHECK(!dx_radio_levels_is_open());
-    CHECK_STR(fake.log, "deitrix: radio idle\n");
+    CHECK(!dx_data_audio_is_open());
+    CHECK(strstr(fake.log, "deitrix: audio") == NULL);
     fake.level_rc = 0;
 }
 
@@ -570,18 +679,18 @@ TEST(a_failed_set_keeps_the_row)
 {
     uint32_t f = 0;
 
-    open_view();
+    adjust_page();
     fake.level_rc = DX_EIO;
     fake.tone_count = 0;
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED);
-    CHECK_STR(last_log(), "deitrix: radio level failed radio rc=-5");
+    CHECK_INT(key(DX_UI_UP), DX_UI_HANDLED);
+    CHECK_STR(last_log(), "deitrix: audio failed radio rc=-5");
     CHECK_INT(tones_of(DENY_HZ), 1);
-    CHECK_INT(send(DX_UI_PAGE_PREV, 1), DX_UI_HANDLED);
+    CHECK_INT(send(DX_UI_UP, 1), DX_UI_HANDLED);
     CHECK_INT(tones_of(DENY_HZ), 1);
     CHECK_INT(tones_of(MOVE_HZ), 0);
     CHECK_INT(fake.level_set_count, 0);
     draw();
-    CHECK(strstr(fake.draws, "text 292 48 \"100\" bg fg s1\n") != NULL);
+    CHECK(strstr(fake.draws, "text 292 70 \"100\" bg fg s1\n") != NULL);
     fake.ticks += DX_SAVE_MAX_MS + 1;
     CHECK_INT(dx_service_autosave.tick(fake.ticks, &f), 0);
     CHECK_INT(fake.level_calls, 4 + 2);

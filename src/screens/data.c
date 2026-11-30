@@ -1,9 +1,10 @@
 /*
- * The DATA tab: three sub-tabs. NOTES lists the notes on the card and
+ * The DATA tab: four sub-tabs. NOTES lists the notes on the card and
  * opens one, TAPES lists and runs the holotapes, CLOCK shows the time
- * and sets it. Leaving the tab closes an open note or the setter and
- * keeps the sub-tab and the selections. A wheel detent in an open note
- * or the setter closes it and pages, so the wheel pages from every view.
+ * and sets it, SETTINGS opens the audio page. Leaving the tab closes an
+ * open note, the setter or the audio page and keeps the sub-tab and the
+ * selections. A wheel detent in one of them closes it and pages, so the
+ * wheel pages from every view.
  */
 #include "screens/screens.h"
 
@@ -15,9 +16,9 @@
 #include "ui/subtabs.h"
 #include "ui/text.h"
 
-enum { SUB_NOTES, SUB_TAPES, SUB_CLOCK, SUB_COUNT };
+enum { SUB_NOTES, SUB_TAPES, SUB_CLOCK, SUB_SETTINGS, SUB_COUNT };
 
-static const char *const sub_labels[SUB_COUNT] = { "NOTES", "TAPES", "CLOCK" };
+static const char *const sub_labels[SUB_COUNT] = { "NOTES", "TAPES", "CLOCK", "SETTINGS" };
 
 /* The open note: its title row, a faint rule, then the body. */
 #define NOTE_TITLE_DY 4
@@ -108,6 +109,7 @@ void dx_data_reset(void)
     dx_mem_set(&data, 0, sizeof(data));
     dx_data_tapes_reset();
     dx_data_clock_reset();
+    dx_data_settings_reset();
 }
 
 static void enter(void *st)
@@ -127,6 +129,7 @@ static void leave(void *st)
     data.logged[0] = '\0';
     dx_data_tapes_leave();
     dx_data_clock_leave();
+    dx_data_settings_leave();
 }
 
 /* Opens the selected note: its body into the screen's buffer. */
@@ -156,11 +159,12 @@ static unsigned note_event(const dx_ui_event_t *ev)
     return dx_text_event(&data.text, ev);
 }
 
-/* 1 while a note or the setter is open. */
+/* 1 while a note, the setter or the audio page is open. */
 static int nested(void)
 {
     return (data.subs.active == SUB_NOTES && data.open) ||
-           (data.subs.active == SUB_CLOCK && dx_data_clock_nested());
+           (data.subs.active == SUB_CLOCK && dx_data_clock_nested()) ||
+           (data.subs.active == SUB_SETTINGS && dx_data_settings_nested());
 }
 
 static unsigned routed(const dx_ui_event_t *ev)
@@ -179,6 +183,9 @@ static unsigned routed(const dx_ui_event_t *ev)
     if (data.subs.active == SUB_CLOCK && dx_data_clock_nested() && !page) {
         return dx_data_clock_event(ev);
     }
+    if (data.subs.active == SUB_SETTINGS && dx_data_settings_nested() && !page) {
+        return dx_data_settings_event(ev);
+    }
     was = data.subs.active;
     r = dx_subtabs_event(&data.subs, ev);
     if (r != DX_UI_IGNORED) {
@@ -187,6 +194,9 @@ static unsigned routed(const dx_ui_event_t *ev)
         }
         if (was == SUB_CLOCK) {
             dx_data_clock_leave();
+        }
+        if (was == SUB_SETTINGS) {
+            dx_data_settings_leave();
         }
         if (data.subs.active == SUB_TAPES) {
             dx_data_tapes_enter();
@@ -198,6 +208,8 @@ static unsigned routed(const dx_ui_event_t *ev)
         return dx_data_tapes_event(ev);
     case SUB_CLOCK:
         return dx_data_clock_event(ev);
+    case SUB_SETTINGS:
+        return dx_data_settings_event(ev);
     default:
         break;
     }
@@ -208,10 +220,10 @@ static unsigned routed(const dx_ui_event_t *ev)
     return dx_list_event(&data.notes, ev);
 }
 
-/* An event that opened or closed a note or the setter changed the
- * level: the shell then swallows the repeats of its key (ui/latch.h).
- * A wheel detent that closes a note or the setter pages, with no level
- * change, so the rest of the turn pages on. */
+/* An event that opened or closed a note, the setter or the audio page
+ * changed the level: the shell then swallows the repeats of its key
+ * (ui/latch.h). A wheel detent that closes one of them pages, with no
+ * level change, so the rest of the turn pages on. */
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
     int before, paged;
@@ -304,6 +316,9 @@ static void draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
     case SUB_CLOCK:
         dx_data_clock_draw(ctx, r);
         break;
+    case SUB_SETTINGS:
+        dx_data_settings_draw(ctx, r);
+        break;
     default:
         if (data.open) {
             draw_note(ctx, r);
@@ -323,6 +338,8 @@ static const char *hint(void *st)
         return dx_data_tapes_hint();
     case SUB_CLOCK:
         return dx_data_clock_hint();
+    case SUB_SETTINGS:
+        return dx_data_settings_hint();
     default:
         break;
     }

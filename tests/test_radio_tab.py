@@ -251,17 +251,9 @@ def test_radio_no_file(board, kernel_image, card, tmp_path, need_mtools):
         wait_ready(vm)
         controls.to_tab(vm, "RADIO")
         shot(vm, tmp_path, "radio_empty")
-        # SELECT on the Volume row opens the levels view. The card keeps
-        # its stock levels, so the line is read by its form.
-        before = len(key_lines(vm))
-        controls.select(vm)
-        deadline = time.monotonic() + TIMEOUT
-        while len(key_lines(vm)) <= before:
-            assert time.monotonic() < deadline, vm.serial
-            time.sleep(0.05)
-        opened = key_lines(vm)[before]
-        assert re.fullmatch(r"levels radio=\d+ sfx=\d+ recordings=\d+ games=\d+", opened), opened
-        key(vm, controls.select, "levels closed")
+        # A push on the Volume row opens nothing.
+        key(vm, controls.select, "idle")
+        assert "deitrix: audio" not in vm.serial, vm.serial
         key(vm, controls.up, "end row=0")
         key(vm, controls.down, "row=1")
         key(vm, controls.select, "sound=0")

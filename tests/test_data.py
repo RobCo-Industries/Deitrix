@@ -1,4 +1,4 @@
-"""The DATA tab in QEMU: NOTES, TAPES and CLOCK.
+"""The DATA tab in QEMU: NOTES, TAPES, CLOCK and SETTINGS.
 
 DATA logs a "deitrix: data ..." line when a frame shows another view,
 just before the present:
@@ -8,6 +8,7 @@ just before the present:
     deitrix: data tapes sel=<n> top=<n> count=<n> | <result line>
     deitrix: data clock <HH:MM:SS> <YYYY-MM-DD> <weekday>, or "none"
     deitrix: data setter field=<n> <YYYY-MM-DD HH:MM> | <message>
+    deitrix: data settings sel=<n> count=<n>
 
 A launch logs "deitrix: data launch <FILE>" before the call and
 "deitrix: data tape rc=<n>" after it. A test takes its screenshot once
@@ -35,6 +36,8 @@ NOTES = serial_line(r"deitrix: data notes sel=(\d+) top=(\d+) count=(\d+)")
 NOTE = serial_line(r"deitrix: data note (\S+) top=(\d+) lines=(\d+)( cut)?")
 TAPES_LINE = serial_line(r"deitrix: data tapes sel=(\d+) top=(\d+) count=(-?\d+) \| (.*?)")
 TAPE_RC = serial_line(r"deitrix: data tape rc=(-?\d+)")
+SETTINGS = serial_line(r"deitrix: data settings sel=(\d+) count=(\d+)")
+AUDIO_LINE = serial_line(r"deitrix: audio (.*?)")
 SHOWN = serial_line(r"deitrix: radio shows (.*?)")
 RADIO_KEY = serial_line(r"deitrix: radio (station=\d+|off)")
 AUDIO_T = serial_line(r"@RC stage=pipos ev=audio op=(\w+) .*?t_ms=(\d+).*?")
@@ -90,11 +93,9 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
             k(vm)
         quiet(vm, NOTES)
         assert tabs(vm) == ["DATA"], vm.serial
-        # LEFT closes the note and pages to CLOCK; RIGHT shows the list
-        # with the same note selected.
-        before = count(vm, CLOCK)
-        controls.page_prev(vm)
-        assert wait_count(vm, CLOCK, before + 1)[-1] == ("none", ""), vm.serial
+        # LEFT closes the note and pages to SETTINGS; RIGHT shows the
+        # list with the same note selected.
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
         assert key(vm, controls.page_next, NOTES) == ("2", "0", "4")
         # RIGHT closes the note and pages to TAPES; LEFT shows the list.
         key(vm, controls.select, NOTE)
@@ -113,10 +114,8 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 3) == ["DATA", "MAP", "DATA"], vm.serial
         assert wait_count(vm, NOTES, before + 1)[-1] == ("2", "0", "4")
-        # LEFT on NOTES wraps to CLOCK, which has no clock here.
-        before = count(vm, CLOCK)
-        controls.page_prev(vm)
-        assert wait_count(vm, CLOCK, before + 1)[-1] == ("none", ""), vm.serial
+        # LEFT on NOTES wraps to SETTINGS.
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
         assert tabs(vm) == ["DATA", "MAP", "DATA"], vm.serial
         no_exception(vm)
 
@@ -272,6 +271,27 @@ def to_clock(vm):
     return wait_count(vm, CLOCK, before + 1)[-1]
 
 
+def test_data_settings(board, kernel_image, card, tmp_path, need_mtools):
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        to_data(vm)
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        golden(settled(vm, tmp_path), "data_settings")
+        # A turn each way and the long push do nothing.
+        for k in (controls.up, controls.down, controls.back):
+            k(vm)
+        quiet(vm, SETTINGS)
+        assert count(vm, AUDIO_LINE) == 0, vm.serial
+        # The push opens the audio page, the long push closes it.
+        assert key(vm, controls.select, AUDIO_LINE).startswith("open radio="), vm.serial
+        assert key(vm, controls.back, AUDIO_LINE) == "closed", vm.serial
+        # Forward from SETTINGS is NOTES, back from NOTES is SETTINGS.
+        assert key(vm, controls.page_next, NOTES) == ("0", "0", "4")
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        assert tabs(vm) == ["DATA"], vm.serial
+        no_exception(vm)
+
+
 def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
@@ -290,7 +310,7 @@ def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools
         assert key(vm, controls.select, SETTER) == ("1", "2026-01-01 00:00", "")
         assert key(vm, controls.more, SETTER) == ("1", "2026-02-01 00:00", "")
         # The wheel closes the setter without storing and pages.
-        key(vm, controls.page_next, NOTES)
+        assert key(vm, controls.page_next, SETTINGS) == ("0", "1"), vm.serial
         assert "data set_time" not in vm.serial, vm.serial
         assert key(vm, controls.page_prev, CLOCK) == ("none", "")
 

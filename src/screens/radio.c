@@ -37,7 +37,6 @@ void dx_radio_screen_reset(void)
 {
     sel = -1;
     shown = -1;
-    dx_radio_levels_close();
 }
 
 static int station_count(const dx_radio_t *r)
@@ -192,19 +191,11 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     (void)st;
     logged = 0;
     sync(r);
-    if (dx_radio_levels_is_open()) {
-        return dx_radio_levels_event(ev); /* it logs its own lines */
-    }
     if (ev->type == DX_UI_UP || ev->type == DX_UI_DOWN) {
         res = move(r, ev->type == DX_UI_UP ? -1 : 1);
     } else if (sel == row_volume(r)) {
         if (lr) {
             res = volume_key(ev);
-        } else if (ev->type == DX_UI_SELECT && !ev->repeat) {
-            res = dx_radio_levels_open();
-            if (res != DX_UI_IGNORED) {
-                return res; /* the view logged its open line */
-            }
         }
     } else if (sel == row_sound(r)) {
         if (lr || (ev->type == DX_UI_SELECT)) {
@@ -353,10 +344,6 @@ static void draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
 
     (void)st;
     sync(r);
-    if (dx_radio_levels_is_open()) {
-        dx_radio_levels_draw(ctx, area);
-        return;
-    }
     if (station_count(r) == 0) {
         draw_empty(r, ctx, area);
     } else {
@@ -383,12 +370,8 @@ static const char *hint(void *st)
 
     (void)st;
     sync(r);
-    if (dx_radio_levels_is_open()) {
-        return "WHEEL: level  PUSH: done";
-    }
     if (sel == row_volume(r)) {
-        return dx_radio_levels_there() ? "WHEEL: volume  PUSH: levels"
-                                       : "TURN: move  WHEEL: volume";
+        return "TURN: move  WHEEL: volume";
     }
     if (sel == row_sound(r)) {
         return "TURN: move  PUSH: sound on/off";
@@ -399,13 +382,6 @@ static const char *hint(void *st)
     return "TURN: move  PUSH: play";
 }
 
-/* A dial turn changes the tab: the levels view closes, its values stay. */
-static void leave(void *st)
-{
-    (void)st;
-    dx_radio_levels_close();
-}
-
 const dx_screen_t dx_screen_radio = {
-    "RADIO", NULL, leave, event, NULL, draw, hint, NULL,
+    "RADIO", NULL, NULL, event, NULL, draw, hint, NULL,
 };

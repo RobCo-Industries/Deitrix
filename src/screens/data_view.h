@@ -1,7 +1,8 @@
 /*
  * The DATA tab's parts: data.c holds the sub-tabs and NOTES,
  * data_tapes.c the holotape launcher, data_clock.c the clock and its
- * setter. Each part has the same hooks; data.c calls the active one.
+ * setter, data_settings.c the settings list and data_audio.c its audio
+ * page. Each part has the same hooks; data.c calls the active one.
  */
 #ifndef DX_SCREENS_DATA_VIEW_H
 #define DX_SCREENS_DATA_VIEW_H
@@ -40,5 +41,46 @@ unsigned dx_data_clock_event(const dx_ui_event_t *ev);
 uint32_t dx_data_clock_tick(uint32_t now_ms, unsigned *flags);
 void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r);
 const char *dx_data_clock_hint(void);
+
+/* SETTINGS: a list with one row, Audio, that opens the audio page. */
+void dx_data_settings_reset(void);
+void dx_data_settings_leave(void); /* closes the audio page */
+int dx_data_settings_nested(void); /* 1 while the audio page is open */
+unsigned dx_data_settings_event(const dx_ui_event_t *ev);
+void dx_data_settings_draw(const dx_ctx_t *ctx, dx_rect_t r);
+const char *dx_data_settings_hint(void);
+
+/*
+ * The audio page: one gauge for each kind of sound, from ABI 1.6. Pip-OS
+ * holds the levels: the page reads them when it opens, and each step
+ * sets one at once. A push on a row starts adjusting it; the list knob
+ * then steps its level.
+ */
+/* A step moves to the next multiple of this. */
+#define DX_DATA_LEVEL_STEP 5
+/* The page, from the top of the area under the sub-tabs. */
+#define DX_DATA_AUDIO_TITLE_DY 4   /* "AUDIO", as an open note's title */
+#define DX_DATA_AUDIO_RULE_DY  22  /* a faint rule under it */
+#define DX_DATA_AUDIO_ROWS_DY  28  /* four gauges, one row each */
+#define DX_DATA_AUDIO_ROWS     4
+#define DX_DATA_AUDIO_NOTE_DY  100 /* the selected row's line, 8 px under the rows */
+
+/* 1 when the kernel has the level calls, else 0. */
+int dx_data_audio_there(void);
+/* 1 while the page is open. */
+int dx_data_audio_is_open(void);
+/* 1 while a row is being adjusted. */
+int dx_data_audio_adjusting(void);
+/* Reads the four levels and opens the page on its first row. Returns
+ * DX_UI_IGNORED and stays closed when the calls are not there or a read
+ * fails. */
+unsigned dx_data_audio_open(void);
+/* Closes the page and ends adjusting. Logs nothing. */
+void dx_data_audio_close(void);
+/* One event of the open page. Logs one line for each event. */
+unsigned dx_data_audio_event(const dx_ui_event_t *ev);
+/* Draws the open page into the area under the sub-tabs. */
+void dx_data_audio_draw(const dx_ctx_t *ctx, dx_rect_t r);
+const char *dx_data_audio_hint(void);
 
 #endif
