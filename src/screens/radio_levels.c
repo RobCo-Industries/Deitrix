@@ -176,7 +176,7 @@ unsigned dx_radio_levels_event(const dx_ui_event_t *ev)
         return step(ev);
     case DX_UI_SELECT:
     case DX_UI_BACK:
-        /* Not dx_ui_is_back(): LEFT lowers a level here. */
+        /* The push and the long push close the view. */
         if (ev->repeat) {
             log_text("idle");
             return DX_UI_HANDLED;

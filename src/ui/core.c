@@ -85,7 +85,7 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
 
 int dx_ui_is_back(const dx_ui_event_t *ev)
 {
-    return ev->type == DX_UI_BACK || ev->type == DX_UI_PAGE_PREV;
+    return ev->type == DX_UI_BACK;
 }
 
 int dx_ui_turn(const dx_ui_event_t *ev)

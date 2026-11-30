@@ -1,7 +1,8 @@
 /*
  * The MAP tab: one sub-tab per map in MAP.INI, LOCAL then WORLD. The
  * map view draws the lines and the places fitted to the body, with the
- * selected place's row under them. SELECT opens the place's detail.
+ * selected place's row under them. The push opens the place's detail.
+ * The long push closes it. The wheel closes it and shows the other map.
  * Nothing ticks: the screen redraws only after a key.
  */
 #include "screens/screens.h"
@@ -111,12 +112,22 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     (void)st;
     setup();
     if (map.detail) {
-        if (dx_ui_is_back(ev)) {
+        if (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT) {
+            /* The wheel always pages. Each detent closes the detail and
+             * shows the other map, with no LEVEL: the latch would swallow
+             * the rest of the turn. With one map it does nothing and the
+             * detail stays: the shell plays the deny tone for a fresh
+             * detent. */
+            if (map.count < 2) {
+                return DX_UI_IGNORED;
+            }
+            map.detail = 0;
+        } else if (dx_ui_is_back(ev)) {
             map.detail = 0;
             return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
+        } else {
+            return DX_UI_IGNORED;
         }
-        /* RIGHT stays in the detail. */
-        return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
     }
     r = dx_subtabs_event(&map.subs, ev);
     if (r != DX_UI_IGNORED) {

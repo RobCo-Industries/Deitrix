@@ -358,8 +358,9 @@ TEST(text_cut)
 
 TEST(is_back)
 {
-    static const int yes[] = { DX_UI_BACK, DX_UI_PAGE_PREV };
-    static const int no[] = { DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
+    static const int yes[] = { DX_UI_BACK };
+    static const int no[] = { DX_UI_UP,     DX_UI_DOWN,   DX_UI_PAGE_PREV,
+                              DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
     unsigned i;
     int rep;
 

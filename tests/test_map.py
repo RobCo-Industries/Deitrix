@@ -52,17 +52,20 @@ def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
         assert key(vm, controls.up, SHOWS) == ("LOCAL", str(LOCAL_PLACES - 1))
         golden(settled(vm, tmp_path), "map_local_place")
 
-        # The detail: RIGHT, UP, DOWN and SELECT do nothing there.
+        # The detail: UP, DOWN and SELECT do nothing there.
         assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
         golden(settled(vm, tmp_path), "map_detail")
-        for name in (controls.page_next, controls.up, controls.down, controls.select):
+        for name in (controls.up, controls.down, controls.select):
             name(vm)
         quiet(vm, SHOWS)
         assert count(vm, DETAIL) == 1 and tabs(vm) == ["MAP"], vm.serial
-        # Back, then LEFT: each returns to the map with the place kept.
+        # The long push returns to the map with the place kept.
         assert key(vm, controls.back, SHOWS) == ("LOCAL", "6")
+        # The wheel closes the detail and pages, with the wrap. LOCAL
+        # keeps its place.
         assert key(vm, controls.select, DETAIL) == ("LOCAL", "6")
-        assert key(vm, controls.page_prev, SHOWS) == ("LOCAL", "6")
+        assert key(vm, controls.page_prev, SHOWS) == ("WORLD", "0")
+        assert key(vm, controls.page_next, SHOWS) == ("LOCAL", "6")
         assert tabs(vm) == ["MAP"], vm.serial
 
         # WORLD, then out to RADIO and back: the sub-tab and places stay.

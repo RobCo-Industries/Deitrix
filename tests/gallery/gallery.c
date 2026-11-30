@@ -102,7 +102,8 @@ static void list_enter(void *st)
     }
 }
 
-/* One level down: the detail of a row. BACK or LEFT goes back up. */
+/* One level down: the detail of a row. BACK goes back up. The wheel is
+ * ignored: LIST has no pages, so the shell plays the deny tone. */
 static unsigned detail_event(const dx_ui_event_t *ev)
 {
     if (dx_ui_is_back(ev)) {
@@ -111,8 +112,7 @@ static unsigned detail_event(const dx_ui_event_t *ev)
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     log2("detail", detail, "", -1);
-    /* RIGHT stays inside the level. */
-    return ev->type == DX_UI_PAGE_NEXT ? DX_UI_HANDLED : DX_UI_IGNORED;
+    return DX_UI_IGNORED;
 }
 
 static unsigned list_event(void *st, const dx_ui_event_t *ev)

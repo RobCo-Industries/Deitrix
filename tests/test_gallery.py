@@ -132,7 +132,8 @@ def test_gallery_list_and_text(board, kernel_image, gallery_card, tmp_path, need
 
 
 def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools):
-    """SELECT on a list row opens one level down, LEFT comes back."""
+    """SELECT on a list row opens one level down. The wheel stays in it
+    and denies, and the long push comes back."""
     with boot_rom(kernel_image, board, sd=gallery_card) as vm:
         wait_ready(vm)
         for row in (1, 2):
@@ -141,11 +142,17 @@ def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools
         # UP changes nothing in the detail: once it logs, the frame is shown.
         assert key(vm, controls.up, DETAIL) == "2"
         golden(screenshot(vm, tmp_path), "gallery_detail")
-        # RIGHT stays inside the level.
-        assert key(vm, controls.page_next, DETAIL) == "2"
+        # The wheel either way stays inside the level: LIST has no pages,
+        # so the shell plays the deny tone.
+        for verb in (controls.page_next, controls.page_prev):
+            denies = len(DENY.findall(vm.serial))
+            assert key(vm, verb, DETAIL) == "2"
+            wait_count(vm, DENY, denies + 1)
+        assert BACK.findall(vm.serial) == [], vm.serial
         assert tabs(vm) == [], vm.serial
-        # LEFT is back: one level up, still on LIST, the selection kept.
-        assert key(vm, controls.page_prev, BACK) == "2"
+        # The long push is back: one level up, still on LIST, the
+        # selection kept.
+        assert key(vm, controls.back, BACK) == "2"
         assert tabs(vm) == [], vm.serial
         assert key(vm, controls.up, SEL) == ("1", "0")
         # At the top level LIST has one page: LEFT plays the deny tone.
