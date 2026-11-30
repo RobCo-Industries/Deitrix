@@ -41,7 +41,7 @@ This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on 
 | Up, Down | List knob, a turn | Moves up or down, one step per detent, at most eight steps from one turn |
 | Enter | List knob, a push | Selects |
 | Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
-| Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail it closes the detail and changes the category. Inside another nested view a turn back goes back one level. |
+| Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail and in the clock setter it closes the view and changes the sub-page. Inside an open note or a place's detail a turn back goes back one level. |
 | `[`, `]` | Radio tuner | Nothing yet |
 | `-`, `=`, `l`, `p` | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. |
 | Ctrl-A, then x | | Quits QEMU |

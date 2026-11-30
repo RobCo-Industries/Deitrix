@@ -75,11 +75,11 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
-| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In another nested view a turn back goes back one level. | `WHEEL` |
+| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In the clock setter it closes the setter without storing and changes the sub-tab. In an open note or a place's detail a turn back goes back one level. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
 | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
-A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. In an item's detail, the submenu wheel closes the detail and moves to the previous or the next category. In an open note, a place's detail and the clock setter, a turn back of the submenu wheel goes back one level like a long push.
+A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. In an item's detail, the submenu wheel closes the detail and moves to the previous or the next category. In the clock setter, the submenu wheel closes the setter without storing and moves to the previous or the next sub-tab. In an open note and a place's detail, a turn back of the submenu wheel goes back one level like a long push.
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
@@ -330,11 +330,12 @@ PUSH opens the setter. It shows `Set the time, in UTC` and the fields year, mont
 
 | Key | What it does |
 |---|---|
-| TURN | Change the active field. Each field wraps at its ends. A fast turn changes it fast. |
-| WHEEL, a turn forward | Next field |
-| WHEEL, a turn back | Previous field. On the year, a turn back cancels. A fast turn back stops at the year. |
-| PUSH | Stores the time, with 0 seconds |
-| HOLD | Cancels |
+| TURN | Changes the active field. Clockwise is larger. Each field wraps at its ends. A fast turn changes it fast. |
+| PUSH | Goes to the next field. On the minute it stores the time, with 0 seconds. |
+| HOLD | Goes back to the previous field. On the year it cancels. |
+| WHEEL | Closes the setter without storing and changes the sub-tab |
+
+The footer says `TURN: set  PUSH: next  HOLD: back`, and on the minute `TURN: set  PUSH: store  HOLD: back`. The last row says `The last push stores it, 0 seconds.`.
 
 The year runs from 2000 to 2099. The setter starts from the current time, or from 2026-01-01 00:00 when there is none.
 
