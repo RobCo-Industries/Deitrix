@@ -32,7 +32,7 @@ No control repeats. Culvert takes at most eight detents of the list knob or the 
 
 Each quarter turn counts as one move. A tuner turn of several detents turns the tile one quarter at a time. If a quarter solves the level, the turn stops there and the other detents are dropped. Four quarters bring a tile back, so a fast spin applies only its detent count modulo 4, in the tuner's direction. A spin of 5 detents turns one quarter and counts one move. A spin of 8 detents does nothing. In the menus, the tuner moves the bar one item per detent. Like the list knob, it stops at the first and last item and does not wrap. A turn of 2 detents from the first item reaches the third.
 
-On a real board, this Pip-OS reads only the list knob and its push. The submenu wheel and the tuner come from the serial console only. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
+Culvert does nothing with the mode selector. A move of it while Culvert runs makes Pip-OS end the tape one second later. In a level Culvert ends by itself, one to two seconds after the turn. On the title, the pause menu and the solved screen it ends at the first control used after that second. A level that was not solved is not saved. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
 
 When the level is solved, the network flashes and a short tune plays. Then the screen shows "Level N done in M moves". SELECT starts the next level, and BACK opens the pause menu.
 

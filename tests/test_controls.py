@@ -183,7 +183,8 @@ RAW_INPUT = re.compile(
     r"|\bimport\b.*\b(press|click|turn|long_push|mode)\b"
     r"|[\"'](dial|key|switch) "
     r"|[\"'][^\"'\n]*\bdial_push\b"
-    r"|\.send\(")
+    r"|\.send\("
+    r"|\b(PiGpiox|pigpiox)\b")
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 ALLOWED = {"controls.py", "test_controls.py"}
@@ -207,7 +208,25 @@ def test_raw_input_pattern_catches_the_old_forms():
                  "from pipos_testing import TIMEOUT, press, script",
                  'script(vm, "switch 0 2")', "from pipos_testing import click",
                  "from pipos_testing import turn", "from pipos_testing import long_push",
-                 "from pipos_testing import TIMEOUT, mode"):
+                 "from pipos_testing import TIMEOUT, mode",
+                 "from harness.pigpiox import PiGpiox"):
         assert RAW_INPUT.search(line), line
     for line in ('script(vm, "state")', 'vm.script("holo pull")'):
         assert not RAW_INPUT.search(line), line
+
+
+class _Qtest:
+    def __init__(self):
+        self.calls = []
+
+    def set_irq_in(self, path, pin, level):
+        self.calls.append((pin, level))
+
+
+def test_raw_selector_sets_one_line_low():
+    q = _Qtest()
+    controls.raw_selector(q, 3)
+    assert q.calls == [(0, 1), (1, 1), (2, 1), (4, 1), (3, 0)]
+    q = _Qtest()
+    controls.raw_selector(q, None)
+    assert q.calls == [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1)]

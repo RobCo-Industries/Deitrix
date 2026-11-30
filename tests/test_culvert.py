@@ -412,11 +412,12 @@ def test_culvert_tuner_quit_from_pause(board, kernel_image, card, need_mtools):
 
 
 MODE_LINE = serial_line(r"@RC stage=pipos ev=control what=mode value=(\d+)")
+KILL_LINE = serial_line(r"@RC stage=pipos ev=holo_kill reason=mode .*")
 
 
 def test_culvert_selector_moves_while_the_tape_runs(board, kernel_image, card, need_mtools):
-    """The mode selector moves while the tape runs: the tape stays on its
-    title, and Deitrix shows the selector's tab once the tape ends."""
+    """The mode selector moves while the tape runs: Pip-OS ends the tape,
+    and Deitrix shows the selector's tab."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert to_tapes(vm) == LISTED
@@ -425,13 +426,32 @@ def test_culvert_selector_moves_while_the_tape_runs(board, kernel_image, card, n
         # The way to DATA set position 2: this is the second position.
         controls.raw_mode(vm, 0)
         assert wait_count(vm, MODE_LINE, 2) == ["2", "0"], vm.serial
-        # The tape is still on its title: DOWN is its next line.
-        key(vm, controls.down, "menu item=1")
-        assert lines(vm)[before:] == ["menu item=1"], vm.serial
-        key(vm, controls.select, "exit rc=0")
-        # The tape ended: one more tab line, to the selector's tab.
-        wait_line(vm, "deitrix: data tape rc=0")
+        # Each turn gives one more tape line while the tape runs, or the
+        # kill line once Pip-OS ended it. The kill can also come between
+        # two turns, so every look compares with the count from before
+        # the first turn.
+        kills = len(KILL_LINE.findall(vm.serial))
+        killed = False
+        for _ in range(40):
+            if len(KILL_LINE.findall(vm.serial)) > kills:
+                killed = True
+                break
+            seen = len(lines(vm))
+            controls.down(vm)
+            deadline = time.monotonic() + TIMEOUT
+            while len(lines(vm)) == seen and len(KILL_LINE.findall(vm.serial)) == kills:
+                assert time.monotonic() < deadline, f"no tape or kill line\n{vm.serial}"
+                time.sleep(0.02)
+            if len(KILL_LINE.findall(vm.serial)) > kills:
+                killed = True
+                break
+            time.sleep(0.3)
+        assert killed, vm.serial
+        assert len(KILL_LINE.findall(vm.serial)) == 1, vm.serial
+        wait_line(vm, "deitrix: data tape rc=-43")
+        assert "exit rc=0" not in lines(vm)[before:], vm.serial
         assert wait_tabs(vm, 2) == ["DATA", "STAT"], vm.serial
-        ended_at = vm.serial.index("deitrix: data tape rc=0")
+        ended_at = vm.serial.index("deitrix: data tape rc=-43")
         assert vm.serial.index("deitrix: tab=STAT") > ended_at, vm.serial
+        rom_running(vm)
         no_exception(vm)

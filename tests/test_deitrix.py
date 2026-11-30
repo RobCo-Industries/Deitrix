@@ -13,7 +13,7 @@ clock tests add QEMU's ds1338 RTC with a fixed start time.
 import pathlib
 import time
 
-from pipos_testing import TIMEOUT, booted, check_golden, no_exception, screenshot, script
+from pipos_testing import TIMEOUT, booted, check_golden, no_exception, one, screenshot, script
 from conftest import serial_line
 import controls
 
@@ -23,11 +23,12 @@ READY_LINE = serial_line(r"deitrix: ready")
 RTC_DEVICE = ["-device", "ds1338,bus=i2c-bus.1,address=0x68"]
 
 
-def boot_rom(image, board, sd, extra_args=None):
+def boot_rom(image, board, sd, extra_args=None, qtest=False, pre_start=None):
     """Boots Pip-OS with the script channel. The ROM never exits, so the
     kernel prints ev=jump but never ev=ready: wait for jump, then for
-    deitrix: ready with wait_ready."""
-    return booted(image, board, sd=sd, wait="jump", extra_args=extra_args)
+    deitrix: ready with wait_ready. qtest and pre_start go to booted()."""
+    return booted(image, board, sd=sd, wait="jump", extra_args=extra_args, qtest=qtest,
+                  pre_start=pre_start)
 
 
 def golden(img, name):
@@ -64,6 +65,41 @@ def test_first_screen(board, kernel_image, card, tmp_path, need_mtools):
         assert controls.START_LINE.findall(vm.serial) == [("STAT", "absent")], vm.serial
         assert vm.serial.index("deitrix: start ") < vm.serial.index("deitrix: ready"), vm.serial
         golden(screenshot(vm, tmp_path), "stat")
+        rom_running(vm)
+        no_exception(vm)
+
+
+def boot_on_selector(image, board, sd, position):
+    """Boots with the control expander, its selector on `position` before
+    the guest starts."""
+    return boot_rom(image, board, sd, extra_args=controls.SELECTOR_ARGS, qtest=True,
+                    pre_start=lambda q: controls.raw_selector(q, position))
+
+
+def test_start_on_the_selector_tab(board, kernel_image, card, need_mtools):
+    """On a device with the expander, Deitrix opens on the selector's tab."""
+    with boot_on_selector(kernel_image, board, card, 3) as vm:
+        wait_ready(vm)
+        marker = one(vm, "input")
+        assert (marker["expander"], marker["mode"]) == ("ok", "3"), vm.serial
+        assert controls.START_LINE.findall(vm.serial) == [("MAP", "3")], vm.serial
+        assert vm.serial.index("deitrix: start ") < vm.serial.index("deitrix: ready"), vm.serial
+        assert tabs(vm) == [], vm.serial
+        controls.raw_selector(vm, 1)
+        assert wait_tabs(vm, 1) == ["INV"], vm.serial
+        rom_running(vm)
+        no_exception(vm)
+
+
+def test_start_with_the_selector_between_positions(board, kernel_image, card, need_mtools):
+    """With the selector between two positions, Deitrix opens the saved tab."""
+    with boot_on_selector(kernel_image, board, card, None) as vm:
+        wait_ready(vm)
+        marker = one(vm, "input")
+        assert (marker["expander"], marker["mode"]) == ("ok", "none"), vm.serial
+        assert controls.START_LINE.findall(vm.serial) == [("STAT", "none")], vm.serial
+        controls.raw_selector(vm, 2)
+        assert wait_tabs(vm, 1) == ["DATA"], vm.serial
         rom_running(vm)
         no_exception(vm)
 

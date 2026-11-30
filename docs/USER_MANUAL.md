@@ -27,14 +27,14 @@ The pictures on this page are the test screenshots of one emulated board. The te
 
 ## What you need
 
-- A device that runs Pip-OS. Pip-OS's [user manual](https://github.com/RobCo-Industries/Pip-OS/blob/ed558902176a2c276a0da9ddafa076e2a3ddc09e/docs/USER_MANUAL.md) lists the boards and the parts.
+- A device that runs Pip-OS. Pip-OS's [user manual](https://github.com/RobCo-Industries/Pip-OS/blob/96a5327510442fea8e357c8ab0d0867b1c2cae93/docs/USER_MANUAL.md) lists the boards and the parts.
 - An SD card built for Deitrix. [BUILD.md](BUILD.md) explains how to build one.
 
 ## Turning it on
 
-Pip-OS starts first and prints its boot lines. Among them, `1 HOLOTAPE FOUND` counts the holotapes on the card, and `LOAD ROM(1): DEITRIX 0.1.0` says Deitrix passed Pip-OS's checks. Pip-OS's manual explains [every boot line](https://github.com/RobCo-Industries/Pip-OS/blob/ed558902176a2c276a0da9ddafa076e2a3ddc09e/docs/USER_MANUAL.md#what-you-see-at-boot).
+Pip-OS starts first and prints its boot lines. Among them, `1 HOLOTAPE FOUND` counts the holotapes on the card, and `LOAD ROM(1): DEITRIX 0.1.0` says Deitrix passed Pip-OS's checks. Pip-OS's manual explains [every boot line](https://github.com/RobCo-Industries/Pip-OS/blob/96a5327510442fea8e357c8ab0d0867b1c2cae93/docs/USER_MANUAL.md#what-you-see-at-boot).
 
-Deitrix then reads its content and its saves from the card and opens the tab you used last. The first time, that is STAT. The radio does not start by itself.
+Deitrix then reads its content and its saves from the card and opens the tab at the mode selector's position. Without a position it opens the tab you used last, or STAT the first time. The radio does not start by itself.
 
 ## The screen
 
@@ -77,15 +77,19 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
 | Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
-| Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
+| Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. Deitrix does nothing with it. | None |
+| Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. | None |
+| Power button | A short press: Pip-OS turns the screen off, and back on. Deitrix runs on. Held 3 s, or `[input] power_hold_ms`: Pip-OS halts. | None |
 
 A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. From inside an item's detail, an open note, the clock setter or a place's detail, the submenu wheel closes the view and changes the sub-tab: the category in INV, the sub-tab in DATA, the map in MAP. The clock setter closes without storing. With one sub-tab the wheel does nothing, the view stays and the low tone plays. Only the long push goes back one level.
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
-On a real board, this Pip-OS reads only the list knob and its push. The submenu wheel, the tuner and the mode selector come from the serial console only, so on a board the tab changes only from the console.
+Pip-OS handles the volume wheel, the flashlight button and the power button itself. Deitrix gets an event for each and does nothing with it. Every control still works while the screen is white or off.
 
-At start, Deitrix reads the mode selector. On this Pip-OS no selector answers, so Deitrix opens the tab you used last, or STAT the first time. After a holotape it reads the mode selector again and shows that tab.
+On a board, the four encoders sit on GPIO: the list knob with its push, the submenu wheel, the tuner and the volume wheel. The mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
+
+At start, Deitrix reads the mode selector. On a device with the control expander it opens the tab at the selector's position and stores it as the tab you used last. With the selector between two positions it opens the tab you used last and shows `Mode selector gives no position.`. With no expander, as in QEMU, it opens the tab you used last, or STAT the first time. After a holotape it reads the mode selector again and shows that tab.
 
 ### Long push and turns
 
@@ -134,7 +138,10 @@ Type the keys in the terminal that runs `make run`. They are the development key
 | Backspace, or Escape alone | A long push: HOLD, after the hold time |
 | Left, Right | A turn of the submenu wheel: WHEEL |
 | `[`, `]` | A turn of the tuner |
-| `-`, `=`, `l`, `p` | The volume wheel, the flashlight and the power button. Pip-OS sends nothing for them yet. |
+| `-`, `=` | A turn of the volume wheel |
+| `l` | A press of the flashlight button |
+| `p` | A short press of the power button |
+| `P` | The power button held until Pip-OS halts |
 
 ## STAT
 
@@ -249,7 +256,7 @@ A holotape is a program on the card, in `/PIPBOY/HOLO/`, with the extension `.HT
 | TURN | Move the selection |
 | PUSH | Runs the tape |
 
-A tape takes the whole screen while it runs. When it ends, Deitrix comes back on TAPES.
+A tape takes the whole screen while it runs. When it ends, Deitrix comes back on TAPES. When you turn the mode selector while a tape runs, Pip-OS ends a tape that still runs one second later, and Deitrix shows the selector's tab.
 
 When you push the list knob, Deitrix does this:
 
@@ -282,7 +289,7 @@ After a tape, one line under the list says how it ended:
 | `Card error.` | The card failed while Pip-OS read the tape |
 | `Tape not found.` | The file is no longer on the card |
 | `Tape pulled while running.` | You pulled the slot card while its tape ran. Pip-OS stopped the tape. |
-| `The tape could not start.` | Any other error |
+| `The tape could not start.` | Any other error. A tape the mode selector ended gives this line too, when the selector is back on DATA by then. |
 
 The line goes away when you move the selection or leave TAPES.
 
@@ -404,6 +411,10 @@ The time stops while the menu is open. UP, DOWN or the tuner move the bar, and S
 | Restart level | The same level from the start, with no moves and the time at 0:00 |
 | Quit | Leaves the game. Deitrix shows TAPES with `Tape ended, status 0.` |
 
+### The mode selector
+
+Culvert does nothing with the mode selector. When you turn it while Culvert runs, Pip-OS ends the tape one second later. In a level Culvert ends by itself, one to two seconds after the turn. On the title, the pause menu and the solved screen it ends at the first control you use after that second. A level you did not solve is not saved, as after Quit. Deitrix then shows the selector's tab.
+
 ### How Culvert saves
 
 Culvert writes its save, `CULVERT.SAV` in `/PIPBOY/SAVE/`, each time you solve a level. It keeps the highest level you reached and, for each grid size, your fewest moves. A level you quit before solving is not saved. A missing or damaged save starts fresh, with no message.
@@ -462,6 +473,8 @@ TURN moves one cursor through the stations, then Volume, then UI sounds. The sel
 
 The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are saved on the card, and so are the sound levels.
 
+The volume wheel moves the master volume by 5 per detent, but the Volume row keeps its number. A step on the row sets the master from the row's number, so it undoes the wheel. A wheel turn is not saved: at the next start, the master comes from the volume in `DEITRIX.SAV`.
+
 | Message | Meaning |
 |---|---|
 | `No stations on the card.` | `RADIO.INI` is missing or broken. The line under it gives the reason, such as `RADIO.INI missing`. The settings still work. |
@@ -505,6 +518,8 @@ On a Pip-OS with sound levels, Pip-OS also writes `/PIPBOY/PIPOS.SET` when Deitr
 
 You never save by hand. Deitrix writes a file 2 seconds after the last change, and at most 10 seconds after the first one. It writes only when a value changed. Before a holotape runs, it writes at once.
 
+A turn of the volume wheel is not a change, so Deitrix saves nothing for it. A press of the power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS. Deitrix writes nothing then, so a change that is not on the card yet is lost.
+
 When the card cannot be written, Deitrix tries again 5 seconds later, up to 3 times, then waits for the next change. This holds for `PIPOS.SET` too, on a missing, locked or full card. Your changes stay on screen and in force but are not on the card, and the header shows the [unsaved mark](#the-unsaved-mark). They are lost at power-off. On TAPES, starting a tape then shows `Save failed. Push again runs it.`.
 
 Pip-OS writes each save through two work files with the same name, one that starts with `~` and one that starts with `#`, such as `~INV.SAV` and `#INV.SAV`. After an interrupted save, it uses them to finish the save or bring back the old one. In normal use, leave these files in place.
@@ -546,7 +561,7 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `ROM(1) NOT LOADED: ...` at boot | Pip-OS could not load Deitrix | See Pip-OS's [boot table](https://github.com/RobCo-Industries/Pip-OS/blob/ed558902176a2c276a0da9ddafa076e2a3ddc09e/docs/USER_MANUAL.md#what-you-see-at-boot) |
+| `ROM(1) NOT LOADED: ...` at boot | Pip-OS could not load Deitrix | See Pip-OS's [boot table](https://github.com/RobCo-Industries/Pip-OS/blob/96a5327510442fea8e357c8ab0d0867b1c2cae93/docs/USER_MANUAL.md#what-you-see-at-boot) |
 | `!` left of the clock stays | Changes cannot reach the card | Check that the card is in place, not full and not locked. Make a change to try again. Do not power off. |
 | Changes are lost after power-off | The card could not be written, or power went off within 10 seconds of a change | Check the card. Wait until no `!` shows and 10 seconds have passed. |
 | `--:--` in the header | The device has no time | Set it on DATA, CLOCK. Fit a clock chip to keep it. |
@@ -574,4 +589,4 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | WHEEL does nothing and the low tone plays | The tab has one page, and the wheel never changes the tab | Move the mode selector |
 | A fast turn stops acting | One of its detents opened or closed a view | Turn again |
 | Holding the push does not repeat | No control repeats. A held push is one long push. | Push again for each step |
-| The tab does not change on a board | This Pip-OS reads only the list knob and its push on a board. The mode selector comes from the serial console only. | Type `1` to `5` on the serial console |
+| The tab does not change on a board | Pip-OS reads the mode selector through the control expander at `0x20`. When no expander answers, the boot logs `expander=absent`. | Check the control expander, or type `1` to `5` on the serial console |

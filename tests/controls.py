@@ -9,18 +9,30 @@ Use it as `import controls`, never `from controls import select`.
 The `raw_` verbs are for a test whose subject is the control itself: a
 turn of several detents, a position of the mode selector sent as it is,
 a byte typed on the serial console.
+
+SELECTOR_ARGS and raw_selector() drive the mode selector of QEMU's
+control expander model. A test that boots with qtest=True and these
+arguments can set a position before the ROM reads it.
 """
 
 import time
 
 from pipos_testing import TIMEOUT, click, long_push, mode, script, turn
 from conftest import serial_line
+from harness.pigpiox import PiGpiox, device_args
 
 TABS = ("STAT", "INV", "DATA", "MAP", "RADIO")
 
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
 READY_LINE = serial_line(r"deitrix: ready")
 START_LINE = serial_line(r"deitrix: start tab=(\w+) mode=(\w+)")
+
+# The QEMU arguments of the control expander at 0x20. The boot needs
+# qtest=True.
+SELECTOR_ARGS = device_args()
+
+# The expander lines of the mode selector, one per position.
+SELECTOR_LINES = (0, 1, 2, 3, 4)
 
 # The dials of a turn: the list knob, the submenu wheel, the tuner.
 LIST, SUB, TUNE = 0, 1, 2
@@ -85,6 +97,13 @@ def raw_mode(vm, position):
     """Sets the mode selector to `position`, as it is, and waits for
     nothing."""
     script(vm, f"switch 0 {position}")
+
+
+def raw_selector(target, position):
+    """Puts the expander's mode selector on `position`, 0 to 4. None
+    rests it between two positions. `target` is a VM, or the QEMU object
+    that a boot's pre_start gets."""
+    PiGpiox(target).select(SELECTOR_LINES, position)
 
 
 def raw_console(vm, text):

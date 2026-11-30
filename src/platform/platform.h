@@ -14,8 +14,9 @@
  * DX_HOLO_EV_* bits. An older Pip-OS never sends it. */
 /* DX_EV_MODE: the mode selector took a new position. value holds it,
  * 0 to DX_MODE_POSITIONS - 1, and code is 0. */
-/* DX_EV_SYSTEM: Pip-OS reports what it did for a control. The Pip-OS in
- * external/ sends none, and the UI drops the type. */
+/* DX_EV_SYSTEM: Pip-OS reports what it did for a control. It sends one
+ * when the volume wheel moved the master and when a button changed the
+ * screen state. The UI drops the type. */
 enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4,
        DX_EV_SYSTEM = 5 };
 
@@ -275,7 +276,9 @@ int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max);
  * exit status, 0 to 255, or a negative error: DX_EFAULT when it
  * faulted or was killed, DX_ENOEXEC when it failed validation, DX_EIO
  * on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
- * slot card was pulled while it ran. The ROM's drawing
+ * slot card was pulled while it ran, and -43 when the mode selector
+ * ended it. The seam has no name for -43, and TAPES shows it as any
+ * other error. The ROM's drawing
  * state comes back, but the back buffer holds what the tape drew.
  */
 int32_t dx_plat_holo_launch(const char *file, const char *args);

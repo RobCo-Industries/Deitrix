@@ -43,10 +43,13 @@ This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on 
 | Backspace, or Escape alone | List knob, a long push | Goes back one level. Pip-OS times it: 600 ms unless its `PIPOS.CFG` says else. |
 | Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail, an open note, the clock setter and a place's detail it closes the view and changes the sub-page. With one sub-page it does nothing and the view stays. |
 | `[`, `]` | Radio tuner | Nothing yet |
-| `-`, `=`, `l`, `p` | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. |
+| `-`, `=` | Volume wheel | Pip-OS moves the master volume by 5 per detent. Deitrix does nothing with it, and RADIO's Volume row keeps its number. |
+| `l` | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. |
+| `p` | Power button, a short press | Pip-OS turns the screen off, and back on. Deitrix runs on. |
+| `P` | Power button, held | Pip-OS halts. Deitrix writes nothing first, so a change not yet on the card is lost. |
 | Ctrl-A, then x | | Quits QEMU |
 
-These are the development keys of Pip-OS. No key repeats. Pip-OS reports ABI 2.0, and STAT's ABOUT page shows `ABI 2.0`. On a real board this Pip-OS reads only the list knob and its push, so the tab changes only from the serial console.
+These are the development keys of Pip-OS. No key repeats. Pip-OS 8.0.0 reports ABI 2.0, and STAT's ABOUT page shows both. On a board, the four encoders sit on GPIO, and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware. QEMU has no control expander, so Deitrix opens the saved tab at start and logs `mode=absent`.
 
 ## Test
 
