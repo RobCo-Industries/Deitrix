@@ -328,10 +328,10 @@ static const char *hint(void *st)
         break;
     }
     if (data.open) {
-        return data.text.count > data.text.visible ? "UP/DOWN: scroll  BACK: list"
-                                                   : "BACK: list";
+        return data.text.count > data.text.visible ? "TURN: scroll  HOLD: list"
+                                                   : "HOLD: list";
     }
-    return data.notes.count > 0 ? "UP/DOWN: move  SELECT: open" : DX_HINT_PAGE;
+    return data.notes.count > 0 ? "TURN: move  PUSH: open" : DX_HINT_PAGE;
 }
 
 const dx_screen_t dx_screen_data = {

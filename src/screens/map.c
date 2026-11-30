@@ -346,14 +346,14 @@ static const char *hint(void *st)
         return NULL;
     }
     if (map.detail) {
-        return "BACK: map";
+        return "HOLD: map";
     }
     places = m->place_count;
     if (places == 0) {
         /* Nothing to pick: paging, or the shell's own hint. */
         return map.count > 1 ? DX_HINT_PAGE : NULL;
     }
-    return places > 1 ? "UP/DOWN: place  SELECT: open" : "SELECT: open";
+    return places > 1 ? "TURN: place  PUSH: open" : "PUSH: open";
 }
 
 const dx_screen_t dx_screen_map = {

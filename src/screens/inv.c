@@ -375,12 +375,12 @@ static const char *hint(void *st)
         return NULL;
     }
     if (s.detail >= 0) {
-        return "UP/DOWN: +/-  SELECT: mark  BACK: list";
+        return "TURN: +/-  PUSH: mark  HOLD: list";
     }
     if (dx_inv_cat_entries(it, s.cat) == 0) {
         return DX_HINT_PAGE;
     }
-    return "UP/DOWN: move  SELECT: open";
+    return "TURN: move  PUSH: open";
 }
 
 const dx_screen_t dx_screen_inv = {

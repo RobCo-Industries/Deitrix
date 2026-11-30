@@ -384,19 +384,19 @@ static const char *hint(void *st)
     (void)st;
     sync(r);
     if (dx_radio_levels_is_open()) {
-        return "LEFT/RIGHT: level  SELECT: done";
+        return "WHEEL: level  PUSH: done";
     }
     if (sel == row_volume(r)) {
-        return dx_radio_levels_there() ? "LEFT/RIGHT: volume  SELECT: levels"
-                                       : "UP/DOWN: move  LEFT/RIGHT: volume";
+        return dx_radio_levels_there() ? "WHEEL: volume  PUSH: levels"
+                                       : "TURN: move  WHEEL: volume";
     }
     if (sel == row_sound(r)) {
-        return "UP/DOWN: move  SELECT: sound on/off";
+        return "TURN: move  PUSH: sound on/off";
     }
     if (dx_radio_current() == sel) {
-        return "UP/DOWN: move  SELECT: stop";
+        return "TURN: move  PUSH: stop";
     }
-    return "UP/DOWN: move  SELECT: play";
+    return "TURN: move  PUSH: play";
 }
 
 /* A dial turn changes the tab: the levels view closes, its values stay. */

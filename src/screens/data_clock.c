@@ -221,7 +221,7 @@ static void draw_page(const dx_ctx_t *ctx, dx_rect_t r)
         centred(ctx, r, r.y + DATE_DY, when, ctx->theme.fg);
         centred(ctx, r, r.y + UTC_DY, "The clock runs in UTC.", ctx->theme.dim);
     } else {
-        centred(ctx, r, r.y + DATE_DY, "No clock. SELECT sets the time.", ctx->theme.dim);
+        centred(ctx, r, r.y + DATE_DY, "No clock. Push to set the time.", ctx->theme.dim);
     }
     if (clk.status != NULL) {
         centred(ctx, r, r.y + r.h - 2 * DX_ROW_H - 2, clk.status, ctx->theme.fg);
@@ -298,7 +298,7 @@ static void draw_setter(const dx_ctx_t *ctx, dx_rect_t r)
     if (clk.message != NULL) {
         centred(ctx, r, r.y + LABEL_DY + 2 * DX_ROW_H, clk.message, ctx->theme.fg);
     }
-    centred(ctx, r, r.y + r.h - DX_ROW_H - 2, "SELECT stores it with 0 seconds.", ctx->theme.dim);
+    centred(ctx, r, r.y + r.h - DX_ROW_H - 2, "A push stores it with 0 seconds.", ctx->theme.dim);
 }
 
 void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r)
@@ -312,5 +312,5 @@ void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r)
 
 const char *dx_data_clock_hint(void)
 {
-    return clk.open ? "UP/DOWN: set  SELECT: ok  BACK: cancel" : "SELECT: set time";
+    return clk.open ? "TURN: set  PUSH: ok  HOLD: cancel" : "PUSH: set time";
 }

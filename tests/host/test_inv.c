@@ -148,7 +148,7 @@ TEST(first_view_draw_list)
               "line 0 193 319 193 faint\n"
               "text 12 197 \"2 entries, 1.5 kg\" dim none s1\n");
     CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
 }
 
 TEST(categories_and_empty_category)
@@ -171,7 +171,7 @@ TEST(categories_and_empty_category)
     CHECK(has_text("Nothing here."));
     CHECK(!has_text("0 entries"));
     CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "LEFT/RIGHT: page");
+    CHECK_STR(inv->hint(inv->st), "WHEEL: page");
     /* Nothing to open, nothing to move. */
     CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
@@ -222,7 +222,7 @@ TEST(detail_view)
               "text 84 96 \"No\" fg none s1\n"
               "text 4 120 \"A small knife with a wooden handle.\" dim none s1\n");
     CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: +/-  SELECT: mark  BACK: list");
+    CHECK_STR(inv->hint(inv->st), "TURN: +/-  PUSH: mark  HOLD: list");
     /* An item without weight or note: no Weight row, no note. */
     CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
@@ -356,7 +356,7 @@ TEST(shell_routing_and_leave)
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: inv open=rope\ndeitrix: inv idle\n"
                            "deitrix: inv count=21\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") != NULL);
     /* A refused press denies with a tone; a refused repeat is silent. */
     dx_items_set_count(dx_content_items(), 1, 999);
     tones = fake.tone_count;
@@ -372,7 +372,7 @@ TEST(shell_routing_and_leave)
     steps(&app, n + 1);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: open") != NULL);
     CHECK(fake_find_text("999 m") != NULL);
     CHECK_INT(fake_find_text("Rope")->bg, fake.theme.fg);
     /* LEFT at the first category does nothing. */
@@ -390,7 +390,7 @@ TEST(mode_event_leaves_from_the_detail)
     CHECK_INT(dx_app_init(&app, dx_rom_screens, dx_rom_screen_count), 0);
     dx_app_set_tab(&app, TAB_INV);
     steps(&app, fake_tap(FAKE_DOWN) + fake_tap(FAKE_SELECT) + 1);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") != NULL);
     /* The selector moves away and back, one step each. */
     steps(&app, fake_mode(TAB_INV + 1));
     steps(&app, fake_mode(TAB_INV));
@@ -398,8 +398,8 @@ TEST(mode_event_leaves_from_the_detail)
     dx_app_step(&app);
     CHECK_INT(app.tab, TAB_INV);
     CHECK(strstr(fake.log, "deitrix: tab=DATA\ndeitrix: tab=INV\n") != NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: open") != NULL);
-    CHECK(fake_find_text("UP/DOWN: +/-  SELECT: mark  BACK: list") == NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: open") != NULL);
+    CHECK(fake_find_text("TURN: +/-  PUSH: mark  HOLD: list") == NULL);
 }
 
 /* Six words of 20 letters: 125 characters, one word per line. */
@@ -507,7 +507,7 @@ TEST(held_keys_open_and_close_once)
         held(&app, backs[i], 12);
         CHECK_INT(app.tab, TAB_INV);
         CHECK_STR(fake.log, "deitrix: inv back row=0\n");
-        CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+        CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
         /* The next fresh press acts again: FOOD to TOOLS. */
         steps(&app, fake_tap(FAKE_PAGE_PREV));
         CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
@@ -532,7 +532,7 @@ TEST(wheel_turn_closes_the_detail_once)
     fake.log[0] = '\0';
     dx_app_input(&app, &ev);
     CHECK_STR(fake.log, "deitrix: inv back row=0\n");
-    CHECK_STR(inv->hint(inv->st), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
     CHECK_INT(app.tab, TAB_INV);
     /* Still FOOD: the next fresh turn back goes to TOOLS. */
     steps(&app, fake_tap(FAKE_PAGE_PREV));

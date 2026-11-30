@@ -124,7 +124,7 @@ TEST(notes_none)
     draw_body();
     CHECK(fake_find_text("No notes on the card.") != NULL);
     CHECK(body_inside());
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     /* SELECT, UP, DOWN and Back do nothing. */
     fake.log[0] = '\0';
     key(DX_UI_SELECT);
@@ -150,7 +150,7 @@ TEST(notes_folder_error)
     CHECK(fake_find_text("The notes were not read.") != NULL);
     CHECK(fake_find_text("No notes on the card.") == NULL);
     CHECK(fake_find_text("NOTES read error") != NULL);
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     CHECK(body_inside());
 }
 
@@ -161,7 +161,7 @@ TEST(notes_one_open_and_back)
     fake_reset();
     add_note("ONLY.TXT", "A single note\nFirst line of the body.\nSecond line.\n");
     boot();
-    CHECK_STR(hint(), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(hint(), "TURN: move  PUSH: open");
     draw_body();
     t = fake_find_text("A single note");
     CHECK(t != NULL && t->y == 42 + 6 && t->bg == fake.theme.fg);
@@ -171,7 +171,7 @@ TEST(notes_one_open_and_back)
     CHECK_STR(fake.log, "");
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data note ONLY.TXT top=0 lines=2");
-    CHECK_STR(hint(), "BACK: list");
+    CHECK_STR(hint(), "HOLD: list");
     draw_body();
     t = fake_find_text("A single note");
     CHECK(t != NULL && t->x == 4 && t->y == 42 + 4 && t->bg == DX_COLOR_NONE);
@@ -282,7 +282,7 @@ TEST(note_scrolls_and_is_cut)
     boot();
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=104");
-    CHECK_STR(hint(), "UP/DOWN: scroll  BACK: list");
+    CHECK_STR(hint(), "TURN: scroll  HOLD: list");
     draw_body();
     CHECK(body_inside());
     for (i = 0; i < 200; i++) {
@@ -368,7 +368,7 @@ TEST(tapes_none_and_list_error)
     boot_tapes();
     CHECK_INT(fake.holo_lists, 1);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
-    CHECK_STR(hint(), "LEFT/RIGHT: page");
+    CHECK_STR(hint(), "WHEEL: page");
     draw_body();
     CHECK(fake_find_text("No holotapes on the card.") != NULL);
     CHECK(body_inside());
@@ -402,7 +402,7 @@ TEST(tapes_list_kinds_titles_and_icon)
                   "A title as long as the kernel allows: sixty-three characters!!", NULL);
     boot_tapes();
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=4 | ");
-    CHECK_STR(hint(), "UP/DOWN: move  SELECT: run tape");
+    CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     draw_body();
     CHECK(body_inside());
     t = fake_find_text("Beacon sample tape");
@@ -511,10 +511,10 @@ TEST(tapes_launch_order_and_results)
  * A second fresh press runs the tape anyway. */
 TEST(tapes_failed_save_asks_for_a_second_press)
 {
-    const char *line = "Save failed. SELECT again runs it.";
+    const char *line = "Save failed. Push again runs it.";
     int stops;
 
-    CHECK_INT((int)strlen(line), 34);
+    CHECK_INT((int)strlen(line), 32);
     fake_reset();
     fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
     fake_add_holo("TOOL.HTP", DX_HOLO_UTILITY, "Tool", NULL);
@@ -527,10 +527,10 @@ TEST(tapes_failed_save_asks_for_a_second_press)
     CHECK_INT(fake.launch_count, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
     CHECK_INT(fake_audio_ops(FAKE_AU_STOP), stops);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. SELECT again runs it.");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. Push again runs it.");
     draw_body();
     CHECK(fake_find_text(line) != NULL);
-    CHECK_STR(hint(), "UP/DOWN: move  SELECT: run tape");
+    CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     CHECK(body_inside());
     /* A repeat of the held key is not the second press. */
     key_ev(DX_UI_SELECT, 1);
@@ -540,7 +540,7 @@ TEST(tapes_failed_save_asks_for_a_second_press)
     CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 0);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | Save failed. SELECT again runs it.");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | Save failed. Push again runs it.");
     /* The second fresh press runs it, though the save fails again. */
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
@@ -601,7 +601,7 @@ TEST(tapes_save_gave_up_asks_for_a_second_press)
     CHECK_INT(fake.launch_count, 0);
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 0);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Save failed. SELECT again runs it.");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Save failed. Push again runs it.");
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
     CHECK_STR(fake.launch_file, "BEACON.HTP");
@@ -789,7 +789,7 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     /* The notice takes the footer, in fg; the hint is gone meanwhile. */
     t = fake_find_text(DX_TAPES_IN);
     CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 220);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: run tape") == NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: run tape") == NULL);
     draw_body();
     CHECK(fake_find_text("SLOT GAME") != NULL);
     CHECK(fake_find_text("UTIL") != NULL);
@@ -803,7 +803,7 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     fake_clear_draws();
     dx_app_step(&app);
     CHECK(fake_find_text(DX_TAPES_IN) == NULL);
-    CHECK(fake_find_text("UP/DOWN: move  SELECT: run tape") != NULL);
+    CHECK(fake_find_text("TURN: move  PUSH: run tape") != NULL);
     /* S selected, then pulled: the row stays, now on A. */
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=3 | ");
@@ -835,11 +835,11 @@ TEST(slot_last_row_pulled_moves_up)
     fake.holo_count = 0;
     slot_change(DX_HOLO_EV_REMOVED);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
-    CHECK(fake_find_text("LEFT/RIGHT: page") == NULL); /* the notice shows */
+    CHECK(fake_find_text("WHEEL: page") == NULL); /* the notice shows */
     fake.ticks += DX_NOTICE_MS;
     fake_clear_draws();
     dx_app_step(&app);
-    CHECK(fake_find_text("LEFT/RIGHT: page") != NULL);
+    CHECK(fake_find_text("WHEEL: page") != NULL);
 }
 
 TEST(slot_tape_shadows_a_boot_tape_of_the_same_name)
@@ -897,7 +897,7 @@ static void shadow_case(int from_slot)
     CHECK(dx_items_toggle_marked(dx_content_items(), 0));
     fake.save_fail = 1000000;
     key(DX_UI_SELECT);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. SELECT again runs it.");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. Push again runs it.");
     CHECK_INT(fake.launch_count, 1);
     /* The other ALPHA takes the row. */
     shadow_list(!from_slot);
@@ -911,7 +911,7 @@ static void shadow_case(int from_slot)
     /* No second chance carried over: this press asks again. */
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. SELECT again runs it.");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | Save failed. Push again runs it.");
     fake.save_fail = 0;
 }
 
@@ -990,7 +990,7 @@ TEST(no_slot_shows_nothing_of_a_slot)
         CHECK_INT(fake.presents, 0);
         key(DX_UI_DOWN);
         CHECK(fake_find_text(DX_TAPES_IN) == NULL);
-        CHECK(fake_find_text("UP/DOWN: move  SELECT: run tape") != NULL);
+        CHECK(fake_find_text("TURN: move  PUSH: run tape") != NULL);
         draw_body();
         CHECK(fake_find_text("GAME") != NULL);
         CHECK(fake_find_text("SLOT GAME") == NULL);
@@ -1118,7 +1118,7 @@ TEST(clock_page_and_tick)
     fake.clock = T_2026_11_23_093007;
     boot_clock();
     CHECK_STR(last_log(), "deitrix: data clock 09:30:07 2026-11-23 Monday | ");
-    CHECK_STR(hint(), "SELECT: set time");
+    CHECK_STR(hint(), "PUSH: set time");
     draw_body();
     CHECK(body_inside());
     CHECK(fake_find_text("2026-11-23  Monday") != NULL);
@@ -1161,7 +1161,7 @@ TEST(clock_none)
     CHECK_STR(last_log(), "deitrix: data clock none | ");
     draw_body();
     CHECK(body_inside());
-    CHECK(fake_find_text("No clock. SELECT sets the time.") != NULL);
+    CHECK(fake_find_text("No clock. Push to set the time.") != NULL);
     CHECK(fake_find_text("The clock runs in UTC.") == NULL);
     /* UP, DOWN, Back and RIGHT do nothing. */
     fake.log[0] = '\0';
@@ -1180,7 +1180,7 @@ TEST(setter_starts_from_the_clock_or_2026)
     boot_clock();
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data setter field=0 2026-01-01 00:00 | ");
-    CHECK_STR(hint(), "UP/DOWN: set  SELECT: ok  BACK: cancel");
+    CHECK_STR(hint(), "TURN: set  PUSH: ok  HOLD: cancel");
     draw_body();
     CHECK(body_inside());
     CHECK(fake_find_text("Year") != NULL);
@@ -1446,13 +1446,13 @@ TEST(held_back_or_left_closes_the_setter_once)
     hold(DX_UI_BACK, 8);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(hint(), "SELECT: set time");
+    CHECK_STR(hint(), "PUSH: set time");
     /* LEFT on the first field cancels; its repeats stay on CLOCK. */
     key(DX_UI_SELECT);
     hold(DX_UI_PAGE_PREV, 8);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(hint(), "SELECT: set time");
+    CHECK_STR(hint(), "PUSH: set time");
     /* A LEFT held from the second field stops at the first. */
     key(DX_UI_SELECT);
     key(DX_UI_PAGE_NEXT);
@@ -1482,7 +1482,7 @@ TEST(held_keys_open_and_close_a_note_once)
     hold(DX_UI_PAGE_PREV, 8);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
-    CHECK_STR(hint(), "UP/DOWN: move  SELECT: open");
+    CHECK_STR(hint(), "TURN: move  PUSH: open");
     /* A held BACK closes it once. */
     key(DX_UI_SELECT);
     hold(DX_UI_BACK, 8);

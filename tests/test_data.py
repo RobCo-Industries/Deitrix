@@ -355,7 +355,7 @@ def test_data_tapes_failed_save(board, kernel_image, card, tmp_path, need_mtools
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
-            ("0", "0", "1", "Save failed. SELECT again runs it.")
+            ("0", "0", "1", "Save failed. Push again runs it.")
         assert "deitrix: save DEITRIX.SAV failed" in vm.serial, vm.serial
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)
@@ -402,7 +402,7 @@ def test_data_tapes_save_gave_up(board, kernel_image, card, tmp_path, need_mtool
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
-            ("0", "0", "1", "Save failed. SELECT again runs it.")
+            ("0", "0", "1", "Save failed. Push again runs it.")
         quiet(vm, TAPES_LINE)
         assert HOLO_START.findall(vm.serial) == [], vm.serial
         before = count(vm, TAPES_LINE)

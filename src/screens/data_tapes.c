@@ -237,7 +237,7 @@ static unsigned launch(void)
      * bad card never blocks every tape. */
     if (dx_autosave_flush(dx_plat_ticks()) != 0 && !tapes.armed) {
         tapes.armed = 1;
-        tapes.result = "Save failed. SELECT again runs it.";
+        tapes.result = "Save failed. Push again runs it.";
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     tapes.armed = 0;
@@ -336,5 +336,5 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
 const char *dx_data_tapes_hint(void)
 {
     sync();
-    return tapes.list.count > 0 ? "UP/DOWN: move  SELECT: run tape" : DX_HINT_PAGE;
+    return tapes.list.count > 0 ? "TURN: move  PUSH: run tape" : DX_HINT_PAGE;
 }

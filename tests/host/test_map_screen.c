@@ -148,7 +148,7 @@ TEST(first_view)
     /* The rule over the place row. */
     CHECK(strstr(fake.draws, "line 4 193 315 193 faint\n") != NULL);
     CHECK(fake_all_points_inside(dx_frame_body()));
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     /* Later frames log the view and the time the map took. */
     fake.log[0] = '\0';
     key(DX_UI_DOWN);
@@ -209,7 +209,7 @@ TEST(detail_and_back)
         key(DX_UI_DOWN);
         key(DX_UI_SELECT);
         CHECK_STR(last_view(), "deitrix: map detail LOCAL place=1");
-        CHECK_STR(hint(), "BACK: map");
+        CHECK_STR(hint(), "HOLD: map");
         draw_body();
         t = fake_find_text("Spring");
         CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 23);
@@ -245,7 +245,7 @@ TEST(sub_tabs_and_their_ends)
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
     /* RIGHT on the last sub-tab does nothing. */
     fake.log[0] = '\0';
@@ -285,7 +285,7 @@ TEST(tab_move_leaves_the_detail)
     tab(TAB_MAP);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "");
-    CHECK_STR(hint(), "UP/DOWN: place  SELECT: open");
+    CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=2");
 }
@@ -294,7 +294,7 @@ TEST(one_map_one_place)
 {
     boot(LOCAL_ONLY);
     to_map();
-    CHECK_STR(hint(), "SELECT: open");
+    CHECK_STR(hint(), "PUSH: open");
     draw_body();
     CHECK(fake_find_text("local") != NULL); /* the default title */
     CHECK(fake_find_text("WORLD") == NULL);

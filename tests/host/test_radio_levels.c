@@ -19,9 +19,9 @@
 #define DENY_HZ   180
 #define MOVE_HZ   1400
 
-#define HINT_VOLUME_OLD "UP/DOWN: move  LEFT/RIGHT: volume"
-#define HINT_VOLUME     "LEFT/RIGHT: volume  SELECT: levels"
-#define HINT_VIEW       "LEFT/RIGHT: level  SELECT: done"
+#define HINT_VOLUME_OLD "TURN: move  WHEEL: volume"
+#define HINT_VOLUME     "WHEEL: volume  PUSH: levels"
+#define HINT_VIEW       "WHEEL: level  PUSH: done"
 
 static const dx_screen_t *const radio = &dx_screen_radio;
 

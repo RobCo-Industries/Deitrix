@@ -363,7 +363,7 @@ static const char *hint(void *st)
     setup();
     switch (stat.subs.active) {
     case SUB_ATTRS:
-        return stat.attrs.count > 1 ? "UP/DOWN: move" : DX_HINT_PAGE;
+        return stat.attrs.count > 1 ? "TURN: move" : DX_HINT_PAGE;
     default:
         return DX_HINT_PAGE;
     }
