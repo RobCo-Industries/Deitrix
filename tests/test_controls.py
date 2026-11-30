@@ -134,6 +134,7 @@ def test_verbs_send_the_control_events(monkeypatch):
     for verb, command in ((controls.up, "dial -1"), (controls.down, "dial 1"),
                           (controls.less, "dial -1"), (controls.more, "dial 1"),
                           (controls.page_prev, "dial 1 -1"), (controls.page_next, "dial 1 1"),
+                          (controls.tune_down, "dial 2 -1"), (controls.tune_up, "dial 2 1"),
                           (controls.select, "key dial_push"), (controls.back, "key back")):
         vm = booted()
         verb(vm)
@@ -148,6 +149,9 @@ def test_verbs_send_the_control_events(monkeypatch):
     controls.more(vm, 2)
     controls.less(vm, 3)
     assert vm.sent == ["dial 1"] * 2 + ["dial -1"] * 3
+    vm = booted()
+    controls.tune_up(vm, 2)
+    assert vm.sent == ["dial 2 1"] * 2
 
 
 def test_back_waits_for_the_hold(monkeypatch):

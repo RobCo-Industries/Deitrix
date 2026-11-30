@@ -2,7 +2,8 @@
  * The RADIO tab: the control panel of the radio service. The stations
  * of RADIO.INI in a list, a block that tells what plays, then two
  * settings: the volume and the UI sounds. UP and DOWN walk one cursor
- * through the stations and then the two settings.
+ * through the stations and then the two settings. The tuner moves the
+ * cursor one station per detent and tunes that station at once.
  *
  * Changes go through the service and the settings' setters, which
  * count a change; the autosave writes DEITRIX.SAV. Each key the tab
@@ -100,8 +101,9 @@ static unsigned move(const dx_radio_t *r, int step)
     return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED;
 }
 
-/* SELECT on a station: start it, or stop it when it plays. With UI
- * sounds on Full the tuner sound marks both. It plays while the radio
+/* SELECT on a station: start it, or stop it when it plays. It starts
+ * at once, or after the tuner sound: with UI sounds on Full the tuner
+ * sound marks both. It plays while the radio
  * is off, after the stop lifted the radio's block on UI sounds and
  * before the tuning state sets it again, so the block never lifts for
  * another sound. The station then starts from the radio's tick. */
@@ -132,6 +134,44 @@ static unsigned station_select(const dx_radio_t *r)
         rc = dx_radio_play(sel, 0);
     }
     if (rc != 0) {
+        dx_plat_log("deitrix: radio cannot play\n");
+    }
+    return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
+}
+
+/* A tuner detent: the cursor moves one station and that station tunes.
+ * On a setting row the cursor counts as just past the last station. The
+ * station always goes through the tuning state, so the stations a spin
+ * passes open nothing: only the one it ends on starts, from the radio's
+ * tick. The station on air, or the one that waits to start, is left
+ * alone. The ends stop the cursor. */
+static unsigned tune_step(const dx_radio_t *r, int step)
+{
+    int n = station_count(r);
+    int from = sel < n ? sel : n;
+    int to = from + step;
+    unsigned sounded = 0;
+
+    if (n == 0) {
+        return DX_UI_IGNORED;
+    }
+    if (to < 0 || to >= n) {
+        log_line("end row=", sel);
+        return DX_UI_IGNORED;
+    }
+    sel = to;
+    if (dx_radio_current() == sel) {
+        log_line("row=", sel);
+        return DX_UI_HANDLED | DX_UI_DIRTY;
+    }
+    log_line("station=", r->stations[sel].number);
+    dx_settings_set_station(dx_content_settings(), r->stations[sel].number);
+    dx_radio_stop();
+    dx_hum_halt();
+    if (dx_ui_sound_play(DX_SFX_ID_TUNER)) {
+        sounded = DX_UI_SOUNDED;
+    }
+    if (dx_radio_tune(sel, dx_plat_ticks()) != 0) {
         dx_plat_log("deitrix: radio cannot play\n");
     }
     return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
@@ -193,6 +233,8 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     sync(r);
     if (ev->type == DX_UI_UP || ev->type == DX_UI_DOWN) {
         res = move(r, ev->type == DX_UI_UP ? -1 : 1);
+    } else if (ev->type == DX_UI_TUNE_DOWN || ev->type == DX_UI_TUNE_UP) {
+        res = tune_step(r, ev->type == DX_UI_TUNE_DOWN ? -1 : 1);
     } else if (sel == row_volume(r)) {
         if (lr) {
             res = volume_key(ev);
@@ -377,9 +419,9 @@ static const char *hint(void *st)
         return "TURN: move  PUSH: sound on/off";
     }
     if (dx_radio_current() == sel) {
-        return "TURN: move  PUSH: stop";
+        return "TURN: move  TUNER: tune  PUSH: stop";
     }
-    return "TURN: move  PUSH: play";
+    return "TURN: move  TUNER: tune  PUSH: play";
 }
 
 const dx_screen_t dx_screen_radio = {

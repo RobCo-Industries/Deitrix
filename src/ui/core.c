@@ -58,8 +58,10 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out)
             out->type = ev->value < 0 ? DX_UI_UP : DX_UI_DOWN;
         } else if (ev->code == DX_DIAL_SUB) {
             out->type = ev->value < 0 ? DX_UI_PAGE_PREV : DX_UI_PAGE_NEXT;
+        } else if (ev->code == DX_DIAL_TUNE) {
+            out->type = ev->value < 0 ? DX_UI_TUNE_DOWN : DX_UI_TUNE_UP;
         } else {
-            return 0; /* the tuner, or a dial this ROM does not know */
+            return 0; /* a dial this ROM does not know */
         }
         return turn_steps(ev->value);
     case DX_EV_BUTTON:
@@ -123,6 +125,8 @@ int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed)
     case DX_UI_BACK:
     case DX_UI_PAGE_PREV:
     case DX_UI_PAGE_NEXT:
+    case DX_UI_TUNE_DOWN:
+    case DX_UI_TUNE_UP:
         return DX_SND_DENY;
     default:
         return DX_SND_NONE;

@@ -163,7 +163,7 @@ TEST(first_view_draw_list)
               "text 12 194 \"UI sounds\" dim none s1\n"
               "text 300 194 \"On\" fg none s1\n");
     CHECK(inside_body());
-    check_hint("TURN: move  PUSH: play");
+    check_hint("TURN: move  TUNER: tune  PUSH: play");
     /* Off at start: no line until what is shown changes. */
     CHECK_STR(fake.log, "");
 }
@@ -200,14 +200,14 @@ TEST(start_stop_and_switch)
               "text 12 194 \"UI sounds\" dim none s1\n"
               "text 300 194 \"On\" fg none s1\n");
     CHECK(inside_body());
-    check_hint("TURN: move  PUSH: stop");
+    check_hint("TURN: move  TUNER: tune  PUSH: stop");
     /* A held SELECT does nothing more. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_IGNORED);
     CHECK_INT(fake.seq_count, 1);
     /* Another station switches: the tune stops, the stream starts. */
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
     CHECK_STR(last_log(), "deitrix: radio row=1");
-    check_hint("TURN: move  PUSH: play");
+    check_hint("TURN: move  TUNER: tune  PUSH: play");
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: radio station=2");
     CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
@@ -319,7 +319,7 @@ TEST(block_follows_the_track_and_its_wrap)
     CHECK(fake_find_text("ON AIR") == NULL);
     CHECK(strstr(fake.log, "deitrix: radio shows Playing Once\n"
                            "deitrix: radio shows Off\n") != NULL);
-    CHECK(fake_find_text("TURN: move  PUSH: play") != NULL);
+    CHECK(fake_find_text("TURN: move  TUNER: tune  PUSH: play") != NULL);
 }
 
 TEST(station_with_nothing_to_play)
@@ -339,7 +339,7 @@ TEST(station_with_nothing_to_play)
     CHECK(!has_text("ON AIR"));
     CHECK(inside_body());
     CHECK_STR(last_log(), "deitrix: radio shows Cannot play Gone");
-    check_hint("TURN: move  PUSH: play");
+    check_hint("TURN: move  TUNER: tune  PUSH: play");
     /* A file that breaks while it streams says the same. */
     key(DX_UI_UP);
     key(DX_UI_UP);
@@ -787,7 +787,7 @@ TEST(tuner_on_full_starts_late_and_stops)
     CHECK_INT(fake.seq_count, 0);
     CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
     CHECK_INT(dx_radio_current(), 0);
-    check_hint("TURN: move  PUSH: stop");
+    check_hint("TURN: move  TUNER: tune  PUSH: stop");
     /* UI sounds stay blocked while it tunes. */
     dx_ui_sound(DX_SND_MOVE);
     CHECK_INT(fake.tone_count, 0);
@@ -884,7 +884,7 @@ TEST(tuner_failed_delayed_start)
     CHECK(flags & DX_UI_DIRTY);
     draw();
     CHECK_STR(last_log(), "deitrix: radio shows Cannot play Hearth");
-    check_hint("TURN: move  PUSH: play");
+    check_hint("TURN: move  TUNER: tune  PUSH: play");
     /* UI sounds play again. */
     clear_sounds();
     dx_ui_sound(DX_SND_MOVE);
@@ -929,4 +929,244 @@ TEST(station_sounds_on_and_off_keep_today)
     CHECK_INT(fake.tone_count, 0);
     CHECK_INT(sample_plays(&len), 0);
     dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+/* ---- The tuner ------------------------------------------------------------ */
+
+static unsigned tune(int dir)
+{
+    return key(dir < 0 ? DX_UI_TUNE_DOWN : DX_UI_TUNE_UP);
+}
+
+/* One tuner event of n detents through the shell. */
+static void tuner_input(dx_app_t *app, int32_t n)
+{
+    dx_event_t ev = { DX_EV_DIAL, DX_DIAL_TUNE, n };
+
+    dx_app_input(app, &ev);
+}
+
+/* The radio's tick at `ms` after t0. */
+static void tick_at(uint32_t t0, uint32_t ms)
+{
+    unsigned flags = 0;
+
+    fake.ticks = t0 + ms;
+    dx_service_radio.tick(fake.ticks, &flags);
+}
+
+TEST(a_tuner_step_moves_and_tunes)
+{
+    uint32_t len = 0, t0;
+
+    load(SMALL);
+    clear_sounds();
+    t0 = fake.ticks;
+    CHECK_INT(tune(1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(fake.log, "deitrix: radio station=2\n");
+    check_hint("TURN: move  TUNER: tune  PUSH: stop");
+    CHECK_INT(dx_content_settings()->last_station, 2);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    CHECK_INT(dx_radio_current(), 1);
+    CHECK_INT(sample_plays(&len), 0);
+    CHECK_INT(fake.seq_count, 0);
+    tick_at(t0, DX_RADIO_TUNING_MS);
+    CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
+    CHECK_INT(sample_plays(&len), 1);
+    /* One step back: the tune, after one stop of the track. */
+    clear_sounds();
+    fake.log[0] = '\0';
+    t0 = fake.ticks;
+    CHECK_INT(tune(-1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(fake.log, "deitrix: radio station=1\n");
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), 1);
+    CHECK_INT(fake.seq_count, 0);
+    tick_at(t0, DX_RADIO_TUNING_MS);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+    CHECK_INT(dx_radio_current(), 0);
+    CHECK_INT(fake.seq_count, 1);
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), 1);
+    dx_radio_stop();
+}
+
+TEST(a_tuner_spin_starts_one_station)
+{
+    dx_app_t app;
+    uint32_t len = 0, t0;
+
+    load(SMALL);
+    shell_start(&app);
+    clear_sounds();
+    fake.log[0] = '\0';
+    t0 = fake.ticks;
+    tuner_input(&app, 2);
+    CHECK(strstr(fake.log, "deitrix: radio station=2\ndeitrix: radio station=3\n") != NULL);
+    CHECK_INT(sample_plays(&len), 0);
+    CHECK_INT(fake.seq_count, 0);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    tick_at(t0, DX_RADIO_TUNING_MS - 1);
+    CHECK_INT(sample_plays(&len), 0);
+    tick_at(t0, DX_RADIO_TUNING_MS);
+    CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
+    CHECK_INT(dx_radio_current(), 2);
+    CHECK_INT(sample_plays(&len), 1);
+    CHECK_INT(fake.seq_count, 0);
+    dx_radio_stop();
+}
+
+TEST(the_tuner_stops_at_both_ends)
+{
+    dx_app_t app;
+
+    load(SMALL);
+    CHECK_INT(tune(-1), DX_UI_IGNORED);
+    CHECK_STR(fake.log, "deitrix: radio end row=0\n");
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    /* Through the shell: one deny tone for the fresh step only. */
+    load(SMALL);
+    shell_start(&app);
+    clear_sounds();
+    tuner_input(&app, -1);
+    CHECK_INT(deny_tones(), 1);
+    {
+        dx_ui_event_t ev = { DX_UI_TUNE_DOWN, 1, 0 };
+
+        dx_app_route(&app, &ev);
+    }
+    CHECK_INT(deny_tones(), 1);
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    /* A spin of 8 ends on the last station. */
+    fake.log[0] = '\0';
+    tuner_input(&app, 8);
+    CHECK(strstr(fake.log, "deitrix: radio station=4\n") != NULL);
+    CHECK(strstr(fake.log, "deitrix: radio end row=3\n") != NULL);
+    CHECK_INT(dx_content_settings()->last_station, 4);
+    dx_radio_stop();
+}
+
+TEST(a_tuner_step_onto_a_dead_station)
+{
+    load(SMALL);
+    key(DX_UI_DOWN);
+    key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
+    CHECK_INT(dx_radio_current(), 2);
+    clear_sounds();
+    fake.log[0] = '\0';
+    CHECK_INT(tune(1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(fake.log, "deitrix: radio station=4\ndeitrix: radio cannot play\n");
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), 1);
+    CHECK_INT(dx_radio_failed(), 3);
+    draw();
+    CHECK(has_text("Station has nothing to play."));
+    CHECK(has_text("GONE.PCM missing"));
+}
+
+TEST(a_tuner_step_onto_the_station_on_air)
+{
+    load(SMALL);
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_radio_current(), 0);
+    key(DX_UI_DOWN);
+    clear_sounds();
+    fake.log[0] = '\0';
+    CHECK_INT(tune(-1), DX_UI_HANDLED | DX_UI_DIRTY);
+    CHECK_STR(fake.log, "deitrix: radio row=0\n");
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), 0);
+    CHECK_INT(fake.seq_count, 1); /* the push's start only */
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+    check_hint("TURN: move  TUNER: tune  PUSH: stop");
+    key(DX_UI_SELECT);
+    CHECK_STR(last_log(), "deitrix: radio off");
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+}
+
+TEST(the_tuner_sound_follows_the_setting)
+{
+    dx_ui_event_t ev = { DX_UI_TUNE_UP, 0, 0 };
+    uint32_t len = 0;
+    unsigned r;
+    int level;
+
+    load_level(DX_UI_SOUND_FULL);
+    clear_sounds();
+    r = radio->event(radio->st, &ev);
+    dx_ui_sound_event(dx_ui_sound_for(&ev, r, 0), r, 0);
+    CHECK_INT(r, DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_SOUNDED);
+    CHECK_INT(sample_plays(&len), 1);
+    CHECK_INT(len, DX_SFX_TUNER_LEN);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    for (level = DX_UI_SOUND_OFF; level <= DX_UI_SOUND_ON; level++) {
+        load_level(level);
+        clear_sounds();
+        r = radio->event(radio->st, &ev);
+        dx_ui_sound_event(dx_ui_sound_for(&ev, r, 0), r, 0);
+        CHECK_INT(r, DX_UI_HANDLED | DX_UI_DIRTY);
+        CHECK_INT(sample_plays(&len), 0);
+        CHECK_INT(fake.tone_count, 0);
+        CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    }
+    dx_radio_stop();
+    dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+TEST(the_tuner_from_a_setting_row)
+{
+    int row;
+
+    for (row = 4; row <= 5; row++) {
+        int i;
+
+        load(SMALL);
+        for (i = 0; i < row; i++) {
+            key(DX_UI_DOWN);
+        }
+        fake.log[0] = '\0';
+        CHECK_INT(tune(1), DX_UI_IGNORED);
+        CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+        CHECK_INT(tune(-1), DX_UI_HANDLED | DX_UI_DIRTY);
+        CHECK(strstr(fake.log, "deitrix: radio station=4\n") != NULL);
+        check_hint("TURN: move  TUNER: tune  PUSH: play");
+    }
+}
+
+TEST(the_tuner_off_radio_denies)
+{
+    dx_app_t app;
+    int tab;
+
+    load(SMALL);
+    shell_start(&app);
+    for (tab = 0; tab < TAB_RADIO; tab++) {
+        dx_app_set_tab(&app, tab);
+        dx_app_step(&app);
+        clear_sounds();
+        tuner_input(&app, 1);
+        CHECK_INT(app.tab, tab);
+        CHECK_INT(fake.tone_count, 1);
+        CHECK_INT(deny_tones(), 1);
+    }
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    /* A station on air stays as it is. */
+    dx_app_set_tab(&app, TAB_RADIO);
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+    dx_app_set_tab(&app, 0);
+    tuner_input(&app, 1);
+    tuner_input(&app, -2);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+    CHECK_INT(dx_radio_current(), 0);
+    dx_radio_stop();
+}
+
+TEST(the_tuner_with_no_stations)
+{
+    load(NULL);
+    CHECK_INT(tune(1), DX_UI_IGNORED);
+    CHECK_INT(tune(-1), DX_UI_IGNORED);
+    CHECK_STR(last_log(), "deitrix: radio idle");
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
 }

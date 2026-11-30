@@ -88,6 +88,16 @@ def page_next(vm, n=1):
     _turn(vm, SUB, 1, n)
 
 
+def tune_down(vm, n=1):
+    """Tunes back `n` times: one detent of the tuner each."""
+    _turn(vm, TUNE, -1, n)
+
+
+def tune_up(vm, n=1):
+    """Tunes clockwise `n` times: one detent of the tuner each."""
+    _turn(vm, TUNE, 1, n)
+
+
 def raw_turn(vm, detents, dial=LIST):
     """One event of `detents` detents, signed, on `dial`."""
     turn(vm, detents, dial=dial)

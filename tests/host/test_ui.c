@@ -130,12 +130,18 @@ TEST(translate_push)
     CHECK_INT(tr(DX_EV_BUTTON, 1, DX_PRESS_CLICK, &e), 0);
 }
 
+TEST(translate_tuner)
+{
+    check_turn(DX_DIAL_TUNE, 1, DX_UI_TUNE_UP, 1);
+    check_turn(DX_DIAL_TUNE, -2, DX_UI_TUNE_DOWN, 2);
+    check_turn(DX_DIAL_TUNE, 20, DX_UI_TUNE_UP, DX_TURN_MAX);
+    check_turn(DX_DIAL_TUNE, -20, DX_UI_TUNE_DOWN, DX_TURN_MAX);
+}
+
 TEST(translate_drops_the_rest)
 {
     dx_ui_event_t e;
 
-    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_TUNE, 1, &e), 0);
-    CHECK_INT(tr(DX_EV_DIAL, DX_DIAL_TUNE, -2, &e), 0);
     CHECK_INT(tr(DX_EV_SYSTEM, 0, 1, &e), 0);
     CHECK_INT(tr(DX_EV_SYSTEM, 1, 1, &e), 0);
     CHECK_INT(tr(DX_EV_TAPE, 0, 1, &e), 0);
@@ -191,6 +197,13 @@ TEST(sound_for_outcome)
     CHECK_INT(snd(DX_UI_PAGE_PREV, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
     CHECK_INT(snd(DX_UI_PAGE_NEXT, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
     CHECK_INT(snd(DX_UI_PAGE_NEXT, 0, hd, 0), DX_SND_MOVE);
+    /* A tuner step that goes nowhere denies once, on its fresh detent. */
+    CHECK_INT(snd(DX_UI_TUNE_DOWN, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
+    CHECK_INT(snd(DX_UI_TUNE_UP, 0, DX_UI_IGNORED, 0), DX_SND_DENY);
+    CHECK_INT(snd(DX_UI_TUNE_DOWN, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_TUNE_UP, 1, DX_UI_IGNORED, 0), DX_SND_NONE);
+    CHECK_INT(snd(DX_UI_TUNE_UP, 0, hd, 0), DX_SND_MOVE);
+    CHECK_INT(dx_ui_sound_table(snd(DX_UI_TUNE_UP, 0, hd, 0), hd, 0), -1);
 }
 
 static void no_row(void *user, int index, dx_row_t *out)
@@ -235,7 +248,8 @@ TEST(sound_for_a_mode_event)
 TEST(sound_table_for_every_event)
 {
     static const int types[] = {
-        DX_UI_UP, DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK, DX_UI_MODE,
+        DX_UI_UP,     DX_UI_DOWN, DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT,  DX_UI_SELECT,
+        DX_UI_BACK,   DX_UI_MODE, DX_UI_TUNE_DOWN, DX_UI_TUNE_UP,
     };
     const unsigned hd = DX_UI_HANDLED | DX_UI_DIRTY;
     unsigned t;
@@ -360,7 +374,8 @@ TEST(is_back)
 {
     static const int yes[] = { DX_UI_BACK };
     static const int no[] = { DX_UI_UP,     DX_UI_DOWN,   DX_UI_PAGE_PREV,
-                              DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE };
+                              DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_MODE,
+                              DX_UI_TUNE_DOWN, DX_UI_TUNE_UP };
     unsigned i;
     int rep;
 
@@ -436,7 +451,7 @@ TEST(latch_ignores_repeats)
 TEST(turn_gives_the_direction)
 {
     static const int none[] = { DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK,
-                                DX_UI_MODE };
+                                DX_UI_MODE,      DX_UI_TUNE_DOWN, DX_UI_TUNE_UP };
     unsigned i;
     int rep;
 

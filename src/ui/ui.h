@@ -51,6 +51,13 @@ enum {
     DX_UI_SELECT,
     DX_UI_BACK, /* the long push of the list knob */
     DX_UI_MODE, /* the mode selector moved: value is its position */
+    /*
+     * One detent of the tuner: back, then clockwise. RADIO tunes a
+     * station with them. Every other screen ignores them, and a fresh
+     * ignored one plays the deny tone.
+     */
+    DX_UI_TUNE_DOWN,
+    DX_UI_TUNE_UP,
 };
 
 /* The unit steps the UI takes from one turn event, at most. */
@@ -74,7 +81,8 @@ typedef struct dx_ui_event {
  *   view and moves the sub-tab. Only BACK goes back one level.
  * - The mode selector sends the mode event. It never reaches a screen:
  *   the shell shows the tab at the selector's position.
- * - The tuner sends nothing yet.
+ * - The tuner sends DX_UI_TUNE_DOWN and DX_UI_TUNE_UP, one per detent.
+ *   Only RADIO takes them. Elsewhere a fresh one plays the deny tone.
  * A screen returns DX_UI_LEVEL with an event that opens or closes a
  * level; the shell then swallows the further detents of that turn
  * (ui/latch.h). A screen with levels tests dx_ui_is_back(), so the long
@@ -95,11 +103,11 @@ int dx_ui_turn(const dx_ui_event_t *ev);
 /*
  * The number of unit steps of a platform event, 0 for none, and in *out
  * the UI event of one step. A turn of the list knob is UP or DOWN, of
- * the submenu wheel PAGE_PREV or PAGE_NEXT: one step per detent, at
- * most DX_TURN_MAX. The click of the push is SELECT and its long push
- * BACK, one step each. A mode event is one step and keeps its value as
- * it is: the shell judges it. The tuner, a press, a release, a system
- * event, a slot event and anything unknown give 0.
+ * the submenu wheel PAGE_PREV or PAGE_NEXT, of the tuner TUNE_DOWN or
+ * TUNE_UP: one step per detent, at most DX_TURN_MAX. The click of the
+ * push is SELECT and its long push BACK, one step each. A mode event is
+ * one step and keeps its value as it is: the shell judges it. A press,
+ * a release, a system event, a slot event and anything unknown give 0.
  */
 int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 
@@ -238,7 +246,8 @@ void dx_ui_sound_block(int blocked);
  * The sound for an event's outcome: MOVE for a tab change, SELECT or
  * BACK when the screen handled one, MOVE when it handled another key
  * and asked for a redraw, DENY when it ignored UP, DOWN, SELECT, BACK,
- * PAGE_PREV or PAGE_NEXT on a fresh press, else none.
+ * PAGE_PREV, PAGE_NEXT, TUNE_DOWN or TUNE_UP on a fresh press, else
+ * none.
  */
 int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed);
 
