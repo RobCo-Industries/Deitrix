@@ -97,7 +97,7 @@ A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob det
 
 The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It still reads `abi_version` from `sys_info` before it trusts a field of 1.3 to 1.6.
 
-Deitrix does nothing with the tuner yet. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The UI drops it: no redraw, no tone, and the notice stays. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs. The buttons turn the screen white, off or on, and Deitrix runs and draws on. The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first, so a change the autosave has not written is lost. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
+Deitrix does nothing with the tuner yet. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The UI drops it: no redraw, no tone, and the notice stays. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs, and the system event carries the new master. DATA's audio page reads the master from Pip-OS at its next frame. The buttons turn the screen white, off or on, and Deitrix runs and draws on. The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first, so a change the autosave has not written is lost. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
 The shell sets the tab by position. A mode event never reaches a screen and never plays the deny sound. The shell does not trust the event's value. It reads the mode with `dx_plat_mode()` and uses that read:
 
@@ -120,7 +120,7 @@ The app shell routes each step:
 5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
 6. Anything the screen ignores does nothing. A fresh ignored page event plays the deny sound, a further detent plays nothing.
 
-The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. No page event returns `DX_UI_LEVEL`, so each detent of a wheel turn from a nested view pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. No page event returns `DX_UI_LEVEL`, so each detent of a wheel turn from a nested view pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, the master on DATA's audio page, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 
@@ -156,9 +156,9 @@ The footer names the controls that do something in the current state. Every hint
 | DATA | Setter, on the year, month, day or hour | `TURN: set  PUSH: next  HOLD: back` |
 | DATA | Setter, on the minute | `TURN: set  PUSH: store  HOLD: back` |
 | DATA | SETTINGS, Pip-OS 1.6 or later | `PUSH: open` |
-| DATA | SETTINGS, Pip-OS before 1.6 | `WHEEL: page` |
 | DATA | Audio page, on a row | `TURN: move  PUSH: adjust  HOLD: back` |
 | DATA | Audio page, adjusting | `TURN: level  PUSH: done` |
+| DATA | Audio page, UI sounds | `TURN: move  PUSH: change  HOLD: back` |
 | MAP | Two or more places | `TURN: place  PUSH: open` |
 | MAP | One place | `PUSH: open` |
 | MAP | No place, two maps | `WHEEL: page` |
@@ -394,7 +394,7 @@ The autosave writes DEITRIX.SAV and INV.SAV when their counters change. It write
 
 The unsaved mark tells the owner that changes are not on the card. It is a `!` in the normal colour, just left of the clock. It does not blink. It shows once a change has waited 12 s without reaching the card, `DX_SAVE_MARK_MS`: the longest wait of a healthy save, 10 s, plus 2 s. So a card that works never shows it. It stays while the changes are not saved, also after the autosave gave up. It goes as soon as every change is on the card, after the next change or a holotape's save. The service's tick turns it on and off, asks for a redraw and logs `deitrix: unsaved mark on` or `off`. It then stops its retries, so a broken card is not hit again and again. The changes stay marked as not saved. A new change to that save starts a fresh round of retries. `dx_autosave_flush()` writes at once. It tries every save that is not on the card once, even after a give-up. It returns 0 only when every save is on the card. The service's `stop` calls it. `dx_autosave_unsaved()` returns 1 while a change is not on the card. `dx_autosave_pending()` returns 1 only while the service plans a write, so it is 0 after a give-up. A write in QEMU takes 20 to 120 ms, and the UI waits only that long.
 
-From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: RADIO calls it after a change of the volume, and DATA's audio page after each step of a level. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
+From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: RADIO calls it after a change of the volume, and DATA's audio page after each step of a level or of the master. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
 
 ### The tape slot
 
@@ -535,24 +535,27 @@ deitrix: data set_time 1769929200 rc=0
 
 The CLOCK page logs once a second while the time runs.
 
-SETTINGS is a list with one row, `Audio`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=0 count=1`. On a kernel before ABI 1.6 the row is dim and SELECT is ignored. A fresh SELECT opens the audio page.
+SETTINGS is a list with one row, `Audio`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=0 count=1`. A fresh SELECT opens the audio page, on every kernel.
 
-**The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It exists when `sys_info` reports ABI 1.6 or later. At the open it reads the four levels with `dx_plat_level` and starts on the first row. A failed read leaves it closed. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, four gauge rows from 28, `Radio tunes`, `Effects`, `Recordings` and `Games`, drawn by `dx_radio_gauge_row()` of `radio.c`. Under them a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
+**The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It has six rows: `Volume`, `Radio tunes`, `Effects`, `Recordings`, `Games` and `UI sounds`. When `sys_info` reports ABI 1.6 or later, the open reads the four levels with `dx_plat_level`. Before 1.6, or when a read fails, the page shows `Volume` and `UI sounds` only. It starts on `Volume`. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, the rows from 28. The five gauge rows are drawn by `dx_radio_gauge_row()` of `radio.c`. `UI sounds` shows its label and the value's word at the right, as RADIO's row. 8 px under the rows a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
+
+Pip-OS owns the master too, and the volume wheel moves it without Deitrix. The page keeps no copy of it. For each frame and each step it reads `dx_plat_master()`, or `dx_settings_t.volume` when that is negative, before ABI 1.6. So after a wheel turn the frame on screen keeps its number until the next redraw, the next frame shows the kernel's level, and the next step starts from it. The page adds no redraw, no save and no event for the wheel.
 
 A fresh SELECT on a row starts adjusting it. The row then shows `>` at x 2, and the line under the rows says `Turn to set the level. Push when done.`.
 
 | Key | On a row | While adjusting |
 |---|---|---|
 | UP, DOWN | Move one row. At an end the key is ignored, so a fresh step plays the deny tone | The row's level to the next multiple of 5, within 0 to 100, through `dx_ui_turn()`: clockwise is up. Further detents step too. One `dx_plat_level_set` and one `dx_autosave_note_levels()` per step, then the MOVE tone as the row's kind and `DX_UI_SOUNDED`. At a limit, or when the set fails, the key is handled and a fresh step plays the deny tone |
-| SELECT | Starts adjusting | Ends adjusting |
+| UP, DOWN on Volume | As on a row | The master from the level read now to the next multiple of 5. A step calls `dx_radio_set_volume()`, then `dx_settings_set_volume()` whatever it returns, then `dx_autosave_note_levels()`, and returns `DX_UI_HANDLED | DX_UI_DIRTY`, so the shell plays its move tone at the new level. It is refused only when the stepped level equals the level read, at 0 or 100 |
+| SELECT | Starts adjusting. On `UI sounds` it steps the setting once instead: `dx_ui_sound_next()`, `dx_settings_set_ui_sound()`, `dx_ui_sound_enable()` | Ends adjusting |
 | BACK | Closes the page | Ends adjusting. The page stays |
 | LEFT, RIGHT | `data.c` closes the page and pages, with no `DX_UI_LEVEL` | The same, and adjusting ends |
 
 A further detent of SELECT or BACK does nothing. A move of the mode selector changes the tab, and DATA's `leave` closes the page. `dx_data_reset()` closes it too. The values stay.
 
-Each event the page takes logs one line: `deitrix: audio open radio=40 sfx=100 recordings=50 games=30` at the open, `row=recordings`, `end row=games`, `adjust radio`, `done radio`, `radio=45`, `refused games=0`, `failed sfx rc=-5`, `closed`, and `idle` for an event that changes nothing.
+Each event the page takes logs one line: `deitrix: audio open volume=80 radio=40 sfx=100 recordings=50 games=30` at the open, or `open volume=80` with two rows, `row=recordings`, `end row=sound`, `adjust radio`, `done volume`, `radio=45`, `volume=75`, `refused games=0`, `refused volume=100`, `failed sfx rc=-5`, `failed volume rc=-1`, `sound=0`, `closed`, and `idle` for an event that changes nothing.
 
-DATA writes no save of its own. The audio page asks the autosave to store the levels. The only state it changes outside the screen is the clock, through `set_time`.
+DATA writes no save of its own. The audio page asks the autosave to store the levels and the master, and a master or UI sounds step changes the settings that `DEITRIX.SAV` holds. The only state it changes outside the screen is the clock, through `set_time`.
 
 ### MAP
 
