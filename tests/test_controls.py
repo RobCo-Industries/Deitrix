@@ -132,6 +132,7 @@ def test_to_tab_refuses_a_sixth_tab():
 def test_verbs_send_the_control_events(monkeypatch):
     monkeypatch.setattr(controls, "LONG_S", 0)
     for verb, command in ((controls.up, "dial -1"), (controls.down, "dial 1"),
+                          (controls.less, "dial -1"), (controls.more, "dial 1"),
                           (controls.page_prev, "dial 1 -1"), (controls.page_next, "dial 1 1"),
                           (controls.select, "key dial_push"), (controls.back, "key back")):
         vm = booted()
@@ -143,6 +144,10 @@ def test_verbs_send_the_control_events(monkeypatch):
     vm = booted()
     controls.page_prev(vm, 2)
     assert vm.sent == ["dial 1 -1"] * 2
+    vm = booted()
+    controls.more(vm, 2)
+    controls.less(vm, 3)
+    assert vm.sent == ["dial 1"] * 2 + ["dial -1"] * 3
 
 
 def test_back_waits_for_the_hold(monkeypatch):

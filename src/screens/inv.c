@@ -1,9 +1,11 @@
 /*
  * The INV tab: the items of ITEMS.INI, one sub-tab per category. A
  * category shows its items in a list with a summary row under it.
- * SELECT opens an item's detail, where UP and DOWN change its count and
- * SELECT marks it. Every change goes through the model's item
- * functions; the autosave writes INV.SAV.
+ * SELECT opens an item's detail. There a list knob detent clockwise adds
+ * one to its count and one back takes one, SELECT marks it, and the long
+ * push goes back to the list. A submenu wheel detent closes the detail
+ * and changes the category, as in the list. Every change goes through
+ * the model's item functions; the autosave writes INV.SAV.
  *
  * Each key the tab takes logs one "deitrix: inv ..." line before the
  * redraw, so the QEMU tests can follow it.
@@ -183,23 +185,35 @@ static unsigned list_event(const dx_items_t *it, const dx_ui_event_t *ev)
 static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
 {
     const dx_item_t *item = &it->items[s.detail];
+    int turn = dx_ui_turn(ev);
 
+    if (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT) {
+        /* The wheel always pages. Each detent closes the detail and moves
+         * the category, with no LEVEL: the latch would swallow the rest
+         * of the turn. With one category it does nothing and the detail
+         * stays: the shell plays the deny tone for a fresh detent. */
+        if (it->cat_count < 2) {
+            return DX_UI_IGNORED;
+        }
+        s.detail = -1;
+        return list_event(it, ev);
+    }
     if (dx_ui_is_back(ev)) {
         s.detail = -1;
         log_line("back row=", NULL, s.sel[s.cat]);
         return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
     }
-    switch (ev->type) {
-    case DX_UI_UP:
-    case DX_UI_DOWN:
-        /* One step per press or repeat. At 0 or 999 the model refuses:
-         * the shell plays the deny tone for a press. */
-        if (!dx_items_add(it, s.detail, ev->type == DX_UI_UP ? 1 : -1)) {
+    if (turn != 0) {
+        /* One step per detent. At 0 or 999 the model refuses: the shell
+         * plays the deny tone for a fresh detent. */
+        if (!dx_items_add(it, s.detail, turn)) {
             log_line("refused count=", NULL, item->count);
             return DX_UI_IGNORED;
         }
         log_line("count=", NULL, item->count);
         return DX_UI_HANDLED | DX_UI_DIRTY;
+    }
+    switch (ev->type) {
     case DX_UI_SELECT:
         if (ev->repeat) {
             return DX_UI_IGNORED;
@@ -207,9 +221,6 @@ static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
         dx_items_toggle_marked(it, s.detail);
         log_line("marked=", NULL, item->marked);
         return DX_UI_HANDLED | DX_UI_DIRTY;
-    case DX_UI_PAGE_NEXT:
-        /* Handled: RIGHT does nothing in the detail. */
-        return DX_UI_HANDLED;
     default:
         return DX_UI_IGNORED;
     }

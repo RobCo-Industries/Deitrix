@@ -4,14 +4,15 @@ The tab logs one "deitrix: inv ..." line for each key it takes, before
 the redraw. A key that changes nothing logs "deitrix: inv idle". So a
 test that needs a frame on screen sends one such key and waits for its
 line: the shell draws before it takes the next event. At the list that
-key is Back, in the detail it is RIGHT.
+key is Back. In the detail every key changes something, so a test waits
+there until two screenshots in a row match.
 """
 
 import time
 
 from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
-from test_stat import wait_count
+from test_stat import settled, wait_count
 from pipos_testing import TIMEOUT, no_exception, screenshot
 from conftest import serial_line
 import controls
@@ -39,7 +40,10 @@ def key(vm, verb, want):
 
 def shot(vm, tmp_path, name, detail=False):
     """Makes sure the last frame is on screen, then compares it."""
-    key(vm, controls.page_next if detail else controls.back, "idle")
+    if detail:
+        golden(settled(vm, tmp_path), name)
+        return
+    key(vm, controls.back, "idle")
     golden(screenshot(vm, tmp_path), name)
 
 
@@ -48,8 +52,8 @@ def change_knife(vm, tmp_path=None):
     key(vm, controls.select, "open=knife")
     if tmp_path:
         shot(vm, tmp_path, "inv_detail", detail=True)
-    key(vm, controls.up, "count=2")
-    key(vm, controls.up, "count=3")
+    key(vm, controls.more, "count=2")
+    key(vm, controls.more, "count=3")
     key(vm, controls.select, "marked=1")
     if tmp_path:
         shot(vm, tmp_path, "inv_detail_changed", detail=True)
@@ -69,13 +73,14 @@ def test_inv_views(board, kernel_image, card, tmp_path, need_mtools):
         key(vm, controls.up, "end row=0")
         change_knife(vm, tmp_path)
         shot(vm, tmp_path, "inv_changed")
-        # In the detail: RIGHT stays, LEFT goes back like Back.
+        # In the detail the wheel closes it and pages: FOOD kept its row.
         key(vm, controls.select, "open=knife")
-        key(vm, controls.page_next, "idle")
-        key(vm, controls.page_prev, "back row=0")
-        # FOOD kept its row.
         key(vm, controls.page_next, "cat=1 row=1")
         key(vm, controls.page_prev, "cat=0 row=0")
+        # LEFT from the detail at the first category wraps to the last.
+        key(vm, controls.select, "open=knife")
+        key(vm, controls.page_prev, "cat=3 row=0")
+        key(vm, controls.page_next, "cat=0 row=0")
         assert tabs(vm) == ["INV"], vm.serial
         # The mode selector leaves from the detail; back on INV the list shows.
         key(vm, controls.select, "open=knife")
@@ -96,9 +101,9 @@ def test_inv_count_refused_at_zero(board, kernel_image, card, need_mtools):
         wait_ready(vm)
         controls.to_tab(vm, "INV")
         key(vm, controls.select, "open=knife")
-        key(vm, controls.down, "count=0")
-        key(vm, controls.down, "refused count=0")
-        key(vm, controls.up, "count=1")
+        key(vm, controls.less, "count=0")
+        key(vm, controls.less, "refused count=0")
+        key(vm, controls.more, "count=1")
         no_exception(vm)
 
 
@@ -161,15 +166,14 @@ STEPS = 5
 
 
 def test_inv_count_steps_up(board, kernel_image, card, need_mtools):
-    """A turn of five steps up in the detail counts one per step."""
+    """Five detents clockwise in the detail count one per detent."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         controls.to_tab(vm, "INV")
         key(vm, controls.down, "cat=0 row=1")
         key(vm, controls.select, "open=rope")
-        controls.up(vm, STEPS)
+        controls.more(vm, STEPS)
         wait_count(vm, COUNT, STEPS)
-        key(vm, controls.page_next, "idle")
         counts = [int(c) for c in COUNT.findall(vm.serial)]
         # One step per event, from the file's 20.
         assert counts == list(range(21, 21 + STEPS)), counts

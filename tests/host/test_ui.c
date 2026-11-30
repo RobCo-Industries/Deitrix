@@ -431,3 +431,24 @@ TEST(latch_ignores_repeats)
     CHECK_INT(swallowed(&l, DX_UI_SELECT, 1), 0);
     CHECK_INT(l.on, 0);
 }
+
+TEST(turn_gives_the_direction)
+{
+    static const int none[] = { DX_UI_PAGE_PREV, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_BACK,
+                                DX_UI_MODE };
+    unsigned i;
+    int rep;
+
+    for (rep = 0; rep <= 1; rep++) {
+        dx_ui_event_t down = { DX_UI_DOWN, rep, 0 };
+        dx_ui_event_t up = { DX_UI_UP, rep, 0 };
+
+        CHECK_EQ(dx_ui_turn(&down), 1);
+        CHECK_EQ(dx_ui_turn(&up), -1);
+        for (i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
+            dx_ui_event_t ev = { none[i], rep, 0 };
+
+            CHECK_EQ(dx_ui_turn(&ev), 0);
+        }
+    }
+}

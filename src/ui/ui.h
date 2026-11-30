@@ -86,6 +86,14 @@ typedef struct dx_ui_event {
 int dx_ui_is_back(const dx_ui_event_t *ev);
 
 /*
+ * The direction of a list knob detent for a value: 1 for a detent
+ * clockwise, -1 for one back, 0 for any other event. Further detents
+ * count too. Clockwise is the next row in a list and the larger value in
+ * an editor, so an editor asks this and never names UP or DOWN.
+ */
+int dx_ui_turn(const dx_ui_event_t *ev);
+
+/*
  * The number of unit steps of a platform event, 0 for none, and in *out
  * the UI event of one step. A turn of the list knob is UP or DOWN, of
  * the submenu wheel PAGE_PREV or PAGE_NEXT: one step per detent, at
