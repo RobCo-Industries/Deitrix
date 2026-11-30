@@ -75,11 +75,11 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
-| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. Inside a nested view a turn back goes back one level. | `WHEEL` |
+| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In another nested view a turn back goes back one level. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
 | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
-A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. A turn back of the submenu wheel goes back from it like a long push. A turn forward does nothing there.
+A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. In an item's detail, the submenu wheel closes the detail and moves to the previous or the next category. In an open note, a place's detail and the clock setter, a turn back of the submenu wheel goes back one level like a long push.
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
@@ -91,7 +91,7 @@ At start, Deitrix reads the mode selector. On this Pip-OS no selector answers, s
 
 No control repeats. Holding the push down gives one long push, after 600 ms unless `PIPOS.CFG` sets another time. A fast turn of a knob gives several detents at once, and Deitrix takes at most eight of them from one turn. Further detents move lists, scroll text and change values, such as a count or the volume.
 
-When a detent opens or closes a view, the rest of that turn does nothing. So a fast turn back of the submenu wheel that closes an item's detail stays on the list.
+When a detent opens or closes a view, the rest of that turn does nothing. So a fast turn back of the submenu wheel that closes an open note stays on the list.
 
 ### Key tones
 
@@ -195,9 +195,10 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 
 | Key | What it does |
 |---|---|
-| TURN | Add or take one from the count, from 0 to 999. A fast turn counts fast. |
+| TURN | Clockwise adds one to the count, a turn back takes one, from 0 to 999. A fast turn counts fast. |
 | PUSH | Marks or unmarks the item |
-| HOLD, or a turn back of WHEEL | Back to the list, on the same row |
+| HOLD | Back to the list, on the same row |
+| WHEEL | Closes the detail and changes the category, as in the list. Each category keeps its row. With one category it does nothing and the low tone plays. |
 
 Counts and marks are saved on the card. See [Saving](#saving). Leaving the tab closes the detail. INV remembers the category and the row until power-off.
 

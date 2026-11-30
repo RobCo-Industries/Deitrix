@@ -87,11 +87,13 @@ A turn of 0 detents gives no step. Pip-OS times the long push: 600 ms unless its
 
 The navigation rule:
 
-- In a detail view or any nested level, BACK and PAGE_PREV both mean "back one level". The screen handles them. It handles PAGE_NEXT too.
+- In a detail view or any nested level, BACK and PAGE_PREV both mean "back one level". The screen handles them. It handles PAGE_NEXT too. INV's detail is the exception: there each page event closes the detail and changes the category.
 - At the top level of a tab, the page events move between sub-tabs. Past the last sub-tab comes the first, and before the first the last. When the screen ignores a fresh one, as on a tab with one page, the shell plays the deny sound. The shell ignores BACK too, so BACK never changes the tab. An ignored BACK plays the deny sound, like an ignored UP, DOWN or SELECT.
 - Only the mode selector changes the tab.
 
 A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK` and for `DX_UI_PAGE_PREV`, further detents too. So the long push, the console's Backspace and a turn back of the wheel all work the same.
+
+A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob detent clockwise, `DX_UI_DOWN`, -1 for one back, `DX_UI_UP`, and 0 for any other event. Clockwise is the next row in a list and the larger value in an editor, so an editor never names UP or DOWN.
 
 The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It still reads `abi_version` from `sys_info` before it trusts a field of 1.3 to 1.6.
 
@@ -118,7 +120,7 @@ The app shell routes each step:
 5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
 6. Anything the screen ignores does nothing. A fresh ignored page event plays the deny sound, a further detent plays nothing.
 
-The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes a view does not go on to change the sub-tab. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes an open note, a place's detail or the clock setter does not go on to change the sub-tab. INV's detail returns no `DX_UI_LEVEL` for a page event, so each detent of the turn pages. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 
@@ -464,7 +466,7 @@ ABOUT logs its line when the page shows and when the uptime's minute changes, no
 The views:
 
 - **The list.** The sub-tabs show the category labels in file order. Under them, the items of the active category in file order, 9 rows at a time. A row shows the name and, at the right, the count and unit, such as `20 m`. A count of 0 is dim. A marked item has the list's mark. A dim row under the list gives the entry count and the total weight of the category, such as `4 entries, 760 g`. The total uses `dx_items_total`. Below 1000 g it shows grams, else kilograms with one decimal, rounded half up to 100 g. When no item of the category has a weight, the row shows the entry count only.
-- **The detail.** SELECT on a row opens it. It shows the name, then Count, Weight when the item has one, Category and Marked, then the note in dim text. The note never scrolls, since UP and DOWN change the count. A note longer than the space ends with `~`.
+- **The detail.** SELECT on a row opens it. It shows the name, then Count, Weight when the item has one, Category and Marked, then the note in dim text. The note never scrolls, since the list knob changes the count. A note longer than the space ends with `~`.
 - **Empty states.** Without a loaded ITEMS.INI, or with no category, the body says "No items on the card." and, for a file that did not load, the reason, such as `ITEMS.INI missing`. A category without items says "Nothing here.".
 
 The keys:
@@ -474,10 +476,10 @@ The keys:
 | List | UP, DOWN | Move the selection, further detents too |
 | List | LEFT, RIGHT | Change the category. Past the last comes the first, and before the first the last. With one category the tab ignores them, and a fresh step plays the deny tone |
 | List | SELECT | Opens the detail of the selected item |
-| Detail | UP, DOWN | Add or take one from the count, one per detent, within 0 to 999 |
+| Detail | DOWN, UP | DOWN, a detent clockwise, adds one to the count and UP takes one, through `dx_ui_turn()`, one per detent, within 0 to 999 |
 | Detail | SELECT | Marks or unmarks the item |
-| Detail | BACK, LEFT | Back to the list, on the same row |
-| Detail | RIGHT | Nothing. The tab handles it, so it plays no sound |
+| Detail | BACK | Back to the list, on the same row |
+| Detail | LEFT, RIGHT | Close the detail and change the category, as in the list, on every detent. With one category the tab ignores them, the detail stays, and a fresh step plays the deny tone |
 
 At 0 or 999 the model refuses the step. The tab ignores the key, so the shell plays the deny tone for a fresh step and nothing for a further detent. BACK at the list is ignored too.
 
@@ -487,7 +489,7 @@ Changes go through `dx_items_add` and `dx_items_toggle_marked`. They count a cha
 
 The footer hints are in [Footer hints](#footer-hints). The state without items keeps the shell's hint.
 
-Each key the tab takes logs one serial line before the redraw, for the QEMU tests: `deitrix: inv cat=1 row=0`, `open=knife`, `count=3`, `refused count=999`, `marked=1`, `back row=0`, `end row=0` at a list end, and `idle` for a key that changes nothing. LEFT or RIGHT that the tab ignores logs no `inv` line.
+Each key the tab takes logs one serial line before the redraw, for the QEMU tests: `deitrix: inv cat=1 row=0`, `open=knife`, `count=3`, `refused count=999`, `marked=1`, `back row=0` when BACK closes the detail, `end row=0` at a list end, and `idle` for a key that changes nothing. LEFT or RIGHT in the detail logs the list's `cat=` line and no `back` line. LEFT or RIGHT that the tab ignores logs no `inv` line.
 
 ### DATA
 
