@@ -618,6 +618,7 @@ Since the move to the mode selector, these goldens show:
 | `gallery_tabs.png` | The TABS tab with the text "LEFT and RIGHT change the page." and "They stop at the first and the last." |
 | `stat_about_top.png` | The top of STAT's ABOUT page, with the ABI row at `2.0` |
 | `inv_empty.png`, `map_empty.png`, `map_no_places.png` | The empty states, with the shell's hint `MODE: change tab` |
+| `gallery_bar.png`, `gallery_kv.png`, `gallery_font.png`, `gallery_icon.png`, `gallery_tabs.png` | The gallery tabs without a hint of their own, with the shell's hint `MODE: change tab` |
 
 To prove that a change stayed in one band of the screen, keep the old PNG, write the new one, then compare them:
 
