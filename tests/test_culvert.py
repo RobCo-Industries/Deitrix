@@ -39,8 +39,6 @@ UI_HZ = {1400, 1900, 900, 180}
 TIME_BOX = (480, 426, 640, 480)
 LISTED = ("0", "0", "1", "")
 ENDED = ("0", "0", "1", "Tape ended, status 0.")
-# RADIO rows on the sample card: 0 to 4 the stations, 6 UI sounds.
-ROW_SOUND = 6
 
 
 @pytest.fixture
@@ -306,17 +304,20 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
     """Deitrix's saves and the tape's save live side by side: a count and
     UI sounds changed before the launch hold after the tape's save, after
     the return and after a reboot; the tape's next start offers level 2."""
+    # Imported here: test_data_audio imports this file through test_sound_kinds.
+    import test_data_audio as audio_page
+
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 1)[-1] == "INV", vm.serial
         change_knife(vm)
-        controls.to_tab(vm, "RADIO")
-        assert wait_tabs(vm, 2)[-1] == "RADIO", vm.serial
-        for row in range(1, ROW_SOUND + 1):
-            radio_key(vm, controls.down, f"row={row}")
-        radio_key(vm, controls.select, "sound=0")
-        assert to_tapes(vm) == LISTED
+        audio_page.to_sound_row(vm)
+        audio_page.key(vm, controls.select, "sound=0")
+        # On DATA already: SETTINGS to NOTES, then TAPES.
+        before = count(vm, TAPES_LINE)
+        controls.page_next(vm, 2)
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == LISTED, vm.serial
         launch(vm)
         # The launch flushed both of Deitrix's saves first.
         launched = vm.serial.index("deitrix: data launch CULVERT.HTP")
@@ -331,8 +332,8 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         # UI sounds are still off: a walk to RADIO plays no UI tone.
         mark = len(vm.serial)
         controls.to_tab(vm, "RADIO")
-        assert wait_tabs(vm, 4)[-1] == "RADIO", vm.serial
-        radio_key(vm, controls.up, "row=5")
+        assert wait_tabs(vm, 3)[-1] == "RADIO", vm.serial
+        radio_key(vm, controls.down, "row=1")
         script(vm, "state")
         time.sleep(0.5)
         tones = {int(hz) for hz in AUDIO_TONE.findall(vm.serial[mark:])}
@@ -341,7 +342,7 @@ def test_culvert_save(board, kernel_image, card, solver, tmp_path, need_mtools):
         # the title offers level 2.
         before = count(vm, TAPES_LINE)
         controls.to_tab(vm, "DATA")
-        assert wait_tabs(vm, 5)[-1] == "DATA", vm.serial
+        assert wait_tabs(vm, 4)[-1] == "DATA", vm.serial
         assert wait_count(vm, TAPES_LINE, before + 1)[-1][:3] == LISTED[:3], vm.serial
         launch(vm, load="load rc=30", tmp_path=tmp_path, title_name="culvert_title_continue")
         key(vm, controls.select, r"level n=2 .*")

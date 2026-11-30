@@ -38,12 +38,11 @@ static const char *const table[] = {
     "TURN: place  PUSH: open",
     "PUSH: open",
     "HOLD: map",
-    "TURN: move  PUSH: play",
-    "TURN: move  PUSH: stop",
-    "TURN: move  WHEEL: volume",
-    "TURN: move  PUSH: sound on/off",
-    "WHEEL: volume  PUSH: levels",
-    "WHEEL: level  PUSH: done",
+    "TURN: move  TUNER: tune  PUSH: play",
+    "TURN: move  TUNER: tune  PUSH: stop",
+    "TURN: move  PUSH: adjust  HOLD: back",
+    "TURN: level  PUSH: done",
+    "TURN: move  PUSH: change  HOLD: back",
     DX_FRAME_HINT,
 };
 #define TABLE_N ((int)(sizeof(table) / sizeof(table[0])))
@@ -208,29 +207,40 @@ static int radio_on_air(void)
     return ok;
 }
 
-/* On a Pip-OS of ABI 1.6 the Volume row opens the levels view. The
- * walks run on the default fake, older than 1.6: this sees both hints
- * of the view, from an empty card where the cursor starts on that row. */
-static int radio_levels(void)
+/* On a Pip-OS of ABI 1.6 DATA's SETTINGS opens the audio page with six
+ * rows. This sees the SETTINGS hint, the hints of a level row, of
+ * adjusting it, and of the UI sounds row, the last one. */
+static int data_audio(void)
 {
+    static const int keys_in[] = { DX_UI_PAGE_PREV, DX_UI_SELECT, DX_UI_SELECT, DX_UI_SELECT,
+                                   DX_UI_DOWN,      DX_UI_DOWN,   DX_UI_DOWN,   DX_UI_DOWN,
+                                   DX_UI_DOWN };
     dx_app_t app;
-    dx_ui_event_t ev = { DX_UI_SELECT, 0, 0 };
-    int ok;
+    int i, ok = 1;
 
     fake_reset();
     fake.sysinfo.abi_version = DX_ABI_1_6;
     dx_content_load();
-    dx_radio_attach(dx_content_radio());
     reset_screens();
     if (dx_app_init(&app, dx_rom_screens, dx_rom_screen_count) != 0) {
         return 0;
     }
-    dx_app_set_tab(&app, dx_rom_screen_count - 1);
+    dx_app_set_tab(&app, 2);
     fake_clear_draws();
     dx_app_step(&app);
-    ok = check_hint(&app);
-    dx_app_route(&app, &ev);
-    ok = ok && dx_radio_levels_is_open() && check_hint(&app);
+    for (i = 0; i < (int)(sizeof(keys_in) / sizeof(keys_in[0])); i++) {
+        dx_ui_event_t ev = { keys_in[i], 0, 0 };
+
+        dx_app_route(&app, &ev);
+        dx_app_step(&app);
+        ok = ok && check_hint(&app);
+        if (i == 2) {
+            ok = ok && dx_data_audio_adjusting();
+        }
+    }
+    ok = ok && dx_data_audio_is_open() && !dx_data_audio_adjusting();
+    ok = ok && strcmp(app.screens[app.tab]->hint(app.screens[app.tab]->st),
+                      "TURN: move  PUSH: change  HOLD: back") == 0;
     reset_screens();
     return ok;
 }
@@ -287,10 +297,12 @@ TEST(every_hint_follows_the_style)
     CHECK_STR(unknown, "");
     CHECK(radio_on_air());
     CHECK_STR(unknown, "");
-    /* An empty card. */
+    /* An empty card: RADIO has no station, so the shell's hint. */
     fake_reset();
+    seen[TABLE_N - 1] = 0;
     CHECK(walk(2u, 2000));
     CHECK_STR(unknown, "");
+    CHECK(seen[TABLE_N - 1]);
     /* An empty category, a map without places, one short note. */
     fake_reset();
     fake_add_text("/PIPBOY/DATA/ITEMS.INI", ITEMS_EMPTY_CAT);
@@ -298,10 +310,7 @@ TEST(every_hint_follows_the_style)
     fake_add_text("/PIPBOY/DATA/NOTES/A.TXT", "Alpha\nShort.\n");
     CHECK(walk(3u, 4000));
     CHECK_STR(unknown, "");
-    /* The walks saw the Volume row's hint of a Pip-OS before 1.6. */
-    CHECK(seen[15]);
-    CHECK(!seen[17] && !seen[18]);
-    CHECK(radio_levels());
+    CHECK(data_audio());
     CHECK_STR(unknown, "");
     CHECK(clock_minute());
     CHECK_STR(unknown, "");

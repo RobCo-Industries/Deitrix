@@ -161,3 +161,28 @@ def test_tuner_with_a_station_file_missing(board, kernel_image, card, tmp_path, 
         wait_line(vm, "deitrix: radio cannot play")
         wait_line(vm, "deitrix: radio shows Cannot play Lullaby")
         no_exception(vm)
+
+
+def test_tuner_step_plays_the_tuner_sound(board, kernel_image, card, tmp_path, need_mtools):
+    with boot_full(kernel_image, board, card, tmp_path) as vm:
+        wait_ready(vm)
+        wait_line(vm, "deitrix: load DEITRIX.SAV ok tab=0 volume=80 sound=2 station=0")
+        time.sleep(SETTLE_S)
+        controls.to_tab(vm, "RADIO")
+        assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
+        time.sleep(SETTLE_S)
+        mark = len(vm.serial)
+        controls.tune_up(vm)
+        wait_line(vm, "deitrix: radio station=2")
+        wait_for(vm, "no tuner", lambda: timed_plays(vm, mark, TUNER) != [])
+        tuner = timed_plays(vm, mark, TUNER)[0]
+        wait_for(vm, "no station sound",
+                 lambda: [int(m[1]) for m in TONE_T.finditer(vm.serial, mark)] != [])
+        first = [int(m[1]) for m in TONE_T.finditer(vm.serial, mark)][0]
+        assert first >= tuner + 100 - TICK_MS, (tuner, first, vm.serial[mark:])
+        # The tuner ends before the station's first sound line.
+        at = vm.serial.index("len=%d " % TUNER[1], mark)
+        tone_at = next(TONE_T.finditer(vm.serial, mark)).start()
+        assert PCM_END in vm.serial[at:tone_at], vm.serial[mark:]
+        assert timed_plays(vm, mark, TUNER) == [tuner], vm.serial[mark:]
+        no_exception(vm)

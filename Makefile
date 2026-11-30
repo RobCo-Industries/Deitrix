@@ -286,7 +286,7 @@ boot-sound: sdimage venv
 # `make sfx-preview` boots the same card with the system sound on and a
 # saved "UI sounds" of Full + hum, and drives the session of
 # tests/test_sfx_preview_log.py: the boot, the five modes, a station on
-# and off, five rows down, a sub-tab, SELECT, BACK and a tape launched
+# and off, four rows down, a sub-tab, SELECT, BACK and a tape launched
 # and left. It renders the log with the kernel's buffers, the weep,
 # Deitrix's tables and each head and rest over the hum. It fails on a missing log, on any warning of the
 # tool and on a silent file. See docs/TESTING.md.

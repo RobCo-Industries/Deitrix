@@ -16,7 +16,9 @@ from pipos_testing import no_exception
 import controls
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import wait_line
-from test_radio_tab import ROW_SOUND, ROW_VOLUME, SAVE_OK, key, walk
+from test_data_audio import to_sound_row
+from test_data_audio import key as audio_key
+from test_radio_tab import SAVE_OK
 from test_sfx import TABLES, inv_key, wait_for
 from test_weep import WEEP_CRC, sound_on, write_settings
 
@@ -169,16 +171,14 @@ def test_leaving_full_hum_stops_the_hum_at_once(board, kernel_image, card, tmp_p
         wait_ready(vm)
         wait_line(vm, LOADED)
         wait_hum_start(vm, 0)
-        controls.to_tab(vm, "RADIO")
-        walk(vm, 0, ROW_VOLUME)
-        key(vm, controls.down, f"row={ROW_SOUND}")
+        to_sound_row(vm)
         # The move's head and the hum's rest play under the row.
         mark = len(vm.serial)
-        key(vm, controls.select, "sound=0")
+        audio_key(vm, controls.select, "sound=0")
         wait_for(vm, "no left line", lambda: LEFT.search(vm.serial, mark))
         left = LEFT.search(vm.serial, mark)
         left_t = int(left[1])
-        assert vm.serial.index("deitrix: radio sound=0", mark) > left.start(), vm.serial[mark:]
+        assert vm.serial.index("deitrix: audio sound=0", mark) > left.start(), vm.serial[mark:]
         # The stop's trace line may print late: wait for the save after the change.
         deadline = time.monotonic() + 20
         while not SAVE_OK.search(vm.serial, left.end()):

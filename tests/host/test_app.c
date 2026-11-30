@@ -209,7 +209,7 @@ TEST(scheme_colour_used)
 typedef struct probe {
     char trace[256];
     char reps[64];      /* the repeat flag of each event, '0' or '1' */
-    unsigned answer[8]; /* per DX_UI_* type */
+    unsigned answer[DX_UI_TUNE_UP + 1]; /* per DX_UI_* type */
     uint32_t next_wake;
     int ticks;
 } probe_t;
@@ -233,7 +233,7 @@ static void p_leave(void *st)
 
 static unsigned p_event(void *st, const dx_ui_event_t *ev)
 {
-    static const char *const n[] = { "U", "D", "L", "R", "S", "B", "M" };
+    static const char *const n[DX_UI_TUNE_UP + 1] = { "U", "D", "L", "R", "S", "B", "M", "TD", "TU" };
     probe_t *p = st;
     size_t r = strlen(p->reps);
 
@@ -405,14 +405,27 @@ TEST(input_mode_sets_the_tab)
     CHECK_STR(pa.reps, "");
 }
 
-TEST(input_tuner_and_system_do_nothing)
+TEST(input_tuner_routes_each_detent)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, 3);
+    CHECK_STR(pa.trace, "enter TU TU TU ");
+    CHECK_STR(pa.reps, "011");
+    /* The probe ignored all three: one deny tone, for the fresh step. */
+    CHECK_INT(fake.tone_count, 1);
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, -1);
+    CHECK_STR(pa.trace, "enter TU TU TU TD ");
+    CHECK_INT(fake.tone_count, 2);
+}
+
+TEST(input_system_does_nothing)
 {
     dx_app_t app;
 
     probe_start(&app);
     app.notice = "NOTICE";
-    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, 2);
-    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, -1);
     input(&app, DX_EV_SYSTEM, 0, 1);
     input(&app, DX_EV_SYSTEM, 1, 0);
     CHECK_STR(pa.trace, "enter ");

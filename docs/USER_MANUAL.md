@@ -51,7 +51,7 @@ The screen is 320 by 240 pixels. Pip-OS doubles it on a 640 by 480 display.
 | Body | Middle | The page. A status row at the bottom of the body shows a summary or a result on some pages. |
 | Footer | Bottom row | The controls that do something on this view, such as `TURN: move  PUSH: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
 
-The footer names the controls of the device. `TURN` is a turn of the list knob, `WHEEL` a turn of the submenu wheel, `PUSH` a push of the list knob and `HOLD` a long push. `TUNER` names the radio tuner, but no footer shows it: the tuner does nothing in Deitrix. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `WHEEL: page`.
+The footer names the controls of the device. `TURN` is a turn of the list knob, `WHEEL` a turn of the submenu wheel, `PUSH` a push of the list knob and `HOLD` a long push. `TUNER` is a turn of the radio tuner, which only RADIO uses. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `WHEEL: page`.
 
 ### The unsaved mark
 
@@ -75,17 +75,17 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
-| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
-| Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
-| Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. Deitrix does nothing with it. | None |
+| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. On the audio page it closes the page and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
+| Radio tuner | On RADIO, moves to the previous or the next station and tunes it, one station per detent. On any other tab it does nothing and the low tone plays. Culvert uses it too. | `TUNER` |
+| Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. The audio page shows the new level at its next frame. | None |
 | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. | None |
 | Power button | A short press: Pip-OS turns the screen off, and back on. Deitrix runs on. Held 3 s, or `[input] power_hold_ms`: Pip-OS halts. | None |
 
-A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. From inside an item's detail, an open note, the clock setter or a place's detail, the submenu wheel closes the view and changes the sub-tab: the category in INV, the sub-tab in DATA, the map in MAP. The clock setter closes without storing. With one sub-tab the wheel does nothing, the view stays and the low tone plays. Only the long push goes back one level.
+A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter, the audio page. From inside any of them, the submenu wheel closes the view and changes the sub-tab: the category in INV, the sub-tab in DATA, the map in MAP. The clock setter closes without storing. With one sub-tab the wheel does nothing, the view stays and the low tone plays. Only the long push goes back one level.
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
-Pip-OS handles the volume wheel, the flashlight button and the power button itself. Deitrix gets an event for each and does nothing with it. Every control still works while the screen is white or off.
+Pip-OS handles the volume wheel, the flashlight button and the power button itself. Deitrix gets an event for each and does nothing with it. The audio page reads the volume from Pip-OS, so it shows a wheel turn at its next frame. Every control still works while the screen is white or off.
 
 On a board, the four encoders sit on GPIO: the list knob with its push, the submenu wheel, the tuner and the volume wheel. The mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
@@ -101,7 +101,7 @@ A turn of the submenu wheel from inside a view closes it and moves one sub-tab p
 
 With `system_sound = yes` in `PIPOS.CFG`, a short rising chirp plays when the first screen appears. It stays silent when UI sounds are off or the radio plays, and with the system sound off, the default.
 
-A control that does something plays a short tone. A turn of the list knob or of the submenu wheel, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO.
+A control that does something plays a short tone. A turn of the list knob, the submenu wheel or the tuner, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on the audio page.
 
 With UI sounds on `Full`, these actions play a sound of their own in place of their tones:
 
@@ -112,11 +112,11 @@ With UI sounds on `Full`, these actions play a sound of their own in place of th
 | A list row moves | `scroll` |
 | PUSH | `select` |
 | HOLD | `highlight` |
-| PUSH starts a station or stops one | `tuner` |
+| PUSH or the tuner starts a station, or PUSH stops one | `tuner` |
 | PUSH starts a holotape | `tape_start`, before the tape starts |
 | A holotape ends and returns to Deitrix | `tape_stop` |
 
-When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after PUSH. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO offers only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
+When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A station tuned by the tuner starts a moment after the last detent, on every setting of UI sounds. A holotape starts once `tape_start` ends, half a second at most after PUSH. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO and the audio page offer only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
 
 ### The hum
 
@@ -137,7 +137,7 @@ Type the keys in the terminal that runs `make run`. They are the development key
 | Enter | A push of the list knob: PUSH |
 | Backspace, or Escape alone | A long push: HOLD, after the hold time |
 | Left, Right | A turn of the submenu wheel: WHEEL |
-| `[`, `]` | A turn of the tuner |
+| `[`, `]` | A turn of the tuner: TUNER |
 | `-`, `=` | A turn of the volume wheel |
 | `l` | A press of the flashlight button |
 | `p` | A short press of the power button |
@@ -216,7 +216,7 @@ Counts and marks are saved on the card. See [Saving](#saving). Leaving the tab c
 
 ## DATA
 
-DATA has three sub-tabs: NOTES, TAPES and CLOCK. Leaving the tab closes an open note and the clock setter, and clears the result lines. DATA remembers the sub-tab and the selections.
+DATA has four sub-tabs: NOTES, TAPES, CLOCK and SETTINGS. Leaving the tab closes an open note, the clock setter and the audio page, and clears the result lines. DATA remembers the sub-tab and the selections.
 
 ### NOTES
 
@@ -353,6 +353,46 @@ The year runs from 2000 to 2099. The setter starts from the current time, or fro
 | `The clock chip did not take the time.` | The clock runs with the new time, but the clock chip did not store it. The setter stays open. |
 | `The time was not set.` | Pip-OS refused the time. The setter stays open. |
 
+### SETTINGS
+
+SETTINGS is a list with one row, `Audio`. PUSH on it opens the [audio page](#sound-levels), on every Pip-OS.
+
+![SETTINGS](../tests/golden/data_settings.png)
+
+### Sound levels
+
+The volume sets every sound. Four sound levels set each kind of sound under it. The audio page holds the volume, the four levels and UI sounds: DATA, SETTINGS, `Audio`, PUSH. It opens on `Volume`. HOLD closes the page. The submenu wheel closes it and changes the sub-tab. A move of the mode selector changes the tab and closes it too. The values stay.
+
+![The audio page](../tests/golden/data_audio.png)
+
+| Row | What it sets |
+|---|---|
+| `Volume` | Every sound of the device |
+| `Radio tunes` | Stations that play a tune |
+| `Effects` | Key tones, the tables of `Full`, the hum, the tape sounds, the tuner and the sounds of the boot |
+| `Recordings` | Recorded stations, and tapes that play a recording |
+| `Games` | Holotape games such as Culvert |
+| `UI sounds` | `Off`, `On`, `Full` or `Full + hum` |
+
+| Key | What it does |
+|---|---|
+| TURN | Move to another row. The line under the rows says what the row covers. At the first or the last row the low tone plays. |
+| PUSH | Start adjusting the row. A `>` marks it, and the line under the rows says `Turn to set the level. Push when done.` On `UI sounds`, PUSH steps the setting once instead. A further detent of the push does nothing. |
+| TURN, while adjusting | The level up or down to the next step of 5, from 0 to 100, one step per detent. Clockwise is up. At 0 or 100 the low tone plays. |
+| PUSH, while adjusting | Stop adjusting |
+| HOLD | Stop adjusting. On a row it closes the page. |
+| WHEEL | Close the page and change the sub-tab |
+
+![Adjusting Games](../tests/golden/data_audio_adjust.png)
+
+A step applies at once, to the sound that plays too. With UI sounds on and the radio off, the step plays a short tone at the new level, so you hear it. A level is steeper than the volume: 50 gives about a quarter of the sound, not a half. A tune on a device with the system sound off follows a change at its next note.
+
+A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
+
+Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
+
+An older Pip-OS has no sound levels: the page shows `Volume` and `UI sounds` only.
+
 ## Playing Culvert
 
 Culvert is a pipe-turning puzzle on the holotape `CULVERT.HTP`. Start it from DATA, TAPES. [CULVERT.md](CULVERT.md) has the full rules.
@@ -450,7 +490,7 @@ HOLD returns to the map with the same place selected. WHEEL closes the detail an
 
 ## RADIO
 
-RADIO plays music. It lists the stations, says what plays and holds two settings. It has no sub-tabs.
+RADIO plays music. It lists the stations and says what plays. It has no sub-tabs.
 
 ![RADIO while a station plays](../tests/golden/radio_playing.png)
 
@@ -458,52 +498,23 @@ RADIO plays music. It lists the stations, says what plays and holds two settings
 |---|---|
 | Stations | One row per station. The one that plays shows `ON AIR`. A dim station has a missing or broken file. |
 | Now playing | `Playing` and the station's name, then `tune` or `recording`. When nothing plays, `Radio off.`. |
-| Settings | `Volume` with a bar and the level from 0 to 100, and `UI sounds` with `Off`, `On`, `Full` or `Full + hum` |
 
-TURN moves one cursor through the stations, then Volume, then UI sounds. The selected row is inverse, the Volume bar too.
+TURN moves one cursor through the stations. It stops at the first and the last station, and the low tone plays. The selected row is inverse.
 
-![RADIO with Volume selected](../tests/golden/radio_volume.png)
+The tuner moves the same cursor, one station per detent, and tunes that station at once. It stops at the first and the last station: a turn past either end does nothing and the low tone plays once. On a fast spin the station starts only where the spin ends, a moment after the last detent: the stations it passes stay silent. Tuning to the station that plays changes nothing. A station with nothing to play stops the radio and says so. With no stations the tuner does nothing.
 
 | Row | Key | What it does |
 |---|---|---|
-| A station | PUSH | Starts it. On the station that plays, stops it. |
-| Volume | WHEEL | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
-| Volume | PUSH | Opens the [sound levels](#sound-levels). An older Pip-OS has none, and PUSH does nothing there. |
-| UI sounds | PUSH, WHEEL | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
+| A station | PUSH | Starts it. On the station that plays, stops it and turns the radio off. |
+| A station | TUNER | Moves to the previous or the next station and tunes it |
+| A station | WHEEL | Does nothing, and the low tone plays |
 
-The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are saved on the card, and so are the sound levels.
-
-The volume wheel moves the master volume by 5 per detent, but the Volume row keeps its number. A step on the row sets the master from the row's number, so it undoes the wheel. A wheel turn is not saved: at the next start, the master comes from the volume in `DEITRIX.SAV`.
+The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are set on the [audio page](#sound-levels), DATA, SETTINGS, and saved on the card.
 
 | Message | Meaning |
 |---|---|
-| `No stations on the card.` | `RADIO.INI` is missing or broken. The line under it gives the reason, such as `RADIO.INI missing`. The settings still work. |
+| `No stations on the card.` | `RADIO.INI` is missing or broken. The line under it gives the reason, such as `RADIO.INI missing`. The tab then takes no control, and the footer says `MODE: change tab`. |
 | `Station has nothing to play.` | The station could not start or stopped on an error. The line under it gives the reason, such as `LULLABY.TUN missing`. |
-
-### Sound levels
-
-The volume sets every sound. Four sound levels set each kind of sound under it. On the Volume row, PUSH opens them. PUSH again or HOLD closes them. A turn back of the submenu wheel lowers a level here, it does not close them. A move of the mode selector changes the tab and closes them too. The values stay.
-
-![The sound levels](../tests/golden/radio_levels.png)
-
-| Row | What it sets |
-|---|---|
-| `Radio tunes` | Stations that play a tune |
-| `Effects` | Key tones, the tables of `Full`, the hum, the tape sounds, the tuner and the sounds of the boot |
-| `Recordings` | Recorded stations, and tapes that play a recording |
-| `Games` | Holotape games such as Culvert |
-
-| Key | What it does |
-|---|---|
-| TURN | Move to another row. The line under the rows says what the row covers. |
-| WHEEL | The level down or up to the next step of 5, from 0 to 100, one step per detent. At 0 or 100 the low tone plays. |
-| PUSH, HOLD | Close the levels |
-
-A step applies at once, to the sound that plays too. With UI sounds on and the radio off, the step plays a short tone at the new level, so you hear it. A level is steeper than the volume: 50 gives about a quarter of the sound, not a half. A tune on a device with the system sound off follows a change at its next note.
-
-A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
-
-Pip-OS keeps the levels. Deitrix asks it to store them on the card with the volume, as for a save. An older Pip-OS has no sound levels: PUSH on the Volume row does nothing and only the volume works.
 
 ## Saving
 
@@ -582,9 +593,9 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `No map on the card.` | `MAP.INI` is missing, broken or holds no valid map | Read the line under it. Run `tools/check_content.py`. |
 | `No stations on the card.` | `RADIO.INI` is missing or broken | Read the line under it. Run `tools/check_content.py`. |
 | A dim station, or `Station has nothing to play.` | The station's file is missing or broken | Put the file named on the second line in `/PIPBOY/DATA/RADIO/` |
-| No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on RADIO |
-| No sound at all | The volume is at 0 | Raise it on RADIO |
-| No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: RADIO, Volume, PUSH |
+| No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on the audio page |
+| No sound at all | The volume is at 0 | Raise it on the audio page, or turn the volume wheel |
+| No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: DATA, SETTINGS, Audio |
 | HOLD does nothing | You are on a top-level view, and HOLD never changes the tab | Move the mode selector |
 | WHEEL does nothing and the low tone plays | The tab has one page, and the wheel never changes the tab | Move the mode selector |
 | A fast turn stops acting | One of its detents opened or closed a view | Turn again |

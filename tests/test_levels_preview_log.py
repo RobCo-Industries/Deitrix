@@ -18,7 +18,7 @@ Six names run the level session. "UI sounds" is on Full, with no hum:
 
 "sweep" runs the sweep session, every level at 100 and "UI sounds" off:
 Morning plays while the radio level walks from 100 down to 0 and back
-up to 100 in steps of 5, in the levels view.
+up to 100 in steps of 5, on DATA's audio page.
 
 Each session then checks the audio trace: that each kind of sound played
 at its level, and that nothing else changed. RobCo-Core's
@@ -37,7 +37,8 @@ from test_culvert import ended, finish, go, key as tape_key, launch, quit_from_p
 from test_data import to_tapes
 from test_deitrix import boot_rom, wait_ready
 from test_model import card_target, mtools, wait_line
-from test_radio_levels import fields, gain, open_view
+from test_data_audio import fields, gain, open_page
+from test_data_audio import key as audio_key
 from test_radio_tab import UI_HZ, key, walk
 import controls
 from test_sfx import HIGHLIGHT, MODE, SCROLL, SELECT, TAB, plays_after
@@ -221,13 +222,17 @@ def sweep_session(vm):
              lambda: [a for a in audio_lines(vm.serial, at)
                       if a[1] == "tone" and int(a[2]["hz"]) not in UI_HZ])
     time.sleep(TUNE_AFTER_S)
-    open_view(vm, 0, dict(zip(KINDS, LEVEL_SETS["sweep"])))
+    open_page(vm, dict(zip(KINDS, LEVEL_SETS["sweep"]), volume=MASTER))
+    # Volume is the first row, Radio tunes the second.
+    audio_key(vm, controls.down, "row=radio")
+    audio_key(vm, controls.select, "adjust radio")
     for i, n in enumerate(SWEEP_STEPS):
-        key(vm, controls.page_prev if i < 20 else controls.page_next, f"level radio={n}")
+        audio_key(vm, controls.less if i < 20 else controls.more, f"radio={n}")
         time.sleep(STEP_S)
     time.sleep(HOLD_S)
-    key(vm, controls.select, "levels closed")
-    walk(vm, 5, 0)
+    audio_key(vm, controls.select, "done radio")
+    audio_key(vm, controls.back, "closed")
+    controls.to_tab(vm, "RADIO")
     key(vm, controls.select, "off")
     off = vm.serial.rindex("deitrix: radio off")
     wait_for(vm, "no stop after the radio went off", lambda: " op=stop " in vm.serial[off:])
@@ -236,9 +241,9 @@ def sweep_session(vm):
 
 def check_sweep_log(vm):
     log = vm.serial
-    steps = [m[1] for m in re.finditer(r"^deitrix: radio level radio=(\d+)\r?$", log, re.M)]
+    steps = [m[1] for m in re.finditer(r"^deitrix: audio radio=(\d+)\r?$", log, re.M)]
     assert steps == [str(n) for n in SWEEP_STEPS], f"the steps were {steps}"
-    first = log.index("deitrix: radio level radio=95")
+    first = log.index("deitrix: audio radio=95")
     off = log.index("deitrix: radio off")
     lines = audio_lines(log, first, off)
     gains = [int(f["gain"]) for _, op, f in lines if op == "gain"]

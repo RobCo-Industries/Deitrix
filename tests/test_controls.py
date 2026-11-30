@@ -134,6 +134,7 @@ def test_verbs_send_the_control_events(monkeypatch):
     for verb, command in ((controls.up, "dial -1"), (controls.down, "dial 1"),
                           (controls.less, "dial -1"), (controls.more, "dial 1"),
                           (controls.page_prev, "dial 1 -1"), (controls.page_next, "dial 1 1"),
+                          (controls.tune_down, "dial 2 -1"), (controls.tune_up, "dial 2 1"),
                           (controls.select, "key dial_push"), (controls.back, "key back")):
         vm = booted()
         verb(vm)
@@ -148,6 +149,9 @@ def test_verbs_send_the_control_events(monkeypatch):
     controls.more(vm, 2)
     controls.less(vm, 3)
     assert vm.sent == ["dial 1"] * 2 + ["dial -1"] * 3
+    vm = booted()
+    controls.tune_up(vm, 2)
+    assert vm.sent == ["dial 2 1"] * 2
 
 
 def test_back_waits_for_the_hold(monkeypatch):
@@ -169,18 +173,20 @@ def test_raw_turn_mode_and_console():
     assert vm.sent[1:] == ["dial 1 3", "dial 2 -2"]
     controls.raw_mode(vm, 7)
     assert vm.sent[3:] == ["switch 0 7"]
+    controls.raw_volume(vm, -2)
+    assert vm.sent[4:] == ["dial 3 -2"]
     assert vm.serial.count("deitrix: tab=") == 0
     controls.raw_console(vm, "\x7f")
     assert vm.typed == ["\x7f"]
 
 
 # Raw input outside controls.py: a press() call or import, an import of
-# click, turn, long_push or mode, a string that starts with "dial ",
+# click, turn, long_push, mode or volume, a string that starts with "dial ",
 # "key " or "switch ", the word dial_push in a string, and a .send( call. tests/tools is left out: test_check_content.py holds
 # messages that start with "key ".
 RAW_INPUT = re.compile(
     r"\bpress\("
-    r"|\bimport\b.*\b(press|click|turn|long_push|mode)\b"
+    r"|\bimport\b.*\b(press|click|turn|long_push|mode|volume)\b"
     r"|[\"'](dial|key|switch) "
     r"|[\"'][^\"'\n]*\bdial_push\b"
     r"|\.send\("
@@ -209,6 +215,7 @@ def test_raw_input_pattern_catches_the_old_forms():
                  'script(vm, "switch 0 2")', "from pipos_testing import click",
                  "from pipos_testing import turn", "from pipos_testing import long_push",
                  "from pipos_testing import TIMEOUT, mode",
+                 "from pipos_testing import volume",
                  "from harness.pigpiox import PiGpiox"):
         assert RAW_INPUT.search(line), line
     for line in ('script(vm, "state")', 'vm.script("holo pull")'):

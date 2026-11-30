@@ -7,8 +7,8 @@ so it is the one file to change when the way to send an input changes.
 Use it as `import controls`, never `from controls import select`.
 
 The `raw_` verbs are for a test whose subject is the control itself: a
-turn of several detents, a position of the mode selector sent as it is,
-a byte typed on the serial console.
+turn of several detents, a turn of the volume wheel, a position of the
+mode selector sent as it is, a byte typed on the serial console.
 
 SELECTOR_ARGS and raw_selector() drive the mode selector of QEMU's
 control expander model. A test that boots with qtest=True and these
@@ -17,7 +17,7 @@ arguments can set a position before the ROM reads it.
 
 import time
 
-from pipos_testing import TIMEOUT, click, long_push, mode, script, turn
+from pipos_testing import TIMEOUT, click, long_push, mode, script, turn, volume
 from conftest import serial_line
 from harness.pigpiox import PiGpiox, device_args
 
@@ -88,9 +88,25 @@ def page_next(vm, n=1):
     _turn(vm, SUB, 1, n)
 
 
+def tune_down(vm, n=1):
+    """Tunes back `n` times: one detent of the tuner each."""
+    _turn(vm, TUNE, -1, n)
+
+
+def tune_up(vm, n=1):
+    """Tunes clockwise `n` times: one detent of the tuner each."""
+    _turn(vm, TUNE, 1, n)
+
+
 def raw_turn(vm, detents, dial=LIST):
     """One event of `detents` detents, signed, on `dial`."""
     turn(vm, detents, dial=dial)
+
+
+def raw_volume(vm, detents):
+    """One event of `detents` detents, signed, on the volume wheel.
+    Clockwise is positive. Pip-OS moves the master itself."""
+    volume(vm, detents)
 
 
 def raw_mode(vm, position):
