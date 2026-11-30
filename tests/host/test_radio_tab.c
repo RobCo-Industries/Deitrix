@@ -544,7 +544,7 @@ TEST(ui_sounds_step_once_per_detent)
     CHECK_INT(app.tab, TAB_RADIO);
 }
 
-TEST(page_keys_on_a_station_do_nothing)
+TEST(page_keys_on_a_station_deny)
 {
     dx_app_t app;
 
@@ -557,12 +557,21 @@ TEST(page_keys_on_a_station_do_nothing)
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
     CHECK_STR(fake.log, "");
-    steps(&app, fake_tap(FAKE_PAGE_NEXT));
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(strstr(fake.log, "tab=") == NULL);
-    steps(&app, fake_tap(FAKE_PAGE_PREV));
-    CHECK_INT(app.tab, TAB_RADIO);
-    CHECK(strstr(fake.log, "tab=") == NULL);
+    /* Through the shell each fresh tap plays one deny tone. */
+    {
+        int tones = fake.tone_count;
+
+        steps(&app, fake_tap(FAKE_PAGE_NEXT));
+        CHECK_INT(app.tab, TAB_RADIO);
+        CHECK(strstr(fake.log, "tab=") == NULL);
+        CHECK_INT(fake.tone_count, tones + 1);
+        CHECK_INT(fake.tones[tones][0], 180);
+        steps(&app, fake_tap(FAKE_PAGE_PREV));
+        CHECK_INT(app.tab, TAB_RADIO);
+        CHECK(strstr(fake.log, "tab=") == NULL);
+        CHECK_INT(fake.tone_count, tones + 2);
+        CHECK_INT(fake.tones[tones + 1][0], 180);
+    }
     /* On a setting: the tab stays. */
     dx_radio_screen_reset();
     dx_settings_set_station(dx_content_settings(), 4);

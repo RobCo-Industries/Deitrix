@@ -110,6 +110,8 @@ int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed)
     case DX_UI_DOWN:
     case DX_UI_SELECT:
     case DX_UI_BACK:
+    case DX_UI_PAGE_PREV:
+    case DX_UI_PAGE_NEXT:
         return DX_SND_DENY;
     default:
         return DX_SND_NONE;

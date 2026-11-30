@@ -44,7 +44,7 @@ enum {
     DX_UI_DOWN,
     /*
      * The previous and the next sub-page. The submenu wheel sends them.
-     * When the screen ignores one, nothing happens.
+     * When the screen ignores a fresh one, the deny tone plays.
      */
     DX_UI_PAGE_PREV,
     DX_UI_PAGE_NEXT,
@@ -67,8 +67,9 @@ typedef struct dx_ui_event {
  * - The list knob's turn sends UP and DOWN, one per detent. Its click
  *   is SELECT, its long push BACK.
  * - The submenu wheel sends DX_UI_PAGE_PREV and DX_UI_PAGE_NEXT. At the
- *   top level of a tab they move between sub-tabs. When the screen
- *   ignores them, nothing happens. The shell ignores BACK too.
+ *   top level of a tab they move between sub-tabs, and wrap at the
+ *   ends. When the screen ignores a fresh one, the deny tone plays. The
+ *   shell ignores BACK too.
  * - In a detail view or any nested level, BACK and PAGE_PREV both mean
  *   "back one level". The screen handles them, and PAGE_NEXT too.
  * - The mode selector sends the mode event. It never reaches a screen:
@@ -229,8 +230,8 @@ void dx_ui_sound_block(int blocked);
 /*
  * The sound for an event's outcome: MOVE for a tab change, SELECT or
  * BACK when the screen handled one, MOVE when it handled another key
- * and asked for a redraw, DENY when it ignored UP, DOWN, SELECT or BACK
- * on a fresh press, else none.
+ * and asked for a redraw, DENY when it ignored UP, DOWN, SELECT, BACK,
+ * PAGE_PREV or PAGE_NEXT on a fresh press, else none.
  */
 int dx_ui_sound_for(const dx_ui_event_t *ev, unsigned result, int tab_changed);
 

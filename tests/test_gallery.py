@@ -58,7 +58,7 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
             controls.to_tab(vm, name, tabs=GALLERY_TABS)
             assert wait_tabs(vm, i)[-1] == name, vm.serial
             golden(screenshot(vm, tmp_path), f"gallery_{name.lower()}")
-        # TABS keeps RIGHT for its sub-tabs until the last one. ICON and
+        # TABS keeps RIGHT for its sub-tabs. ICON and
         # FONT are its pages 2 and 3: UP changes nothing there and logs,
         # so once its line is in, the page is on screen.
         assert key(vm, controls.page_next, SUB) == "1"
@@ -67,9 +67,10 @@ def test_gallery_screens(board, kernel_image, gallery_card, tmp_path, need_mtool
             assert key(vm, controls.up, SUB_IDLE) == str(sub)
             golden(screenshot(vm, tmp_path), f"gallery_{name}")
         assert tabs(vm)[-1] == "TABS", vm.serial
-        # RIGHT on the last page does nothing. To LIST and back: the
-        # sub-tabs stay on the last.
-        controls.page_next(vm)
+        # RIGHT on the last page wraps to the first, LEFT back to the
+        # last. To LIST and back: the sub-tabs stay on the last.
+        assert key(vm, controls.page_next, SUB) == "0"
+        assert key(vm, controls.page_prev, SUB) == "3"
         assert key(vm, controls.up, SUB_IDLE) == "3"
         assert tabs(vm) == ["TEXT", "BAR", "KV", "TABS"], vm.serial
         controls.to_tab(vm, "LIST", tabs=GALLERY_TABS)
@@ -147,8 +148,8 @@ def test_gallery_detail(board, kernel_image, gallery_card, tmp_path, need_mtools
         assert key(vm, controls.page_prev, BACK) == "2"
         assert tabs(vm) == [], vm.serial
         assert key(vm, controls.up, SEL) == ("1", "0")
-        # At the top level LEFT does nothing.
-        controls.page_prev(vm)
+        # At the top level LIST has one page: LEFT plays the deny tone.
+        key(vm, controls.page_prev, DENY)
         assert key(vm, controls.up, SEL) == ("0", "0")
         assert tabs(vm) == [], vm.serial
         no_exception(vm)

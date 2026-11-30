@@ -237,7 +237,7 @@ TEST(detail_and_back)
     }
 }
 
-TEST(sub_tabs_and_their_ends)
+TEST(sub_tabs_wrap)
 {
     boot(SAMPLE);
     to_map();
@@ -247,11 +247,12 @@ TEST(sub_tabs_and_their_ends)
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
-    /* RIGHT on the last sub-tab does nothing. */
-    fake.log[0] = '\0';
+    /* RIGHT on the last sub-tab lands on the first, LEFT comes back. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_STR(last_view(), "");
+    CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
+    key(DX_UI_PAGE_PREV);
+    CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
     /* To RADIO and back by the mode selector: WORLD and its place. */
     tab(TAB_MAP + 1);
     CHECK_INT(app.tab, TAB_MAP + 1);
@@ -263,13 +264,12 @@ TEST(sub_tabs_and_their_ends)
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     key(DX_UI_UP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
-    /* LEFT to LOCAL, its place kept, then LEFT does nothing. */
+    /* LEFT to LOCAL, its place kept, then LEFT wraps to WORLD. */
     key(DX_UI_PAGE_PREV);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
-    fake.log[0] = '\0';
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_STR(last_view(), "");
+    CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
 }
 
 TEST(tab_move_leaves_the_detail)
@@ -298,7 +298,7 @@ TEST(one_map_one_place)
     draw_body();
     CHECK(fake_find_text("local") != NULL); /* the default title */
     CHECK(fake_find_text("WORLD") == NULL);
-    /* One place: UP and DOWN deny. LEFT and RIGHT do nothing. */
+    /* One place: UP and DOWN deny. One map: LEFT and RIGHT deny too. */
     fake.tone_count = 0;
     key(DX_UI_UP);
     key(DX_UI_DOWN);
@@ -307,7 +307,9 @@ TEST(one_map_one_place)
     key(DX_UI_PAGE_NEXT);
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tone_count, 4);
+    CHECK_INT(fake.tones[2][0], DENY_HZ);
+    CHECK_INT(fake.tones[3][0], DENY_HZ);
 }
 
 TEST(no_places)
@@ -363,7 +365,7 @@ static void empty_case(const char *file, const char *reason)
     key(DX_UI_PAGE_NEXT);
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, TAB_MAP);
-    CHECK_INT(fake.tone_count, 4);
+    CHECK_INT(fake.tone_count, 6);
 }
 
 TEST(no_file)

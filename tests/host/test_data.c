@@ -133,10 +133,10 @@ TEST(notes_none)
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     CHECK_INT(app.tab, DATA_TAB);
-    /* LEFT at the first sub-tab does nothing. */
+    /* LEFT at the first sub-tab lands on the last: CLOCK. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(fake.log, "");
+    CHECK_STR(last_log(), "deitrix: data clock none | ");
 }
 
 TEST(notes_folder_error)
@@ -1163,15 +1163,16 @@ TEST(clock_none)
     CHECK(body_inside());
     CHECK(fake_find_text("No clock. Push to set the time.") != NULL);
     CHECK(fake_find_text("The clock runs in UTC.") == NULL);
-    /* UP, DOWN, Back and RIGHT do nothing. */
+    /* UP, DOWN and Back do nothing. */
     fake.log[0] = '\0';
     key(DX_UI_UP);
     key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
+    /* RIGHT at the last sub-tab lands on the first: NOTES. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(fake.log, "");
+    CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=0");
 }
 
 TEST(setter_starts_from_the_clock_or_2026)
@@ -1498,10 +1499,11 @@ TEST(held_keys_open_and_close_a_note_once)
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
     key(DX_UI_BACK);
-    /* After a fresh press, LEFT acts again: at the list it does nothing. */
+    /* After a fresh press, LEFT acts again: at the list it lands on
+     * the last sub-tab, CLOCK. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=3");
+    CHECK_STR(last_log(), "deitrix: data clock none | ");
 }
 
 /* ---- The tape sounds ------------------------------------------------------ */

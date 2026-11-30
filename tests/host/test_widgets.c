@@ -194,20 +194,23 @@ static unsigned sub_key(dx_subtabs_t *s, int type)
     return dx_subtabs_event(s, &ev);
 }
 
-TEST(subtabs_ends)
+TEST(subtabs_wrap)
 {
+    const unsigned moved = DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED;
     dx_subtabs_t s;
 
     dx_subtabs_init(&s, labels, 3);
-    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), DX_UI_IGNORED);
-    CHECK_INT(s.active, 0);
-    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_IGNORED);
+    /* PREV on the first page lands on the last. */
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), moved);
     CHECK_INT(s.active, 2);
-    CHECK_INT(sub_key(&s, DX_UI_UP), DX_UI_IGNORED);
-    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    /* NEXT on the last page lands on the first. */
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), moved);
+    CHECK_INT(s.active, 0);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), moved);
     CHECK_INT(s.active, 1);
+    CHECK_INT(sub_key(&s, DX_UI_UP), DX_UI_IGNORED);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), moved);
+    CHECK_INT(s.active, 0);
     /* Six labels: the sixth is dropped. */
     {
         static const char *const six[] = { "A", "B", "C", "D", "E", "F" };
@@ -215,6 +218,32 @@ TEST(subtabs_ends)
         dx_subtabs_init(&s, six, 6);
         CHECK_INT(s.count, 5);
     }
+}
+
+TEST(subtabs_one_page_or_none)
+{
+    const unsigned moved = DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED;
+    dx_subtabs_t s;
+    int n;
+
+    /* One label and none: the wheel does nothing. */
+    for (n = 1; n >= 0; n--) {
+        dx_subtabs_init(&s, labels, n);
+        CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), DX_UI_IGNORED);
+        CHECK_INT(s.active, 0);
+        CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), DX_UI_IGNORED);
+        CHECK_INT(s.active, 0);
+    }
+    /* Two labels: each event lands on the other page. */
+    dx_subtabs_init(&s, labels, 2);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), moved);
+    CHECK_INT(s.active, 1);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_NEXT), moved);
+    CHECK_INT(s.active, 0);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), moved);
+    CHECK_INT(s.active, 1);
+    CHECK_INT(sub_key(&s, DX_UI_PAGE_PREV), moved);
+    CHECK_INT(s.active, 0);
 }
 
 TEST(subtabs_draw_list)

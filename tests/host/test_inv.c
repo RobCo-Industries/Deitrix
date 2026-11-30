@@ -154,8 +154,24 @@ TEST(first_view_draw_list)
 TEST(categories_and_empty_category)
 {
     load(SMALL);
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
-    CHECK_STR(fake.log, "");
+    /* LEFT at the first category lands on the last: EMPTY. */
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_STR(last_log(), "deitrix: inv cat=2 row=0");
+    draw();
+    CHECK(has_text("Nothing here."));
+    CHECK(!has_text("0 entries"));
+    CHECK(inside_body());
+    CHECK_STR(inv->hint(inv->st), "WHEEL: page");
+    /* Nothing to open, nothing to move. */
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
+    CHECK_STR(last_log(), "deitrix: inv idle");
+    /* RIGHT at the last category lands on the first: TOOLS. */
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
+    CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+    CHECK_STR(fake.log, "deitrix: inv cat=2 row=0\ndeitrix: inv idle\n"
+                        "deitrix: inv end row=0\ndeitrix: inv idle\ndeitrix: inv cat=0 row=0\n");
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=1 row=0");
     draw();
@@ -166,23 +182,22 @@ TEST(categories_and_empty_category)
               "text 12 48 \"Rye bread\" bg dim s1\n"
               "line 0 193 319 193 faint\n"
               "text 12 197 \"1 entry\" dim none s1\n");
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    draw();
-    CHECK(has_text("Nothing here."));
-    CHECK(!has_text("0 entries"));
-    CHECK(inside_body());
-    CHECK_STR(inv->hint(inv->st), "WHEEL: page");
-    /* Nothing to open, nothing to move. */
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
-    CHECK_INT(key(DX_UI_BACK), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: inv idle");
-    CHECK_STR(fake.log, "deitrix: inv cat=1 row=0\ndeitrix: inv cat=2 row=0\n"
-                        "deitrix: inv idle\ndeitrix: inv end row=0\ndeitrix: inv idle\n");
-    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_STR(last_log(), "deitrix: inv cat=0 row=0");
+}
+
+/* One category: the wheel does nothing, and no hint names it. */
+TEST(one_category_ignores_the_wheel)
+{
+    load("version = 1\n[categories]\ntools = TOOLS\n"
+         "[item.knife]\nname = Folding knife\ncat = tools\ncount = 1\n");
+    CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_IGNORED);
+    CHECK_INT(key(DX_UI_PAGE_PREV), DX_UI_IGNORED);
+    CHECK_STR(fake.log, "");
+    CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
+    /* One empty category: the shell's hint. */
+    load("version = 1\n[categories]\nempty = EMPTY\n");
+    CHECK(inv->hint(inv->st) == NULL);
 }
 
 TEST(list_moves_and_ends)
@@ -375,11 +390,11 @@ TEST(shell_routing_and_leave)
     CHECK(fake_find_text("TURN: move  PUSH: open") != NULL);
     CHECK(fake_find_text("999 m") != NULL);
     CHECK_INT(fake_find_text("Rope")->bg, fake.theme.fg);
-    /* LEFT at the first category does nothing. */
+    /* LEFT at the first category lands on the last. */
     fake.log[0] = '\0';
     steps(&app, fake_tap(FAKE_PAGE_PREV));
     CHECK_INT(app.tab, TAB_INV);
-    CHECK_STR(fake.log, "");
+    CHECK_STR(fake.log, "deitrix: inv cat=2 row=0\n");
 }
 
 TEST(mode_event_leaves_from_the_detail)
@@ -479,7 +494,9 @@ TEST(limits_stay_inside_the_body)
         }
         draw();
         CHECK(inside_body());
-        key(DX_UI_PAGE_NEXT);
+        if (cat < 4) {
+            key(DX_UI_PAGE_NEXT); /* past the last it would wrap */
+        }
     }
     /* The last category, UVWXY, holds two items. */
     CHECK_STR(last_log(), "deitrix: inv end row=1");

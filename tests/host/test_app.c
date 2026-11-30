@@ -282,7 +282,7 @@ static void route(dx_app_t *app, int type, int32_t delta)
     dx_app_route(app, &ev);
 }
 
-TEST(route_page_events_ignored_do_nothing)
+TEST(route_page_events_ignored_deny_once)
 {
     dx_app_t app;
 
@@ -294,12 +294,15 @@ TEST(route_page_events_ignored_do_nothing)
     CHECK_INT(app.dirty, 0);
     CHECK_STR(pa.trace, "enter R L R ");
     CHECK_STR(pb.trace, "");
-    CHECK_INT(fake.tone_count, 0);
+    /* A deny tone for each fresh event, none for the repeat. */
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[0][0], 180);
+    CHECK_INT(fake.tones[1][0], 180);
     dx_app_set_tab(&app, 2); /* a screen with no event handler */
     route(&app, DX_UI_PAGE_PREV, 0);
     route(&app, DX_UI_PAGE_NEXT, 0);
     CHECK_INT(app.tab, 2);
-    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(fake.tone_count, 4);
 }
 
 TEST(route_left_right_handled_stay)
@@ -348,6 +351,19 @@ TEST(input_routes_each_detent)
     CHECK_STR(pa.reps, "011");
     /* The probe ignores them: one deny tone, for the fresh step. */
     CHECK_INT(fake.tone_count, 1);
+}
+
+TEST(a_wheel_turn_on_one_page_denies_once)
+{
+    dx_app_t app;
+
+    probe_start(&app);
+    input(&app, DX_EV_DIAL, DX_DIAL_SUB, 3);
+    CHECK_STR(pa.trace, "enter R R R ");
+    CHECK_STR(pa.reps, "011");
+    /* The probe ignores them: one deny tone, for the fresh step. */
+    CHECK_INT(fake.tone_count, 1);
+    CHECK_INT(fake.tones[0][0], 180);
 }
 
 TEST(input_caps_a_long_turn)

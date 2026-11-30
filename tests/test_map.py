@@ -14,7 +14,7 @@ MAP sits between DATA and RADIO: position 3 of the mode selector.
 
 import re
 
-from test_deitrix import TAB_LINE, boot_rom, golden, tabs, wait_ready, wait_tabs
+from test_deitrix import boot_rom, golden, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools
 from test_stat import count, key, quiet, settled, wait_count
 from pipos_testing import no_exception
@@ -23,6 +23,7 @@ import controls
 SHOWS = re.compile(r"^deitrix: map shows (LOCAL|WORLD) place=(-?\d+)\r?\n", re.M)
 DETAIL = re.compile(r"^deitrix: map detail (LOCAL|WORLD) place=(-?\d+)\r?\n", re.M)
 NONE = re.compile(r"^deitrix: map shows none\r?\n", re.M)
+DENY = re.compile(r"^@RC stage=pipos ev=audio op=tone hz=180\b.*?\r?\n", re.M)
 DREW = re.compile(r"^deitrix: map drew (\d+) ms\r?\n", re.M)
 LOCAL_PLACES = 7
 
@@ -68,9 +69,9 @@ def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
         assert key(vm, controls.page_next, SHOWS) == ("WORLD", "0")
         golden(settled(vm, tmp_path), "map_world")
         assert key(vm, controls.down, SHOWS) == ("WORLD", "1")
-        # RIGHT on the last sub-tab does nothing.
-        controls.page_next(vm)
-        quiet(vm, TAB_LINE)
+        # RIGHT on the last sub-tab wraps to LOCAL, LEFT comes back.
+        assert key(vm, controls.page_next, SHOWS) == ("LOCAL", "6")
+        assert key(vm, controls.page_prev, SHOWS) == ("WORLD", "1")
         assert tabs(vm) == ["MAP"], vm.serial
         controls.to_tab(vm, "RADIO")
         assert wait_tabs(vm, 2) == ["MAP", "RADIO"], vm.serial
@@ -79,9 +80,9 @@ def test_map_walk(board, kernel_image, card, tmp_path, need_mtools):
         settled(vm, tmp_path)
         assert key(vm, controls.up, SHOWS) == ("WORLD", "0")
         assert key(vm, controls.page_prev, SHOWS) == ("LOCAL", "6")
-        # LEFT on the first sub-tab does nothing.
-        controls.page_prev(vm)
-        quiet(vm, TAB_LINE)
+        # LEFT on the first sub-tab wraps to WORLD, RIGHT comes back.
+        assert key(vm, controls.page_prev, SHOWS) == ("WORLD", "0")
+        assert key(vm, controls.page_next, SHOWS) == ("LOCAL", "6")
         assert tabs(vm) == ["MAP", "RADIO", "MAP"], vm.serial
 
         # The mode selector leaves from the detail; coming back shows the map.
@@ -110,10 +111,9 @@ def test_map_no_file(board, kernel_image, card, tmp_path, need_mtools):
             name(vm)
         quiet(vm, SHOWS)
         assert tabs(vm) == ["MAP"] and count(vm, NONE) == 0, vm.serial
-        # No sub-tabs: RIGHT and LEFT do nothing.
-        controls.page_next(vm)
-        controls.page_prev(vm)
-        quiet(vm, TAB_LINE)
+        # No sub-tabs: RIGHT and LEFT each play the deny tone.
+        key(vm, controls.page_next, DENY)
+        key(vm, controls.page_prev, DENY)
         assert tabs(vm) == ["MAP"], vm.serial
         no_exception(vm)
 

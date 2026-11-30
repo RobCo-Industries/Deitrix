@@ -84,9 +84,9 @@ def test_inv_views(board, kernel_image, card, tmp_path, need_mtools):
         controls.to_tab(vm, "INV")
         assert wait_tabs(vm, 3)[-1] == "INV", vm.serial
         shot(vm, tmp_path, "inv_changed")
-        # LEFT at the first category logs nothing: the next line is Back's.
-        controls.page_prev(vm)
-        key(vm, controls.back, "idle")
+        # LEFT at the first category wraps to the last, RIGHT comes back.
+        key(vm, controls.page_prev, "cat=3 row=0")
+        key(vm, controls.page_next, "cat=0 row=0")
         assert tabs(vm) == ["INV", "DATA", "INV"], vm.serial
         no_exception(vm)
 
@@ -151,9 +151,8 @@ def test_inv_empty_category(board, kernel_image, card, tmp_path, need_mtools):
         key(vm, controls.page_next, "cat=1 row=0")
         shot(vm, tmp_path, "inv_empty_cat")
         key(vm, controls.select, "idle")
-        # RIGHT at the last category logs nothing: the next line is Back's.
-        controls.page_next(vm)
-        key(vm, controls.back, "idle")
+        # RIGHT at the last category wraps to the first.
+        key(vm, controls.page_next, "cat=0 row=0")
         assert tabs(vm) == ["INV"], vm.serial
         no_exception(vm)
 

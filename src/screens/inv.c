@@ -378,7 +378,8 @@ static const char *hint(void *st)
         return "TURN: +/-  PUSH: mark  HOLD: list";
     }
     if (dx_inv_cat_entries(it, s.cat) == 0) {
-        return DX_HINT_PAGE;
+        /* One category: the wheel does nothing, so the shell's hint shows. */
+        return it->cat_count > 1 ? DX_HINT_PAGE : NULL;
     }
     return "TURN: move  PUSH: open";
 }
