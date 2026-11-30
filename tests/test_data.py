@@ -273,34 +273,34 @@ def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools
 
         # The setter starts at 2026-01-01 00:00 without a clock.
         assert key(vm, controls.select, SETTER) == ("0", "2026-01-01 00:00", "")
-        # LEFT on the first field cancels.
-        assert key(vm, controls.page_prev, CLOCK) == ("none", "")
-        # So does Back, from any field.
-        key(vm, controls.select, SETTER)
-        assert key(vm, controls.page_next, SETTER) == ("1", "2026-01-01 00:00", "")
-        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 00:00", "")
+        # The long push on the year cancels.
         assert key(vm, controls.back, CLOCK) == ("none", "")
+        # The push goes to the next field, the turn sets it.
+        key(vm, controls.select, SETTER)
+        assert key(vm, controls.select, SETTER) == ("1", "2026-01-01 00:00", "")
+        assert key(vm, controls.more, SETTER) == ("1", "2026-02-01 00:00", "")
+        # The wheel closes the setter without storing and pages.
+        key(vm, controls.page_next, NOTES)
         assert "data set_time" not in vm.serial, vm.serial
+        assert key(vm, controls.page_prev, CLOCK) == ("none", "")
 
         # A known state for the golden: month active, 2026-02-01 07:00.
         key(vm, controls.select, SETTER)
-        for k in (controls.page_next, controls.page_next, controls.page_next):
-            key(vm, k, SETTER)
+        key(vm, controls.select, SETTER)
+        key(vm, controls.more, SETTER)
+        key(vm, controls.select, SETTER)
+        key(vm, controls.select, SETTER)
         for _ in range(7):
-            key(vm, controls.up, SETTER)
-        assert key(vm, controls.page_prev, SETTER) == ("2", "2026-01-01 07:00", "")
-        key(vm, controls.page_prev, SETTER)
-        assert key(vm, controls.up, SETTER) == ("1", "2026-02-01 07:00", "")
+            key(vm, controls.more, SETTER)
+        assert key(vm, controls.back, SETTER) == ("2", "2026-02-01 07:00", "")
+        assert key(vm, controls.back, SETTER) == ("1", "2026-02-01 07:00", "")
         golden(settled(vm, tmp_path), "data_setter")
-        # RIGHT on the last field stays in the setter and in the tab.
+        # Three pushes walk to the minute.
         for field in ("2", "3", "4"):
-            assert key(vm, controls.page_next, SETTER)[0] == field
-        n = len(tabs(vm))
-        controls.page_next(vm)
-        quiet(vm, SETTER)
-        assert len(tabs(vm)) == n, vm.serial
+            assert key(vm, controls.select, SETTER)[0] == field
 
-        # SELECT stores it: without a chip the clock runs from there.
+        # The push on the minute stores it: without a chip the clock
+        # runs from there.
         before = count(vm, CLOCK)
         controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]
@@ -321,10 +321,13 @@ def test_data_clock_with_rtc(board, kernel_image, card, tmp_path, need_mtools):
         when, note = to_clock(vm)
         assert re.fullmatch(r"09:30:\d\d 2026-11-23 Monday", when), when
         assert note == ""
-        # The setter starts from the clock; one year up, then store.
+        # The setter starts from the clock; one year up, four pushes to
+        # the minute, then the push that stores.
         assert key(vm, controls.select, SETTER)[1] in ("2026-11-23 09:30", "2026-11-23 09:31")
-        _, start, _ = key(vm, controls.up, SETTER)
+        _, start, _ = key(vm, controls.more, SETTER)
         assert start.startswith("2027-11-23 09:3"), start
+        for field in ("1", "2", "3", "4"):
+            assert key(vm, controls.select, SETTER)[0] == field
         before = count(vm, CLOCK)
         controls.select(vm)
         when, note = wait_count(vm, CLOCK, before + 1)[-1]

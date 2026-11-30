@@ -33,7 +33,8 @@ static const char *const table[] = {
     "HOLD: list",
     "TURN: move  PUSH: run tape",
     "PUSH: set time",
-    "TURN: set  PUSH: ok  HOLD: cancel",
+    "TURN: set  PUSH: next  HOLD: back",
+    "TURN: set  PUSH: store  HOLD: back",
     "TURN: place  PUSH: open",
     "PUSH: open",
     "HOLD: map",
@@ -234,6 +235,34 @@ static int radio_levels(void)
     return ok;
 }
 
+/* The walks seldom push four times in a row with no wheel event: open
+ * the clock setter on DATA's CLOCK, push to the minute, read the hint. */
+static int clock_minute(void)
+{
+    static const int keys_in[] = { DX_UI_PAGE_NEXT, DX_UI_PAGE_NEXT, DX_UI_SELECT, DX_UI_SELECT,
+                                   DX_UI_SELECT, DX_UI_SELECT, DX_UI_SELECT };
+    dx_app_t app;
+    int i, ok;
+
+    dx_content_load();
+    reset_screens();
+    if (dx_app_init(&app, dx_rom_screens, dx_rom_screen_count) != 0) {
+        return 0;
+    }
+    dx_app_set_tab(&app, 2);
+    fake_clear_draws();
+    dx_app_step(&app);
+    for (i = 0; i < (int)(sizeof(keys_in) / sizeof(keys_in[0])); i++) {
+        dx_ui_event_t ev = { keys_in[i], 0, 0 };
+
+        dx_app_route(&app, &ev);
+        dx_app_step(&app);
+    }
+    ok = dx_data_clock_nested() && check_hint(&app);
+    reset_screens();
+    return ok;
+}
+
 static const char ITEMS_EMPTY_CAT[] =
     "version = 1\n[categories]\ntools = TOOLS\nspare = SPARE\n"
     "[item.knife]\nname = Folding knife\ncat = tools\n";
@@ -270,9 +299,11 @@ TEST(every_hint_follows_the_style)
     CHECK(walk(3u, 4000));
     CHECK_STR(unknown, "");
     /* The walks saw the Volume row's hint of a Pip-OS before 1.6. */
-    CHECK(seen[14]);
-    CHECK(!seen[16] && !seen[17]);
+    CHECK(seen[15]);
+    CHECK(!seen[17] && !seen[18]);
     CHECK(radio_levels());
+    CHECK_STR(unknown, "");
+    CHECK(clock_minute());
     CHECK_STR(unknown, "");
     for (i = 0; i < TABLE_N; i++) {
         if (!seen[i]) {

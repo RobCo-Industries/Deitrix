@@ -1,8 +1,12 @@
 /*
  * The DATA tab's CLOCK sub-tab: the time in large digits, the date and
- * the weekday, refreshed each second. SELECT opens the setter: year,
- * month, day, hour and minute in one row. SELECT there stores the time
- * through Pip-OS's set_time, with the seconds at 0.
+ * the weekday, refreshed each second. A push opens the setter: year,
+ * month, day, hour and minute in one row. The list knob's turn changes
+ * the active field, clockwise larger. Its push goes to the next field
+ * and, on the minute, stores the time through Pip-OS's set_time with
+ * the seconds at 0. Its long push goes back one field and, on the year,
+ * closes the setter. The DATA tab gives the wheel to the sub-tabs: it
+ * closes the setter without storing and pages.
  */
 #include "model/data_time.h"
 #include "model/util.h"
@@ -107,39 +111,34 @@ static void store(void)
 
 static unsigned setter_event(const dx_ui_event_t *ev)
 {
-    switch (ev->type) {
-    case DX_UI_UP:
-    case DX_UI_DOWN:
-        dx_dt_step(&clk.edit, clk.field, ev->type == DX_UI_UP ? 1 : -1);
+    int turn = dx_ui_turn(ev);
+
+    if (turn != 0) {
+        /* Each detent steps the field, further detents too. */
+        dx_dt_step(&clk.edit, clk.field, turn);
         clk.message = NULL;
         return DX_UI_HANDLED | DX_UI_DIRTY;
-    case DX_UI_PAGE_NEXT:
-        if (clk.field + 1 < DX_DT_FIELDS) {
-            clk.field++;
-            return DX_UI_HANDLED | DX_UI_DIRTY;
-        }
-        return DX_UI_HANDLED;
-    case DX_UI_PAGE_PREV:
-        if (clk.field > 0) {
-            clk.field--;
-            return DX_UI_HANDLED | DX_UI_DIRTY;
-        }
+    }
+    switch (ev->type) {
+    case DX_UI_SELECT:
         if (ev->repeat) {
-            return DX_UI_HANDLED; /* a held LEFT stops at the first field */
+            return DX_UI_IGNORED; /* acts on a fresh push only */
         }
-        clk.open = 0; /* LEFT on the first field is Back */
+        if (clk.field + 1 < DX_DT_FIELDS) {
+            clk.field++; /* the push goes to the next field */
+            return DX_UI_HANDLED | DX_UI_DIRTY;
+        }
+        store(); /* the push on the minute stores */
         return DX_UI_HANDLED | DX_UI_DIRTY;
     case DX_UI_BACK:
         if (ev->repeat) {
-            return DX_UI_IGNORED; /* closes on a fresh press only */
+            return DX_UI_IGNORED; /* acts on a fresh long push only */
         }
-        clk.open = 0;
-        return DX_UI_HANDLED | DX_UI_DIRTY;
-    case DX_UI_SELECT:
-        if (ev->repeat) {
-            return DX_UI_IGNORED; /* stores once per press */
+        if (clk.field > 0) {
+            clk.field--; /* the long push goes back one field */
+        } else {
+            clk.open = 0; /* the long push on the year cancels */
         }
-        store();
         return DX_UI_HANDLED | DX_UI_DIRTY;
     default:
         return DX_UI_IGNORED;
@@ -298,7 +297,7 @@ static void draw_setter(const dx_ctx_t *ctx, dx_rect_t r)
     if (clk.message != NULL) {
         centred(ctx, r, r.y + LABEL_DY + 2 * DX_ROW_H, clk.message, ctx->theme.fg);
     }
-    centred(ctx, r, r.y + r.h - DX_ROW_H - 2, "A push stores it with 0 seconds.", ctx->theme.dim);
+    centred(ctx, r, r.y + r.h - DX_ROW_H - 2, "The last push stores it, 0 seconds.", ctx->theme.dim);
 }
 
 void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r)
@@ -312,5 +311,9 @@ void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r)
 
 const char *dx_data_clock_hint(void)
 {
-    return clk.open ? "TURN: set  PUSH: ok  HOLD: cancel" : "PUSH: set time";
+    if (!clk.open) {
+        return "PUSH: set time";
+    }
+    return clk.field + 1 < DX_DT_FIELDS ? "TURN: set  PUSH: next  HOLD: back"
+                                        : "TURN: set  PUSH: store  HOLD: back";
 }

@@ -180,7 +180,8 @@ static unsigned routed(const dx_ui_event_t *ev)
     if (data.subs.active == SUB_NOTES && data.open) {
         return note_event(ev);
     }
-    if (data.subs.active == SUB_CLOCK && dx_data_clock_nested()) {
+    if (data.subs.active == SUB_CLOCK && dx_data_clock_nested() &&
+        ev->type != DX_UI_PAGE_PREV && ev->type != DX_UI_PAGE_NEXT) {
         return dx_data_clock_event(ev);
     }
     was = data.subs.active;
@@ -213,17 +214,21 @@ static unsigned routed(const dx_ui_event_t *ev)
 }
 
 /* An event that opened or closed a note or the setter changed the
- * level: the shell then swallows the repeats of its key (ui/latch.h). */
+ * level: the shell then swallows the repeats of its key (ui/latch.h).
+ * A wheel detent that closes the setter pages, with no level change,
+ * so the rest of the turn pages on. */
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
-    int before;
+    int before, paged;
     unsigned r;
 
     (void)st;
     setup();
     before = nested();
+    paged = data.subs.active == SUB_CLOCK && before &&
+            (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT);
     r = routed(ev);
-    if (nested() != before) {
+    if (nested() != before && !paged) {
         r |= DX_UI_HANDLED | DX_UI_LEVEL;
     }
     return r;
