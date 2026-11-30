@@ -438,6 +438,7 @@ TEST(tapes_launch_order_and_results)
         { DX_EIO, "Card error." },
         { DX_ENOENT, "Tape not found." },
         { DX_EPERM, "The tape could not start." },
+        { -43, "The tape could not start." }, /* -PIP_ECANCELED */
     };
     char want[128];
     size_t i;
@@ -1036,7 +1037,8 @@ TEST(tape_return_reads_the_mode_once)
 
 TEST(tape_return_follows_the_selector)
 {
-    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV };
+    /* -43 is -PIP_ECANCELED: the mode selector ended the tape. */
+    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV, -43 };
     size_t i;
 
     for (i = 0; i < sizeof(rcs) / sizeof(rcs[0]); i++) {
