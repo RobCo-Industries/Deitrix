@@ -308,7 +308,11 @@ def test_volume_row_follows_the_wheel(board, kernel_image, card, tmp_path, need_
         wait_for(lambda: "70" in MASTER.findall(vm.serial, mark), "no master line", vm)
         turned = MASTER.search(vm.serial, mark).end()
         time.sleep(QUIET_S)
-        assert "deitrix:" not in vm.serial[turned:], vm.serial[turned:]
+        # The tab change on the way here leaves a save pending, and it
+        # may land in this wait. It says nothing about the wheel.
+        rom = [line for line in vm.serial[turned:].splitlines()
+               if "deitrix:" in line and "deitrix: save DEITRIX.SAV ok" not in line]
+        assert not rom, vm.serial[turned:]
         key(vm, controls.select, "adjust volume")
         key(vm, controls.more, "volume=75")
         no_exception(vm)
