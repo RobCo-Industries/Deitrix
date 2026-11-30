@@ -75,7 +75,7 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
 | List knob, a push | Opens, starts, marks or confirms | `PUSH` |
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
-| Submenu wheel | Moves to the previous or the next sub-tab. At the first or the last one it does nothing, with no tone. Inside a nested view a turn back goes back one level. | `WHEEL` |
+| Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. Inside a nested view a turn back goes back one level. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
 | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
@@ -97,7 +97,7 @@ When a detent opens or closes a view, the rest of that turn does nothing. So a f
 
 With `system_sound = yes` in `PIPOS.CFG`, a short rising chirp plays when the first screen appears. It stays silent when UI sounds are off or the radio plays, and with the system sound off, the default.
 
-A control that does something plays a short tone. A turn of the list knob, a push or a long push that does nothing on the view plays a short low tone. A turn of the submenu wheel that does nothing plays nothing. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO.
+A control that does something plays a short tone. A turn of the list knob or of the submenu wheel, a push or a long push that does nothing on the view plays a short low tone. Further detents of one turn never play the low tone. The mode selector on the tab already shown plays nothing. The tones stay silent while the radio plays, and when UI sounds are off on RADIO.
 
 With UI sounds on `Full`, these actions play a sound of their own in place of their tones:
 
@@ -165,7 +165,7 @@ Under these rows ABOUT shows up to 3 lines of text from the profile. A value Pip
 | Sub-tab | Key | What it does |
 |---|---|---|
 | ATTRS, with 2 or more attributes | TURN | Move through the list |
-| Any | WHEEL | Change the sub-tab. Left of STATUS or right of ABOUT, nothing happens. |
+| Any | WHEEL | Change the sub-tab. Left of STATUS comes ABOUT, and right of ABOUT comes STATUS. |
 
 Other controls play the low tone.
 
@@ -186,7 +186,7 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 | Key | What it does |
 |---|---|
 | TURN | Move the selection |
-| WHEEL | Change the category. Past the first or the last, nothing happens. |
+| WHEEL | Change the category. Past the last comes the first, and before the first the last. With one category the low tone plays. |
 | PUSH | Opens the item |
 
 **The detail** shows the item's name, its Count, its Weight when it has one, its Category and whether it is Marked. Under them it shows the item's note.
@@ -420,7 +420,7 @@ The map shows its lines in dim and each place as a small square. The selected pl
 | Key | What it does |
 |---|---|
 | TURN | Select the previous or next place, when the map has two or more. The order wraps. |
-| WHEEL | Change the map. Past the first or the last, they change the tab. |
+| WHEEL | Change the map. Past the last comes the first, and before the first the last. With one map or none the low tone plays. |
 | PUSH | Opens the place |
 
 The place's detail shows its name, then Kind, Position, Map and Place, such as `2 of 7`. A small copy of the whole map under them shows where the place is.
@@ -568,7 +568,7 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | No sound at all | The volume is at 0 | Raise it on RADIO |
 | No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: RADIO, Volume, PUSH |
 | HOLD does nothing | You are on a top-level view, and HOLD never changes the tab | Move the mode selector |
-| WHEEL does nothing | You are on the first or the last sub-tab, and the wheel never changes the tab | Move the mode selector |
+| WHEEL does nothing and the low tone plays | The tab has one page, and the wheel never changes the tab | Move the mode selector |
 | A fast turn stops acting | One of its detents opened or closed a view | Turn again |
 | Holding the push does not repeat | No control repeats. A held push is one long push. | Push again for each step |
 | The tab does not change on a board | This Pip-OS reads only the list knob and its push on a board. The mode selector comes from the serial console only. | Type `1` to `5` on the serial console |
