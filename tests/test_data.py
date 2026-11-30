@@ -283,7 +283,7 @@ def test_data_settings(board, kernel_image, card, tmp_path, need_mtools):
         quiet(vm, SETTINGS)
         assert count(vm, AUDIO_LINE) == 0, vm.serial
         # The push opens the audio page, the long push closes it.
-        assert key(vm, controls.select, AUDIO_LINE).startswith("open radio="), vm.serial
+        assert key(vm, controls.select, AUDIO_LINE).startswith("open volume="), vm.serial
         assert key(vm, controls.back, AUDIO_LINE) == "closed", vm.serial
         # Forward from SETTINGS is NOTES, back from NOTES is SETTINGS.
         assert key(vm, controls.page_next, NOTES) == ("0", "0", "4")

@@ -222,7 +222,9 @@ def sweep_session(vm):
              lambda: [a for a in audio_lines(vm.serial, at)
                       if a[1] == "tone" and int(a[2]["hz"]) not in UI_HZ])
     time.sleep(TUNE_AFTER_S)
-    open_page(vm, dict(zip(KINDS, LEVEL_SETS["sweep"])))
+    open_page(vm, dict(zip(KINDS, LEVEL_SETS["sweep"]), volume=MASTER))
+    # Volume is the first row, Radio tunes the second.
+    audio_key(vm, controls.down, "row=radio")
     audio_key(vm, controls.select, "adjust radio")
     for i, n in enumerate(SWEEP_STEPS):
         audio_key(vm, controls.less if i < 20 else controls.more, f"radio={n}")

@@ -1,4 +1,5 @@
-"""The audio page of DATA's SETTINGS in QEMU: the four levels, their gains, the store.
+"""The audio page of DATA's SETTINGS in QEMU: the master, the four levels, their gains,
+UI sounds, the store.
 
 A push on the Audio row of SETTINGS opens the page. Each event it takes
 logs one "deitrix: audio ..." line before the redraw, so key() reads
@@ -39,8 +40,10 @@ AUDIO = re.compile(r"^@RC stage=pipos ev=audio op=(\w+)", re.M)
 SET_PATH = "::PIPBOY/PIPOS.SET"
 SET_OK = re.compile(r"^deitrix: save PIPOS\.SET ok\r?$", re.M)
 SAVE_OK = re.compile(r"^deitrix: save DEITRIX\.SAV ok\r?$", re.M)
+MASTER = re.compile(r"ev=control what=master value=(\d+)\b")
+LOAD_LINE = re.compile(r"^deitrix: load DEITRIX\.SAV ok tab=\d+ volume=(\d+) ", re.M)
 # The rows by their keys, in order.
-ROWS = ["radio", "sfx", "recordings", "games"]
+ROWS = ["volume", "radio", "sfx", "recordings", "games", "sound"]
 # The time a test waits for a line that must not come.
 QUIET_S = 1.5
 
@@ -57,12 +60,12 @@ def fields(master, level):
 
 
 def open_line(levels):
-    return (f"open radio={levels['radio']} sfx={levels['sfx']} "
+    return (f"open volume={levels['volume']} radio={levels['radio']} sfx={levels['sfx']} "
             f"recordings={levels['recordings']} games={levels['games']}")
 
 
-def key(vm, verb, want):
-    """Taps a key and waits for the page's next line, which must be `want`."""
+def next_line(vm, verb):
+    """Taps a key and returns the page's next line."""
     name = verb.__name__
     before = len(KEY_LINE.findall(vm.serial))
     verb(vm)
@@ -70,8 +73,13 @@ def key(vm, verb, want):
     while len(KEY_LINE.findall(vm.serial)) <= before:
         assert time.monotonic() < deadline, f"no audio line after {name}\n{vm.serial}"
         time.sleep(0.05)
-    got = KEY_LINE.findall(vm.serial)[before]
-    assert got == want, f"{name}: {got!r} != {want!r}\n{vm.serial}"
+    return KEY_LINE.findall(vm.serial)[before]
+
+
+def key(vm, verb, want):
+    """Taps a key and waits for the page's next line, which must be `want`."""
+    got = next_line(vm, verb)
+    assert got == want, f"{verb.__name__}: {got!r} != {want!r}\n{vm.serial}"
 
 
 def open_page(vm, levels):
@@ -79,6 +87,16 @@ def open_page(vm, levels):
     to_data(vm)
     line_key(vm, controls.page_prev, SETTINGS)
     key(vm, controls.select, open_line(levels))
+
+
+def to_sound_row(vm):
+    """From another tab to DATA, back to SETTINGS, the push, then down to
+    the last row, UI sounds."""
+    to_data(vm)
+    line_key(vm, controls.page_prev, SETTINGS)
+    got = next_line(vm, controls.select)
+    assert got.startswith("open volume="), got
+    row_walk(vm, 0, len(ROWS) - 1)
 
 
 def row_walk(vm, start, end):
@@ -105,20 +123,24 @@ def test_audio_page_and_keys(board, kernel_image, card, tmp_path, need_mtools):
         open_page(vm, LEVELS)
         golden(settled(vm, tmp_path), "data_audio")
         # A step on Radio tunes: its tone carries the new radio gain.
+        row_walk(vm, 0, 1)
         key(vm, controls.select, "adjust radio")
         key(vm, controls.more, "radio=45")
         at = vm.serial.rindex("deitrix: audio radio=45")
         tone = tone_of(vm, at, MOVE_HZ)
         assert (tone[1], tone[3]) == fields(master, 45), tone
         key(vm, controls.select, "done radio")
-        # Walk to Games. A turn on past the last row plays the deny tone:
-        # once it is in the trace, the next move tone is the step's.
-        row_walk(vm, 0, 3)
+        # Walk to the last row. A turn on past it plays the deny tone, and
+        # one back to Games the move tone: once both are in the trace, the
+        # next move tone is the step's.
+        row_walk(vm, 1, 5)
         mark = len(vm.serial)
-        key(vm, controls.down, "end row=games")
-        deny = vm.serial.index("deitrix: audio end row=games", mark)
+        key(vm, controls.down, "end row=sound")
+        deny = vm.serial.index("deitrix: audio end row=sound", mark)
         tone_of(vm, deny, DENY_HZ)
-        after = max(m.end() for m in TONE.finditer(vm.serial) if m[1] == str(DENY_HZ))
+        key(vm, controls.up, "row=games")
+        tone_of(vm, vm.serial.index("deitrix: audio row=games", deny), MOVE_HZ)
+        after = max(m.end() for m in TONE.finditer(vm.serial) if m[1] == str(MOVE_HZ))
         key(vm, controls.select, "adjust games")
         key(vm, controls.more, "games=35")
         tone = tone_of(vm, after, MOVE_HZ)
@@ -159,13 +181,13 @@ def test_station_follows_its_level(board, kernel_image, card, tmp_path, need_mto
         start = vm.serial.rindex("deitrix: radio station=4")
         wait_for(lambda: "op=pcm_next" in vm.serial[start:], "no op=pcm_next", vm)
         open_page(vm, LEVELS)
-        row_walk(vm, 0, 2)
+        row_walk(vm, 0, 3)
         key(vm, controls.select, "adjust recordings")
         key(vm, controls.more, "recordings=55")
         at = vm.serial.rindex("deitrix: audio recordings=55")
         got = wait_for(lambda: GAIN.findall(vm.serial, at), "no op=gain", vm)
         key(vm, controls.select, "done recordings")
-        row_walk(vm, 2, 0)
+        row_walk(vm, 3, 1)
         key(vm, controls.select, "adjust radio")
         key(vm, controls.more, "radio=45")
         mid = vm.serial.rindex("deitrix: audio radio=45")
@@ -191,10 +213,11 @@ def test_levels_survive_a_reboot(board, kernel_image, card, tmp_path, need_mtool
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         open_page(vm, LEVELS)
+        row_walk(vm, 0, 1)
         key(vm, controls.select, "adjust radio")
         key(vm, controls.more, "radio=45")
         key(vm, controls.select, "done radio")
-        row_walk(vm, 0, 2)
+        row_walk(vm, 1, 3)
         key(vm, controls.select, "adjust recordings")
         key(vm, controls.more, "recordings=55")
         key(vm, controls.select, "done recordings")
@@ -236,4 +259,68 @@ def test_nothing_stores_by_itself(board, kernel_image, card, need_mtools):
         wait_ready(vm)
         time.sleep(3)
         assert "deitrix: save PIPOS.SET" not in vm.serial, vm.serial
+        no_exception(vm)
+
+
+def test_volume_row_sets_and_stores(board, kernel_image, card, tmp_path, need_mtools):
+    """A step of the master reaches Pip-OS at once and both saves later.
+    The next boot starts at it."""
+    set_levels(card, tmp_path, LEVELS)
+    stored = dict(LEVELS, volume=75)
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        open_page(vm, LEVELS)
+        key(vm, controls.select, "adjust volume")
+        key(vm, controls.less, "volume=75")
+        at = vm.serial.rindex("deitrix: audio volume=75")
+        tone = tone_of(vm, at, MOVE_HZ)
+        assert tone[1] == "75", tone
+        key(vm, controls.select, "done volume")
+        deadline = time.monotonic() + 20
+        while not (SET_OK.search(vm.serial, at) and SAVE_OK.search(vm.serial, at)):
+            assert time.monotonic() < deadline, vm.serial[at:]
+            time.sleep(0.1)
+        no_exception(vm)
+    text = subprocess.run(["mtype", "-i", card_target(card), SET_PATH], check=True,
+                          env=minimal_env(MTOOLS_SKIP_CHECK="1"),
+                          capture_output=True).stdout
+    assert text == (b"[audio]\nvolume = 75\nradio = 40\nsfx = 100\n"
+                    b"recordings = 50\ngames = 30\n"), text
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        assert wait_for(lambda: LOAD_LINE.findall(vm.serial), "no load line", vm) == ["75"]
+        # The save brings the boot back to DATA.
+        assert "deitrix: start tab=DATA " in vm.serial, vm.serial
+        line_key(vm, controls.page_prev, SETTINGS)
+        key(vm, controls.select, open_line(stored))
+        no_exception(vm)
+
+
+def test_volume_row_follows_the_wheel(board, kernel_image, card, tmp_path, need_mtools):
+    """Pip-OS moves the master on a turn of the volume wheel. The ROM
+    logs nothing for it, and the next step starts from the new level."""
+    set_levels(card, tmp_path, LEVELS)
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        open_page(vm, LEVELS)
+        mark = len(vm.serial)
+        controls.raw_volume(vm, -2)
+        wait_for(lambda: "70" in MASTER.findall(vm.serial, mark), "no master line", vm)
+        turned = MASTER.search(vm.serial, mark).end()
+        time.sleep(QUIET_S)
+        assert "deitrix:" not in vm.serial[turned:], vm.serial[turned:]
+        key(vm, controls.select, "adjust volume")
+        key(vm, controls.more, "volume=75")
+        no_exception(vm)
+
+
+def test_ui_sounds_row(board, kernel_image, card, need_mtools):
+    """The stock card: a push steps UI sounds, a turn moves the row."""
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        to_sound_row(vm)
+        key(vm, controls.select, "sound=0")
+        key(vm, controls.select, "sound=1")
+        key(vm, controls.up, "row=games")
+        key(vm, controls.down, "row=sound")
         no_exception(vm)

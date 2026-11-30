@@ -1,7 +1,6 @@
 /*
  * SETTINGS, the fourth sub-tab of DATA: a list with one row, Audio. A
- * push on it opens the audio page, data_audio.c. On a kernel with no
- * level calls the row is dim and the push does nothing.
+ * push on it opens the audio page, data_audio.c, on every kernel.
  */
 #include "screens/data_view.h"
 
@@ -24,7 +23,7 @@ static void audio_row(void *user, int i, dx_row_t *out)
     (void)i;
     out->label = "Audio";
     out->value = NULL;
-    out->flags = dx_data_audio_there() ? 0u : DX_ROW_DISABLED;
+    out->flags = 0u;
 }
 
 static void setup(void)
@@ -91,5 +90,5 @@ const char *dx_data_settings_hint(void)
     if (dx_data_audio_is_open()) {
         return dx_data_audio_hint();
     }
-    return dx_data_audio_there() ? "PUSH: open" : DX_HINT_PAGE;
+    return "PUSH: open";
 }

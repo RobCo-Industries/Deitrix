@@ -4,8 +4,8 @@ QEMU has no sound device, so the test reads the audio trace. A table
 plays as one "op=pcm rate=37500" line with the length and CRC-32 that
 src/services/sfx_table.h gives. Full needs ABI 1.5 and an output that
 rests at its midpoint: Pip-OS sets PIP_HW_AUDIO_MID only with [audio]
-system_sound on. Without it the RADIO row offers only Off and On, and a
-saved Full plays the tones.
+system_sound on. Without it the UI sounds row of DATA's audio page
+offers only Off and On, and a saved Full plays the tones.
 """
 
 import re
@@ -16,12 +16,11 @@ from pipos_testing import TIMEOUT, no_exception
 import controls
 from test_deitrix import boot_rom, wait_ready, wait_tabs
 from test_model import wait_line
-from test_radio_tab import ROW_SOUND
+from test_data_audio import next_line, to_sound_row
 from test_weep import PCM, SETTLE_S, sound_on, write_settings
 
 TONE = serial_line(r"@RC stage=pipos ev=audio op=tone hz=(\d+).*?")
 INV = serial_line(r"deitrix: inv (.*?)")
-RADIO_KEY = re.compile(r"^deitrix: radio (?!shows |underrun|cannot play)(.*?)\r?\n", re.M)
 
 
 def header():
@@ -68,15 +67,6 @@ def inv_key(vm, verb, prefix):
     wait_for(vm, f"no inv line after {name}", lambda: len(INV.findall(vm.serial)) > before)
     got = INV.findall(vm.serial)[before]
     assert got.startswith(prefix), f"{name}: {got!r}\n{vm.serial}"
-
-
-def radio_key(vm, verb):
-    """Taps a key on RADIO and returns the tab's next line."""
-    name = verb.__name__
-    before = len(RADIO_KEY.findall(vm.serial))
-    verb(vm)
-    wait_for(vm, f"no radio line after {name}", lambda: len(RADIO_KEY.findall(vm.serial)) > before)
-    return RADIO_KEY.findall(vm.serial)[before]
 
 
 def sounds_after(vm, at):
@@ -194,19 +184,12 @@ def test_on_keeps_the_tones(board, kernel_image, card, tmp_path, need_mtools):
         no_exception(vm)
 
 
-def to_sound_row(vm):
-    controls.to_tab(vm, "RADIO")
-    assert wait_tabs(vm, 1)[-1] == "RADIO", vm.serial
-    for row in range(1, ROW_SOUND + 1):
-        assert radio_key(vm, controls.down) == f"row={row}", vm.serial
-
-
 def test_row_offers_full_with_the_sound_on(board, kernel_image, card, tmp_path, need_mtools):
     sound_on(card, tmp_path)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         to_sound_row(vm)
-        assert [radio_key(vm, controls.select) for _ in range(4)] == \
+        assert [next_line(vm, controls.select) for _ in range(4)] == \
             ["sound=2", "sound=3", "sound=0", "sound=1"], vm.serial
         no_exception(vm)
 
@@ -225,10 +208,8 @@ def test_no_full_with_the_sound_off(board, kernel_image, card, tmp_path, need_mt
         # The row toggles Off and On only.
         inv_key(vm, controls.back, "back")
         controls.to_tab(vm, "STAT")
-        controls.to_tab(vm, "RADIO")
-        assert wait_tabs(vm, 3)[-1] == "RADIO", vm.serial
-        for row in range(1, ROW_SOUND + 1):
-            assert radio_key(vm, controls.down) == f"row={row}", vm.serial
-        assert [radio_key(vm, controls.select) for _ in range(3)] == \
+        assert wait_tabs(vm, 2)[-1] == "STAT", vm.serial
+        to_sound_row(vm)
+        assert [next_line(vm, controls.select) for _ in range(3)] == \
             ["sound=0", "sound=1", "sound=0"], vm.serial
         no_exception(vm)

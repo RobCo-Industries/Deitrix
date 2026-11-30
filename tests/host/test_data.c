@@ -386,13 +386,14 @@ TEST(settings_list)
     CHECK(dx_data_audio_is_open());
     CHECK(!dx_data_audio_adjusting());
     CHECK_INT(app.tab, DATA_TAB);
-    /* No level calls: the row is dim and the push does nothing. */
+    /* No level calls: the row is the same and the push opens the page. */
     boot_settings(0);
-    CHECK_STR(hint(), "WHEEL: page");
+    CHECK_STR(hint(), "PUSH: open");
     draw_body();
-    CHECK(strstr(fake.draws, "rect 0 48 320 16 dim fill\ntext 12 48 \"Audio\" bg dim s1\n") != NULL);
+    CHECK(strstr(fake.draws, "rect 0 48 320 16 fg fill\ntext 12 48 \"Audio\" bg fg s1\n") != NULL);
+    CHECK(strstr(fake.draws, " dim fill") == NULL);
     key(DX_UI_SELECT);
-    CHECK(!dx_data_audio_is_open());
+    CHECK(dx_data_audio_is_open());
     CHECK_INT(fake.level_calls, 0);
 }
 

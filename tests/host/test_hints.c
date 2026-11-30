@@ -44,6 +44,7 @@ static const char *const table[] = {
     "TURN: move  PUSH: sound on/off",
     "TURN: move  PUSH: adjust  HOLD: back",
     "TURN: level  PUSH: done",
+    "TURN: move  PUSH: change  HOLD: back",
     DX_FRAME_HINT,
 };
 #define TABLE_N ((int)(sizeof(table) / sizeof(table[0])))
@@ -208,12 +209,14 @@ static int radio_on_air(void)
     return ok;
 }
 
-/* On a Pip-OS of ABI 1.6 DATA's SETTINGS opens the audio page. The
- * walks run on the default fake, with no level calls: this sees the
- * SETTINGS hint and both hints of the page. */
+/* On a Pip-OS of ABI 1.6 DATA's SETTINGS opens the audio page with six
+ * rows. This sees the SETTINGS hint, the hints of a level row, of
+ * adjusting it, and of the UI sounds row, the last one. */
 static int data_audio(void)
 {
-    static const int keys_in[] = { DX_UI_PAGE_PREV, DX_UI_SELECT, DX_UI_SELECT };
+    static const int keys_in[] = { DX_UI_PAGE_PREV, DX_UI_SELECT, DX_UI_SELECT, DX_UI_SELECT,
+                                   DX_UI_DOWN,      DX_UI_DOWN,   DX_UI_DOWN,   DX_UI_DOWN,
+                                   DX_UI_DOWN };
     dx_app_t app;
     int i, ok = 1;
 
@@ -233,8 +236,13 @@ static int data_audio(void)
         dx_app_route(&app, &ev);
         dx_app_step(&app);
         ok = ok && check_hint(&app);
+        if (i == 2) {
+            ok = ok && dx_data_audio_adjusting();
+        }
     }
-    ok = ok && dx_data_audio_adjusting();
+    ok = ok && dx_data_audio_is_open() && !dx_data_audio_adjusting();
+    ok = ok && strcmp(app.screens[app.tab]->hint(app.screens[app.tab]->st),
+                      "TURN: move  PUSH: change  HOLD: back") == 0;
     reset_screens();
     return ok;
 }
@@ -302,10 +310,8 @@ TEST(every_hint_follows_the_style)
     fake_add_text("/PIPBOY/DATA/NOTES/A.TXT", "Alpha\nShort.\n");
     CHECK(walk(3u, 4000));
     CHECK_STR(unknown, "");
-    /* The walks saw the Volume row's hint, and no hint of the audio page:
-     * the default fake has no level calls. */
+    /* The walks saw RADIO's Volume row hint. */
     CHECK(seen[15]);
-    CHECK(!seen[17] && !seen[18]);
     CHECK(data_audio());
     CHECK_STR(unknown, "");
     CHECK(clock_minute());

@@ -51,29 +51,32 @@ void dx_data_settings_draw(const dx_ctx_t *ctx, dx_rect_t r);
 const char *dx_data_settings_hint(void);
 
 /*
- * The audio page: one gauge for each kind of sound, from ABI 1.6. Pip-OS
- * holds the levels: the page reads them when it opens, and each step
- * sets one at once. A push on a row starts adjusting it; the list knob
- * then steps its level.
+ * The audio page: the master volume, one gauge for each kind of sound
+ * from ABI 1.6, and UI sounds. Pip-OS holds the levels and the master:
+ * the page reads the levels when it opens and the master for each frame
+ * and step, and each step sets one at once. A push on a gauge row starts
+ * adjusting it; the list knob then steps its level. A push on UI sounds
+ * steps that setting.
  */
 /* A step moves to the next multiple of this. */
 #define DX_DATA_LEVEL_STEP 5
 /* The page, from the top of the area under the sub-tabs. */
 #define DX_DATA_AUDIO_TITLE_DY 4   /* "AUDIO", as an open note's title */
 #define DX_DATA_AUDIO_RULE_DY  22  /* a faint rule under it */
-#define DX_DATA_AUDIO_ROWS_DY  28  /* four gauges, one row each */
-#define DX_DATA_AUDIO_ROWS     4
-#define DX_DATA_AUDIO_NOTE_DY  100 /* the selected row's line, 8 px under the rows */
+#define DX_DATA_AUDIO_ROWS_DY  28  /* six rows, one under the other */
+#define DX_DATA_AUDIO_ROWS     6   /* Volume, the four levels, UI sounds */
+#define DX_DATA_AUDIO_LEVELS   4
+#define DX_DATA_AUDIO_NOTE_DY  132 /* the selected row's line, 8 px under the rows */
 
-/* 1 when the kernel has the level calls, else 0. */
+/* 1 when the kernel has the level calls, else 0. Without them the page
+ * shows Volume and UI sounds only. */
 int dx_data_audio_there(void);
 /* 1 while the page is open. */
 int dx_data_audio_is_open(void);
 /* 1 while a row is being adjusted. */
 int dx_data_audio_adjusting(void);
-/* Reads the four levels and opens the page on its first row. Returns
- * DX_UI_IGNORED and stays closed when the calls are not there or a read
- * fails. */
+/* Reads the four levels and opens the page on Volume. Opens with Volume
+ * and UI sounds only when the calls are not there or a read fails. */
 unsigned dx_data_audio_open(void);
 /* Closes the page and ends adjusting. Logs nothing. */
 void dx_data_audio_close(void);
