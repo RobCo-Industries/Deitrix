@@ -49,9 +49,9 @@ The screen is 320 by 240 pixels. Pip-OS doubles it on a 640 by 480 display.
 | Clock | Top right | The time as `HH:MM` in UTC, or `--:--` when the device has no time. See [The clock](#the-clock). |
 | Sub-tabs | Under the tab bar | The pages of the tab. The active one is bright and underlined. RADIO has none. |
 | Body | Middle | The page. A status row at the bottom of the body shows a summary or a result on some pages. |
-| Footer | Bottom row | The keys that do something on this view, such as `UP/DOWN: move  SELECT: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
+| Footer | Bottom row | The controls that do something on this view, such as `TURN: move  PUSH: open`. For 3 seconds after a tape slot change, a notice instead. See [The tape slot](#the-tape-slot). |
 
-The footer still names the controls by their old key names. `UP/DOWN` is a turn of the list knob, `LEFT/RIGHT` a turn of the submenu wheel, `SELECT` a push of the list knob and `BACK` a long push. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `LEFT/RIGHT: page`.
+The footer names the controls of the device. `TURN` is a turn of the list knob, `WHEEL` a turn of the submenu wheel, `PUSH` a push of the list knob and `HOLD` a long push. `TUNER` names the radio tuner, but no footer shows it: the tuner does nothing in Deitrix. The mode selector changes the tab on every view, so a footer never names it, except one: a view with no control of its own shows `MODE: change tab`. A view whose only control moves between sub-tabs shows `WHEEL: page`.
 
 ### The unsaved mark
 
@@ -72,16 +72,16 @@ The device has a mode selector with five positions, a list knob that you turn an
 | Control | What it does | Name on screen |
 |---|---|---|
 | Mode selector | Shows the tab at its position: STAT, INV, DATA, MAP or RADIO. It is the only way to another tab. | None |
-| List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `UP/DOWN` |
-| List knob, a push | Opens, starts, marks or confirms | `SELECT` |
-| List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `BACK` |
-| Submenu wheel | Moves to the previous or the next sub-tab. At the first or the last one it does nothing, with no tone. Inside a nested view a turn back goes back one level. | `LEFT/RIGHT` |
+| List knob, a turn | Moves the selection, scrolls a text or changes a value. One step per detent. | `TURN` |
+| List knob, a push | Opens, starts, marks or confirms | `PUSH` |
+| List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
+| Submenu wheel | Moves to the previous or the next sub-tab. At the first or the last one it does nothing, with no tone. Inside a nested view a turn back goes back one level. | `WHEEL` |
 | Radio tuner | Nothing yet in Deitrix. Culvert uses it. | None |
 | Volume wheel, flashlight button, power button | Nothing. Pip-OS sends nothing for them yet. | None |
 
 A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter. A turn back of the submenu wheel goes back from it like a long push. A turn forward does nothing there.
 
-The rest of this manual names each control by the word the screen shows: UP and DOWN for the list knob's turn, LEFT and RIGHT for the submenu wheel, SELECT for the push and BACK for the long push.
+The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
 On a real board, this Pip-OS reads only the list knob and its push. The submenu wheel, the tuner and the mode selector come from the serial console only, so on a board the tab changes only from the console.
 
@@ -106,13 +106,13 @@ With UI sounds on `Full`, these actions play a sound of their own in place of th
 | The mode selector changes the tab | `mode` |
 | A sub-tab changes, an INV category included | `tab` |
 | A list row moves | `scroll` |
-| SELECT | `select` |
-| BACK | `highlight` |
-| SELECT starts a station or stops one | `tuner` |
-| SELECT starts a holotape | `tape_start`, before the tape starts |
+| PUSH | `select` |
+| HOLD | `highlight` |
+| PUSH starts a station or stops one | `tuner` |
+| PUSH starts a holotape | `tape_start`, before the tape starts |
 | A holotape ends and returns to Deitrix | `tape_stop` |
 
-When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after SELECT. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO offers only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
+When one control does two of these, the first row of the table wins, except that a station or a holotape plays its own sound and not `select`. A station starts once the `tuner` sound ends. A holotape starts once `tape_start` ends, half a second at most after PUSH. A control that does nothing keeps its low tone. A count change, a volume step, a text scroll and a new map place keep the move tone. `Full` needs `system_sound = yes` in `PIPOS.CFG`. Without it RADIO offers only `On` and `Off`, and a saved `Full` shows `On` and plays the tones.
 
 ### The hum
 
@@ -129,10 +129,10 @@ Type the keys in the terminal that runs `make run`. They are the development key
 | Key | Control |
 |---|---|
 | `1` to `5` | The mode selector: STAT, INV, DATA, MAP or RADIO |
-| Up, Down | A turn of the list knob: UP, DOWN |
-| Enter | A push of the list knob: SELECT |
-| Backspace, or Escape alone | A long push: BACK, after the hold time |
-| Left, Right | A turn of the submenu wheel: LEFT, RIGHT |
+| Up, Down | A turn of the list knob: TURN |
+| Enter | A push of the list knob: PUSH |
+| Backspace, or Escape alone | A long push: HOLD, after the hold time |
+| Left, Right | A turn of the submenu wheel: WHEEL |
 | `[`, `]` | A turn of the tuner |
 | `-`, `=`, `l`, `p` | The volume wheel, the flashlight and the power button. Pip-OS sends nothing for them yet. |
 
@@ -164,8 +164,8 @@ Under these rows ABOUT shows up to 3 lines of text from the profile. A value Pip
 
 | Sub-tab | Key | What it does |
 |---|---|---|
-| ATTRS, with 2 or more attributes | UP, DOWN | Move through the list |
-| Any | LEFT, RIGHT | Change the sub-tab. Left of STATUS or right of ABOUT, nothing happens. |
+| ATTRS, with 2 or more attributes | TURN | Move through the list |
+| Any | WHEEL | Change the sub-tab. Left of STATUS or right of ABOUT, nothing happens. |
 
 Other controls play the low tone.
 
@@ -185,9 +185,9 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Move the selection |
-| LEFT, RIGHT | Change the category. Past the first or the last, nothing happens. |
-| SELECT | Opens the item |
+| TURN | Move the selection |
+| WHEEL | Change the category. Past the first or the last, nothing happens. |
+| PUSH | Opens the item |
 
 **The detail** shows the item's name, its Count, its Weight when it has one, its Category and whether it is Marked. Under them it shows the item's note.
 
@@ -195,9 +195,9 @@ INV lists what you carry. Each category has a sub-tab, such as TOOLS, FOOD, GARD
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Add or take one from the count, from 0 to 999. A fast turn counts fast. |
-| SELECT | Marks or unmarks the item |
-| BACK, LEFT | Back to the list, on the same row |
+| TURN | Add or take one from the count, from 0 to 999. A fast turn counts fast. |
+| PUSH | Marks or unmarks the item |
+| HOLD, or a turn back of WHEEL | Back to the list, on the same row |
 
 Counts and marks are saved on the card. See [Saving](#saving). Leaving the tab closes the detail. INV remembers the category and the row until power-off.
 
@@ -218,8 +218,8 @@ NOTES lists the notes on the card by title, in file name order. Ten rows fit.
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Move the selection |
-| SELECT | Opens the note |
+| TURN | Move the selection |
+| PUSH | Opens the note |
 
 An open note shows its title, a rule, then its text. A very long note ends with `[text cut]`.
 
@@ -227,8 +227,8 @@ An open note shows its title, a rule, then its text. A very long note ends with 
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Scroll the text one line, when it is longer than the screen |
-| BACK, LEFT | Back to the list, on the same note |
+| TURN | Scroll the text one line, when it is longer than the screen |
+| HOLD, or a turn back of WHEEL | Back to the list, on the same note |
 
 | Message | Meaning |
 |---|---|
@@ -244,20 +244,20 @@ A holotape is a program on the card, in `/PIPBOY/HOLO/`, with the extension `.HT
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Move the selection |
-| SELECT | Runs the tape |
+| TURN | Move the selection |
+| PUSH | Runs the tape |
 
 A tape takes the whole screen while it runs. When it ends, Deitrix comes back on TAPES.
 
-When you press SELECT, Deitrix does this:
+When you push the list knob, Deitrix does this:
 
 ```mermaid
 flowchart TD
-    A[SELECT on a tape] --> B{Data tape?}
+    A[PUSH on a tape] --> B{Data tape?}
     B -- yes --> C["Data tapes cannot be started."]
     B -- no --> D[Write every change not on the card yet]
-    D -- write failed --> E["Save failed. SELECT again runs it."]
-    E -- SELECT again --> F
+    D -- write failed --> E["Save failed. Push again runs it."]
+    E -- PUSH again --> F
     D -- written --> F[Stop the radio]
     F --> G[Run the tape]
     G --> H[Back on TAPES with a result line]
@@ -265,7 +265,7 @@ flowchart TD
 
 Deitrix writes your changes first, so a tape that crashes the device loses nothing. The radio stays off after the tape.
 
-When the write fails, the tape does not start, and the radio keeps playing. The line under the list says `Save failed. SELECT again runs it.`. Press SELECT again to run the tape anyway: your recent changes are then not on the card. Moving the selection or leaving TAPES cancels this second chance.
+When the write fails, the tape does not start, and the radio keeps playing. The line under the list says `Save failed. Push again runs it.`. Push again to run the tape anyway: your recent changes are then not on the card. Moving the selection or leaving TAPES cancels this second chance.
 
 After a tape, one line under the list says how it ended:
 
@@ -319,21 +319,21 @@ Nobody has tried a slot on real hardware yet. The tests use a slot that Pip-OS f
 
 CLOCK shows the time as `HH:MM:SS` in large digits, then the date, the weekday and `The clock runs in UTC.`. It refreshes each second.
 
-Without a time it shows `--:--:--` and `No clock. SELECT sets the time.`.
+Without a time it shows `--:--:--` and `No clock. Push to set the time.`.
 
 ![CLOCK without a time](../tests/golden/data_clock_none.png)
 
-SELECT opens the setter. It shows `Set the time, in UTC` and the fields year, month, day, hour and minute in one row. The active field is inverse, with its name under it.
+PUSH opens the setter. It shows `Set the time, in UTC` and the fields year, month, day, hour and minute in one row. The active field is inverse, with its name under it.
 
 ![The clock setter](../tests/golden/data_setter.png)
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Change the active field. Each field wraps at its ends. A fast turn changes it fast. |
-| RIGHT | Next field |
-| LEFT | Previous field. On the year, LEFT cancels. A fast turn back stops at the year. |
-| SELECT | Stores the time, with 0 seconds |
-| BACK | Cancels |
+| TURN | Change the active field. Each field wraps at its ends. A fast turn changes it fast. |
+| WHEEL, a turn forward | Next field |
+| WHEEL, a turn back | Previous field. On the year, a turn back cancels. A fast turn back stops at the year. |
+| PUSH | Stores the time, with 0 seconds |
+| HOLD | Cancels |
 
 The year runs from 2000 to 2099. The setter starts from the current time, or from 2026-01-01 00:00 when there is none.
 
@@ -419,15 +419,15 @@ The map shows its lines in dim and each place as a small square. The selected pl
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Select the previous or next place, when the map has two or more. The order wraps. |
-| LEFT, RIGHT | Change the map. Past the first or the last, they change the tab. |
-| SELECT | Opens the place |
+| TURN | Select the previous or next place, when the map has two or more. The order wraps. |
+| WHEEL | Change the map. Past the first or the last, they change the tab. |
+| PUSH | Opens the place |
 
 The place's detail shows its name, then Kind, Position, Map and Place, such as `2 of 7`. A small copy of the whole map under them shows where the place is.
 
 ![A place's detail](../tests/golden/map_detail.png)
 
-BACK or LEFT returns to the map with the same place selected.
+HOLD or a turn back of WHEEL returns to the map with the same place selected.
 
 | Message | Meaning |
 |---|---|
@@ -446,16 +446,16 @@ RADIO plays music. It lists the stations, says what plays and holds two settings
 | Now playing | `Playing` and the station's name, then `tune` or `recording`. When nothing plays, `Radio off.`. |
 | Settings | `Volume` with a bar and the level from 0 to 100, and `UI sounds` with `Off`, `On`, `Full` or `Full + hum` |
 
-UP and DOWN move one cursor through the stations, then Volume, then UI sounds. The selected row is inverse, the Volume bar too.
+TURN moves one cursor through the stations, then Volume, then UI sounds. The selected row is inverse, the Volume bar too.
 
 ![RADIO with Volume selected](../tests/golden/radio_volume.png)
 
 | Row | Key | What it does |
 |---|---|---|
-| A station | SELECT | Starts it. On the station that plays, stops it. |
-| Volume | LEFT, RIGHT | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
-| Volume | SELECT | Opens the [sound levels](#sound-levels). An older Pip-OS has none, and SELECT does nothing there. |
-| UI sounds | SELECT, LEFT, RIGHT | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
+| A station | PUSH | Starts it. On the station that plays, stops it. |
+| Volume | WHEEL | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
+| Volume | PUSH | Opens the [sound levels](#sound-levels). An older Pip-OS has none, and PUSH does nothing there. |
+| UI sounds | PUSH, WHEEL | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
 
 The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are saved on the card, and so are the sound levels.
 
@@ -466,7 +466,7 @@ The radio keeps playing on the other tabs. At power-on it does not start: the cu
 
 ### Sound levels
 
-The volume sets every sound. Four sound levels set each kind of sound under it. On the Volume row, SELECT opens them. SELECT again or BACK closes them. A turn back of the submenu wheel lowers a level here, it does not close them. A move of the mode selector changes the tab and closes them too. The values stay.
+The volume sets every sound. Four sound levels set each kind of sound under it. On the Volume row, PUSH opens them. PUSH again or HOLD closes them. A turn back of the submenu wheel lowers a level here, it does not close them. A move of the mode selector changes the tab and closes them too. The values stay.
 
 ![The sound levels](../tests/golden/radio_levels.png)
 
@@ -479,15 +479,15 @@ The volume sets every sound. Four sound levels set each kind of sound under it. 
 
 | Key | What it does |
 |---|---|
-| UP, DOWN | Move to another row. The line under the rows says what the row covers. |
-| LEFT, RIGHT | The level down or up to the next step of 5, from 0 to 100, one step per detent. At 0 or 100 the low tone plays. |
-| SELECT, BACK | Close the levels |
+| TURN | Move to another row. The line under the rows says what the row covers. |
+| WHEEL | The level down or up to the next step of 5, from 0 to 100, one step per detent. At 0 or 100 the low tone plays. |
+| PUSH, HOLD | Close the levels |
 
 A step applies at once, to the sound that plays too. With UI sounds on and the radio off, the step plays a short tone at the new level, so you hear it. A level is steeper than the volume: 50 gives about a quarter of the sound, not a half. A tune on a device with the system sound off follows a change at its next note.
 
 A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
 
-Pip-OS keeps the levels. Deitrix asks it to store them on the card with the volume, as for a save. An older Pip-OS has no sound levels: SELECT on the Volume row does nothing and only the volume works.
+Pip-OS keeps the levels. Deitrix asks it to store them on the card with the volume, as for a save. An older Pip-OS has no sound levels: PUSH on the Volume row does nothing and only the volume works.
 
 ## Saving
 
@@ -502,7 +502,7 @@ On a Pip-OS with sound levels, Pip-OS also writes `/PIPBOY/PIPOS.SET` when Deitr
 
 You never save by hand. Deitrix writes a file 2 seconds after the last change, and at most 10 seconds after the first one. It writes only when a value changed. Before a holotape runs, it writes at once.
 
-When the card cannot be written, Deitrix tries again 5 seconds later, up to 3 times, then waits for the next change. This holds for `PIPOS.SET` too, on a missing, locked or full card. Your changes stay on screen and in force but are not on the card, and the header shows the [unsaved mark](#the-unsaved-mark). They are lost at power-off. On TAPES, starting a tape then shows `Save failed. SELECT again runs it.`.
+When the card cannot be written, Deitrix tries again 5 seconds later, up to 3 times, then waits for the next change. This holds for `PIPOS.SET` too, on a missing, locked or full card. Your changes stay on screen and in force but are not on the card, and the header shows the [unsaved mark](#the-unsaved-mark). They are lost at power-off. On TAPES, starting a tape then shows `Save failed. Push again runs it.`.
 
 Pip-OS writes each save through two work files with the same name, one that starts with `~` and one that starts with `#`, such as `~INV.SAV` and `#INV.SAV`. After an interrupted save, it uses them to finish the save or bring back the old one. In normal use, leave these files in place.
 
@@ -556,7 +556,7 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `No notes on the card.` | No `.TXT` files in `/PIPBOY/DATA/NOTES/` | Add notes there with 8.3 names |
 | `The notes were not read.` or `The note could not be read.` | The folder or the file could not be read | Read the reason on the second line. Check the card on a computer. |
 | `No holotapes on the card.` | No `.HTP` file in `/PIPBOY/HOLO/` | Put the tapes there with 8.3 names. `make bootdir` puts Culvert there. |
-| `Save failed. SELECT again runs it.` | The card cannot be written | Check the card. SELECT again runs the tape without the save. |
+| `Save failed. Push again runs it.` | The card cannot be written | Check the card. A second push runs the tape without the save. |
 | `Tape was stopped by the system.` | The tape crashed | Report it to the tape's author |
 | `Not a holotape.` | The file is damaged or not a holotape | Copy the tape again |
 | `Data tapes cannot be started.` | The tape holds data only | Nothing to do: it is not a program |
@@ -566,9 +566,9 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | A dim station, or `Station has nothing to play.` | The station's file is missing or broken | Put the file named on the second line in `/PIPBOY/DATA/RADIO/` |
 | No key tones | The radio plays, or UI sounds are off | Stop the radio, or turn UI sounds on, on RADIO |
 | No sound at all | The volume is at 0 | Raise it on RADIO |
-| No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: RADIO, Volume, SELECT |
-| BACK does nothing | You are on a top-level view, and BACK never changes the tab | Move the mode selector |
-| LEFT or RIGHT does nothing | You are on the first or the last sub-tab, and the wheel never changes the tab | Move the mode selector |
+| No sound of one kind, such as the radio | Its sound level is at 0 | Raise it in the sound levels: RADIO, Volume, PUSH |
+| HOLD does nothing | You are on a top-level view, and HOLD never changes the tab | Move the mode selector |
+| WHEEL does nothing | You are on the first or the last sub-tab, and the wheel never changes the tab | Move the mode selector |
 | A fast turn stops acting | One of its detents opened or closed a view | Turn again |
 | Holding the push does not repeat | No control repeats. A held push is one long push. | Push again for each step |
 | The tab does not change on a board | This Pip-OS reads only the list knob and its push on a board. The mode selector comes from the serial console only. | Type `1` to `5` on the serial console |

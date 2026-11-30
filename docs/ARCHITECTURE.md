@@ -124,43 +124,44 @@ A tab change calls `leave` on the old screen and `enter` on the new one, then re
 
 ### Footer hints
 
-The footer names the keys that do something in the current state. Every hint follows one style, set in `ui/frame.h`:
+The footer names the controls that do something in the current state. Every hint follows one style, set in `ui/frame.h`:
 
-- Each group is `KEY: action`. The keys are `UP/DOWN`, `LEFT/RIGHT`, `SELECT`, `BACK` and `MODE`. They are the UI's names for the list knob's turn, the submenu wheel, the push, the long push and the mode selector.
+- Each group is `KEY: action`. The keys are `TURN`, `WHEEL`, `TUNER`, `PUSH`, `HOLD` and `MODE`. They name a turn of the list knob, the submenu wheel, the radio tuner, the push of the list knob, its long push and the mode selector.
 - Two spaces separate the groups.
-- Movement comes first, then SELECT, then BACK.
+- `TURN`, `WHEEL` and `TUNER` come first, then `PUSH`, then `HOLD`.
 - A hint has at most 38 characters, so it keeps one column free on each side.
-- No screen hint names the tab change. The header shows the tabs, and the mode selector always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no key of its own shows the shell's hint, `MODE: change tab`.
-- LEFT/RIGHT shows only where it does something other than paging, or where paging is the only thing to do. The sub-tab row shows the pages.
+- No screen hint names the tab change. The header shows the tabs, and the mode selector always changes them. A hint for every state would not fit with the tab words in 38 characters. A state with no control of its own shows the shell's hint, `MODE: change tab`.
+- `WHEEL` shows only where it does something other than paging, or where paging is the only thing to do. The sub-tab row shows the pages.
+- No hint names `TUNER`: the tuner sends no UI event.
 
 `tests/host/test_hints.c` walks every state on three cards and checks each hint against these rules and this table:
 
 | Tab | State | Hint |
 |---|---|---|
-| STAT | STATUS, ABOUT, ATTRS with at most 1 attribute | `LEFT/RIGHT: page` |
-| STAT | ATTRS with 2 or more attributes | `UP/DOWN: move` |
-| INV | List | `UP/DOWN: move  SELECT: open` |
-| INV | Empty category | `LEFT/RIGHT: page` |
-| INV | Detail | `UP/DOWN: +/-  SELECT: mark  BACK: list` |
+| STAT | STATUS, ABOUT, ATTRS with at most 1 attribute | `WHEEL: page` |
+| STAT | ATTRS with 2 or more attributes | `TURN: move` |
+| INV | List | `TURN: move  PUSH: open` |
+| INV | Empty category | `WHEEL: page` |
+| INV | Detail | `TURN: +/-  PUSH: mark  HOLD: list` |
 | INV | No items | `MODE: change tab` |
-| DATA | NOTES list | `UP/DOWN: move  SELECT: open` |
-| DATA | NOTES, TAPES without entries | `LEFT/RIGHT: page` |
-| DATA | Note open, longer than the screen | `UP/DOWN: scroll  BACK: list` |
-| DATA | Note open, short | `BACK: list` |
-| DATA | TAPES list, also with a result line such as "Tape ended, status 0." or "Save failed. SELECT again runs it." | `UP/DOWN: move  SELECT: run tape` |
-| DATA | CLOCK | `SELECT: set time` |
-| DATA | Setter | `UP/DOWN: set  SELECT: ok  BACK: cancel` |
-| MAP | Two or more places | `UP/DOWN: place  SELECT: open` |
-| MAP | One place | `SELECT: open` |
-| MAP | No place, two maps | `LEFT/RIGHT: page` |
+| DATA | NOTES list | `TURN: move  PUSH: open` |
+| DATA | NOTES, TAPES without entries | `WHEEL: page` |
+| DATA | Note open, longer than the screen | `TURN: scroll  HOLD: list` |
+| DATA | Note open, short | `HOLD: list` |
+| DATA | TAPES list, also with a result line such as "Tape ended, status 0." or "Save failed. Push again runs it." | `TURN: move  PUSH: run tape` |
+| DATA | CLOCK | `PUSH: set time` |
+| DATA | Setter | `TURN: set  PUSH: ok  HOLD: cancel` |
+| MAP | Two or more places | `TURN: place  PUSH: open` |
+| MAP | One place | `PUSH: open` |
+| MAP | No place, two maps | `WHEEL: page` |
 | MAP | No place and one map, or no map | `MODE: change tab` |
-| MAP | Detail | `BACK: map` |
-| RADIO | Station | `UP/DOWN: move  SELECT: play` |
-| RADIO | Station on air | `UP/DOWN: move  SELECT: stop` |
-| RADIO | Volume, Pip-OS before 1.6 | `UP/DOWN: move  LEFT/RIGHT: volume` |
-| RADIO | Volume, Pip-OS 1.6 or later | `LEFT/RIGHT: volume  SELECT: levels` |
-| RADIO | Sound levels | `LEFT/RIGHT: level  SELECT: done` |
-| RADIO | UI sounds | `UP/DOWN: move  SELECT: sound on/off` |
+| MAP | Detail | `HOLD: map` |
+| RADIO | Station | `TURN: move  PUSH: play` |
+| RADIO | Station on air | `TURN: move  PUSH: stop` |
+| RADIO | Volume, Pip-OS before 1.6 | `TURN: move  WHEEL: volume` |
+| RADIO | Volume, Pip-OS 1.6 or later | `WHEEL: volume  PUSH: levels` |
+| RADIO | Sound levels | `WHEEL: level  PUSH: done` |
+| RADIO | UI sounds | `TURN: move  PUSH: sound on/off` |
 
 ### Sounds
 
@@ -500,7 +501,7 @@ TAPES lists the holotapes from `dx_plat_holo_list`, the seam's `holo_enumerate`.
 SELECT runs the selected tape:
 
 1. A data tape is not run: the result line says "Data tapes cannot be started.". Pip-OS would refuse it with `-PIP_ENOEXEC`, and that answer for a data tape gives the same line.
-2. `dx_autosave_flush()` writes any change that is not on the card, so a tape that crashes the device loses nothing. This includes changes the autosave gave up on. When a write fails, the tape does not run and the result line says "Save failed. SELECT again runs it.". The radio keeps playing. The next fresh SELECT runs the tape even if the write fails again. Moving the selection or leaving the sub-tab or the tab drops that line and the second chance. Only a fresh SELECT counts. A card that cannot be written must not block every tape, and the user must know the changes are not safe first.
+2. `dx_autosave_flush()` writes any change that is not on the card, so a tape that crashes the device loses nothing. This includes changes the autosave gave up on. When a write fails, the tape does not run and the result line says "Save failed. Push again runs it.". The radio keeps playing. The next fresh SELECT runs the tape even if the write fails again. Moving the selection or leaving the sub-tab or the tab drops that line and the second chance. Only a fresh SELECT counts. A card that cannot be written must not block every tape, and the user must know the changes are not safe first.
 3. `dx_radio_stop()` stops the radio. Pip-OS stops the sound when a tape starts, so the service must not think it still plays. After the tape the radio stays off.
 4. `dx_plat_holo_launch(file, "")` runs the tape. The ROM waits inside the call.
 5. `dx_tapes_poll()` asks for the slot changes, the listing is read again and the whole frame redraws, since the back buffer holds what the tape drew.
@@ -508,7 +509,7 @@ SELECT runs the selected tape:
 
 The result line shows under the list until the selection moves or the sub-tab is left: "Tape ended, status N." for an exit status, "Tape was stopped by the system." for a fault, "Not a holotape." for a file that fails validation, "Card error." for a read error, "Tape not found." when the file vanished, "Tape pulled while running." for `-PIP_ENODEV`, when the slot card of the running tape left, and "The tape could not start." for any other error.
 
-CLOCK shows the time as `HH:MM:SS` in the stroke font at unit 6, the date and the weekday under it, and "The clock runs in UTC.". `src/model/data_time.c` computes the weekday and converts Unix seconds to fields and back for 2000 to 2099. Without a clock the page shows `--:--:--` and "No clock. SELECT sets the time.". The tick reads the clock every 250 ms and asks for a redraw only when the second changed. On NOTES and TAPES the tick returns 0.
+CLOCK shows the time as `HH:MM:SS` in the stroke font at unit 6, the date and the weekday under it, and "The clock runs in UTC.". `src/model/data_time.c` computes the weekday and converts Unix seconds to fields and back for 2000 to 2099. Without a clock the page shows `--:--:--` and "No clock. Push to set the time.". The tick reads the clock every 250 ms and asks for a redraw only when the second changed. On NOTES and TAPES the tick returns 0.
 
 SELECT opens the setter: year, month, day, hour and minute in one row, the active field inverse. It starts from the clock, or from 2026-01-01 00:00 when there is no clock or its year is outside 2000 to 2099. UP and DOWN change the active field, further detents too. Each field wraps at its ends: year 2000 to 2099, month 1 to 12, day 1 to the month's length, hour 0 to 23, minute 0 to 59. A change of year or month clamps the day. RIGHT moves to the next field and LEFT to the previous one. On the first field a fresh LEFT cancels, like BACK; further detents of LEFT stop there. SELECT stores the time with 0 seconds through `dx_plat_set_time`, the seam's `set_time`. Pip-OS also writes the clock chip when one answered at boot. On success the setter closes and the page shows "Time set." with "Lost at power-off without a clock chip." in dim text under it. The ABI does not say whether a chip is present, so the second line is true either way. A failed chip write shows "The clock chip did not take the time." and keeps the setter open. The clock keeps the new time then, as Pip-OS documents.
 

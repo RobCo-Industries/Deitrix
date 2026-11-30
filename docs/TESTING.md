@@ -42,7 +42,7 @@ For other GCC-only warnings, CI is the check. If a GCC is installed, run `make C
 | `test_clock.c` | `00:00`, `23:59`, `--:--`, the minute of the day, the wait to the next minute |
 | `test_ui.c` | The theme shades, the translation of the list knob, the submenu wheel, the push and the mode, and the events it drops, `dx_ui_is_back()`, the sound for each outcome, the table `Full` picks for every event, result and pair of flags, the INV category change as `tab`, the tones, number text, cut text; the latch on the further detents of a level change, and fresh events that it lets through; a mode event keeps its value as it is, and its sound is MOVE for a tab change and none else |
 | `test_frame.c` | The header and footer draw lists, the active-tab block, the tab pad with many tabs, every label left of the clock for 1 to 8 tabs of 1 to 5 letters, the cut labels, the refused tables, the ROM's screen table |
-| `test_hints.c` | Every footer hint of every state on three cards: the length, the key names, the two-space separator and the order; the walk reaches every hint of the table in `docs/ARCHITECTURE.md`; the walks run on a kernel before 1.6 and see the old Volume hint, and a check on a 1.6 kernel sees the Volume hint and the levels view's hint; the rules refuse a bad hint |
+| `test_hints.c` | Every footer hint of every state on three cards: the length, the key names `TURN`, `WHEEL`, `TUNER`, `PUSH`, `HOLD` and `MODE`, the two-space separator and the order; the walk reaches every hint of the table in `docs/ARCHITECTURE.md`; the walks run on a kernel before 1.6 and see the old Volume hint, and a check on a 1.6 kernel sees the Volume hint and the levels view's hint; the rules refuse a bad hint |
 | `test_app.c` | The refused tab tables, one `present` per redraw, the clip around the body, no redraw without a change, the log lines, the wait timeout, the scheme colour, routing of the page events, handled or ignored, BACK and other events, which do nothing when ignored; `dx_app_input()` routes each detent, caps a long turn at 8, takes the click and the long push, sets the tab by a mode event and drops the tuner and a system event; `enter` and `leave`, the hint, `tick` and the wake time, the wait after a slow or a quick draw for the wake time and the minute; services: their ticks, the earliest wake, a tick after each event, the tick wrap, a bad table, the start tab; the mode selector: a mode event sets the tab by position and no screen sees it, the tab shown, a sweep of two positions, no position, no selector, positions past the last tab, page events that never change the tab; the start tab for each read, its line and the notice until the first event; the unsaved mark on a failing card, off when it heals, never on a healthy one |
 | `test_list.c` | Selection, the ends, the scroll window for every size up to 30 rows, draw lists, the scroll bar, cut labels, the empty message, coordinates inside the area |
 | `test_text.c` | Wrap cases with exact breaks, no line past the width, scrolling, a draw list, coordinates inside the area |
@@ -168,7 +168,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 | `test_data_no_notes` | Without notes NOTES matches `golden/data_notes_empty.png` and SELECT opens nothing |
 | `test_data_no_tapes` | Without holotapes TAPES matches `golden/data_tapes_empty.png` and SELECT launches nothing |
 | `test_data_tapes` | With both test tapes TAPES matches `golden/data_tapes.png`; the kernel time of the radio's `op=stop` is no later than that of the first other sound after LINETEST ends; LINETEST ends with status 42, the tab stays DATA after the tape and the result matches `golden/data_tapes_status.png`; the radio stays off; FAULT is stopped by the kernel, the launch returns -14 and the result matches `golden/data_tapes_fault.png`; the result line goes when the selection moves; back on RADIO the page shows "Radio off." and no failure; SELECT on station 1 starts it again and a second SELECT stops it |
-| `test_data_tapes_failed_save` | A file named `SAVE` in `/PIPBOY` makes every save write fail; the first SELECT on FAULT shows "Save failed. SELECT again runs it." and starts nothing; the second SELECT runs it |
+| `test_data_tapes_failed_save` | A file named `SAVE` in `/PIPBOY` makes every save write fail; the first SELECT on FAULT shows "Save failed. Push again runs it." and starts nothing; the second SELECT runs it |
 | `test_data_tapes_save_gave_up` | The same blocked card; the test waits for `deitrix: save gave up`, at most `DX_SAVE_MAX_MS` plus the retries plus a 10 s allowance; the first SELECT still refuses and starts nothing; the second SELECT runs FAULT |
 | `test_unsaved_mark_on_a_card_that_cannot_save` | The same blocked card; after a tab change the header shows the `!` mark, not before 12 s |
 | `test_no_unsaved_mark_on_a_healthy_card` | Tab changes 1.5 s apart for 16 s on a card that works never show the mark |
@@ -609,13 +609,13 @@ make test-target
 
 Look at each changed PNG before you commit it.
 
-Since the move to the mode selector, these goldens show:
+The footer names the controls of the device. That changed 41 goldens: the STAT, INV, DATA, MAP and RADIO views with a hint of their own, the TAPES list of the Culvert tests, and the gallery's LIST, TEXT, detail and TABS. 38 of them changed in the footer band only. These goldens show:
 
 | Golden | Shows |
 |---|---|
-| `gallery_list.png`, `gallery_list_end.png` | The LIST tab with the hint `UP/DOWN: select  SELECT: open` |
-| `gallery_text.png`, `gallery_text_end.png` | The TEXT tab with the hint `UP/DOWN: scroll` |
-| `gallery_tabs.png` | The TABS tab with the text "LEFT and RIGHT change the page." and "They stop at the first and the last." |
+| `gallery_list.png`, `gallery_list_end.png` | The LIST tab with the hint `TURN: move  PUSH: open` |
+| `gallery_text.png`, `gallery_text_end.png` | The TEXT tab with the hint `TURN: scroll` |
+| `gallery_tabs.png` | The TABS tab with the text "The wheel changes the page." and "It stops at the first and the last." |
 | `stat_about_top.png` | The top of STAT's ABOUT page, with the ABI row at `2.0` |
 | `inv_empty.png`, `map_empty.png`, `map_no_places.png` | The empty states, with the shell's hint `MODE: change tab` |
 | `gallery_bar.png`, `gallery_kv.png`, `gallery_font.png`, `gallery_icon.png`, `gallery_tabs.png` | The gallery tabs without a hint of their own, with the shell's hint `MODE: change tab` |
