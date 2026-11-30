@@ -118,7 +118,7 @@ The app shell routes each step:
 5. With `DX_UI_RESYNC` the shell reads the mode once. A position below the tab count that is not the tab shown changes the tab, as a mode event does. Any other read changes nothing. The change counts for the latch and the sound as any tab change. With `DX_UI_SOUNDED` in the result no other sound plays.
 6. Anything the screen ignores does nothing. An ignored page event plays no sound.
 
-The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes a view does not go on to change the sub-tab. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and the clock setter's fields. A screen opens or closes a level on a fresh step only.
+The latch rule is the same on every tab. It lives in `src/ui/latch.h`, and `dx_app_route()` applies it. A fresh step that changes the level latches its event: the screen returned `DX_UI_LEVEL`, or the shell changed the tab. The further detents of that turn are then dropped until the next fresh event. So a fast turn back of the wheel that closes a view does not go on to change the sub-tab. Further detents that follow no level change still reach the screen: UP and DOWN in lists and text, INV's count, RADIO's volume and UI sounds, and the clock setter's fields. A screen opens or closes a level on a fresh step only.
 
 A tab change calls `leave` on the old screen and `enter` on the new one, then redraws.
 

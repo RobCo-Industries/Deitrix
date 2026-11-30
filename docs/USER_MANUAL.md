@@ -455,7 +455,7 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 | A station | SELECT | Starts it. On the station that plays, stops it. |
 | Volume | LEFT, RIGHT | Volume down or up to the next step of 10, one step per detent. At 0 or 100 the low tone plays. |
 | Volume | SELECT | Opens the [sound levels](#sound-levels). An older Pip-OS has none, and SELECT does nothing there. |
-| UI sounds | SELECT, LEFT, RIGHT | Steps through `Off`, `On`, `Full` and `Full + hum`. `Full` and `Full + hum` show only with the system sound on. |
+| UI sounds | SELECT, LEFT, RIGHT | Steps through `Off`, `On`, `Full` and `Full + hum`. Each detent of a wheel turn is one step. `Full` and `Full + hum` show only with the system sound on. |
 
 The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are saved on the card, and so are the sound levels.
 

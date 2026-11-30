@@ -173,8 +173,8 @@ static unsigned sound_toggle(const dx_ui_event_t *ev)
 {
     dx_settings_t *st = dx_content_settings();
 
-    if (ev->repeat) {
-        return DX_UI_HANDLED; /* one toggle per press */
+    if (ev->repeat && ev->type == DX_UI_SELECT) {
+        return DX_UI_HANDLED; /* one toggle per click; each detent steps */
     }
     dx_settings_set_ui_sound(st, dx_ui_sound_next(st->ui_sound, dx_sfx_full()));
     /* On first, so the shell's tone for this key plays when it turns on. */
