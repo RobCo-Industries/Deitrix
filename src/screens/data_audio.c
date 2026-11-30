@@ -17,12 +17,14 @@
 #include "screens/data_view.h"
 
 #include "content.h"
-#include "screens/radio_screen.h"
 #include "services/services.h"
 #include "ui/frame.h"
+#include "ui/gauge.h"
 
 #define PAD_L   12 /* as the gauge rows' labels */
-#define PAD_R   4  /* the value's right edge, as RADIO's rows */
+#define PAD_R   4  /* the value's right edge */
+#define BAR_X   108 /* the gauge's bar */
+#define GAP     8  /* between the label and the bar */
 #define MARK_X  2  /* the adjust mark, left of the label */
 #define LOG_CAP 80 /* the open line with every value at 100 is 74 */
 
@@ -299,6 +301,21 @@ unsigned dx_data_audio_event(const dx_ui_event_t *ev)
     }
 }
 
+/* A gauge row: the gauge widget, its bar from BAR_X, three digits at
+ * the right, inverse when selected. */
+static void gauge_row(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *label, int value,
+                      int selected)
+{
+    dx_gauge_t g;
+
+    dx_gauge_init(&g, label, value, DX_VOLUME_MAX);
+    g.selected = selected;
+    g.value_only = 1;
+    g.pad = PAD_L;
+    dx_gauge_draw(&g, ctx, (dx_rect_t){ area.x, y, area.w, DX_ROW_H },
+                  (BAR_X - PAD_L - GAP) / DX_FONT_W, 3);
+}
+
 /* UI sounds: the label and the value's word at the right, inverse when
  * selected. */
 static void setting_row(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *label,
@@ -334,8 +351,7 @@ void dx_data_audio_draw(const dx_ctx_t *ctx, dx_rect_t r)
             setting_row(ctx, r, ry, rows[k].label, dx_ui_sound_label(s, dx_sfx_full()), i == at);
             continue;
         }
-        dx_radio_gauge_row(ctx, r, ry, rows[k].label, (int)(k == ROW_VOLUME ? master() : levels[k]),
-                           i == at);
+        gauge_row(ctx, r, ry, rows[k].label, (int)(k == ROW_VOLUME ? master() : levels[k]), i == at);
         if (adjusting && i == at) {
             ctx->gfx->text(r.x + MARK_X, ry, ">", t->bg, t->fg, 1);
         }

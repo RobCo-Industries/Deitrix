@@ -11,7 +11,6 @@
 #include "content.h"
 #include "app.h"
 #include "fake_platform.h"
-#include "screens/radio_screen.h"
 #include "screens/screens.h"
 #include "services/services.h"
 
@@ -981,49 +980,6 @@ TEST(levels_nothing_before_1_6)
     CHECK_INT(dx_autosave_unsaved(), 0);
     CHECK_INT(dx_autosave_flush(fake.ticks), 0);
     CHECK_INT(fake.level_calls, 0);
-}
-
-/* The Volume row of RADIO, with no station, on a fake of `abi`. */
-static void master_setup(uint32_t abi)
-{
-    fake_reset();
-    fake.sysinfo.abi_version = abi;
-    dx_ui_sound_block(0);
-    dx_content_load();
-    dx_content_load_saves(80);
-    dx_radio_attach(dx_content_radio());
-    dx_radio_screen_reset();
-    dx_autosave_attach(dx_content_settings(), dx_content_items());
-    dx_service_autosave.init(fake.ticks);
-}
-
-static unsigned master_key(int type)
-{
-    dx_ui_event_t ev = { type, 0, 0 };
-
-    return dx_screen_radio.event(dx_screen_radio.st, &ev);
-}
-
-TEST(levels_master_change_stores_on_1_6)
-{
-    master_setup(DX_ABI_1_6);
-    master_key(DX_UI_PAGE_PREV);
-    CHECK_INT(dx_content_settings()->volume, 70);
-    run_ticks(DX_SAVE_QUIET_MS + 1000);
-    CHECK(fake_find_save("DEITRIX") != NULL);
-    CHECK_INT(fake.store_count, 1);
-    CHECK_INT(fake.stored[4], 70);
-    CHECK_INT(stores_tried(), 1);
-}
-
-TEST(levels_master_change_saves_only_on_1_5)
-{
-    master_setup(DX_ABI_1_5);
-    master_key(DX_UI_PAGE_PREV);
-    run_ticks(DX_SAVE_QUIET_MS + 1000);
-    CHECK(fake_find_save("DEITRIX") != NULL);
-    CHECK_INT(fake.level_calls, 0);
-    CHECK_INT(stores_tried(), 0);
 }
 
 /* A tab change, a station and the UI sounds setting ask for no store. */

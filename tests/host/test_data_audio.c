@@ -24,12 +24,10 @@
 #define HINT_SETTINGS "PUSH: open"
 #define HINT_ROW      "TURN: move  PUSH: adjust  HOLD: back"
 #define HINT_ADJUST   "TURN: level  PUSH: done"
-#define HINT_VOLUME   "TURN: move  WHEEL: volume"
 #define HINT_SOUND    "TURN: move  PUSH: change  HOLD: back"
 #define NOTE_ADJUST   "Turn to set the level. Push when done."
 
 static const dx_screen_t *const data = &dx_screen_data;
-static const dx_screen_t *const radio = &dx_screen_radio;
 
 /* 1 a tune, 2 a looping track. */
 static const char SMALL[] =
@@ -673,23 +671,6 @@ TEST(the_dial_changes_the_tab_and_closes_the_view)
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
 }
 
-/* ---- RADIO's Volume row -------------------------------------------------- */
-
-TEST(radio_volume_push_opens_nothing)
-{
-    dx_ui_event_t ev = { DX_UI_SELECT, 0, 0 };
-
-    load_at(NULL, DX_ABI_1_6);
-    fake.level_calls = 0;
-    fake.log[0] = '\0';
-    /* With no station the cursor starts on the Volume row. */
-    CHECK_INT(radio->event(radio->st, &ev), DX_UI_IGNORED);
-    CHECK_STR(fake.log, "deitrix: radio idle\n");
-    CHECK_INT(fake.level_calls, 0);
-    CHECK(!dx_data_audio_is_open());
-    CHECK_STR(radio->hint(radio->st), HINT_VOLUME);
-}
-
 /* ---- Failed calls ---------------------------------------------------------- */
 
 TEST(a_failed_read_opens_two_rows)
@@ -904,6 +885,8 @@ TEST(a_step_onto_the_copy_still_counts)
 
 TEST(volume_before_1_6)
 {
+    int writes;
+
     load_at(NULL, 0);
     key(DX_UI_SELECT);
     CHECK_STR(fake.log, "deitrix: audio open volume=80\n");
@@ -913,12 +896,14 @@ TEST(volume_before_1_6)
     CHECK(strstr(fake.draws, "text 300 70 \"60\" bg fg s1\n") != NULL);
     key(DX_UI_SELECT);
     fake.audio_count = 0;
+    writes = fake.save_writes;
     CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: audio volume=65");
     CHECK_INT(volume_calls(), 1);
     CHECK_INT(fake.volume, 65);
     CHECK_INT(dx_content_settings()->volume, 65);
     quiet();
+    CHECK_INT(fake.save_writes, writes + 1); /* DEITRIX.SAV holds the copy */
     CHECK_INT(fake.level_calls, 0);
     CHECK_INT(fake.store_count, 0);
 }

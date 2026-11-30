@@ -1,12 +1,13 @@
 /*
  * The RADIO tab: the control panel of the radio service. The stations
- * of RADIO.INI in a list, a block that tells what plays, then two
- * settings: the volume and the UI sounds. UP and DOWN walk one cursor
- * through the stations and then the two settings. The tuner moves the
- * cursor one station per detent and tunes that station at once.
+ * of RADIO.INI in a list and a block that tells what plays. UP and DOWN
+ * walk one cursor through the stations. The tuner moves the cursor one
+ * station per detent and tunes that station at once. With no stations
+ * the tab takes no control and the footer shows the shell's hint. The
+ * volume and UI sounds live on DATA's audio page.
  *
- * Changes go through the service and the settings' setters, which
- * count a change; the autosave writes DEITRIX.SAV. Each key the tab
+ * Changes go through the service and the settings' setter, which
+ * counts a change; the autosave writes DEITRIX.SAV. Each key the tab
  * takes logs one "deitrix: radio ..." line before the redraw, so the
  * QEMU tests can follow it.
  */
@@ -16,17 +17,13 @@
 #include "content.h"
 #include "services/services.h"
 #include "ui/frame.h"
-#include "ui/gauge.h"
 #include "ui/list.h"
 
 #define PAD_L    12 /* as the list's label */
-#define PAD_R    4
-#define BAR_X    108
-#define GAP      8
 #define LOG_CAP  64 /* "deitrix: radio shows Cannot play ", a name of 20, "\n" */
 #define MARK     "ON AIR"
 
-static int sel = -1; /* the cursor: a station, then VOLUME, then SOUND; -1 before the first use */
+static int sel = -1; /* the cursor on a station; -1 before the first use or with no stations */
 
 /* 1 once the current key logged its line. */
 static int logged;
@@ -45,28 +42,24 @@ static int station_count(const dx_radio_t *r)
     return r->load.status == DX_LOAD_OK ? r->count : 0;
 }
 
-/* The rows after the stations. */
-static int row_volume(const dx_radio_t *r)
-{
-    return station_count(r);
-}
-
-static int row_sound(const dx_radio_t *r)
-{
-    return station_count(r) + 1;
-}
-
 /* Takes the cursor from the last station at the first use, and keeps
- * it inside the rows: the ROM loads once, the host tests load often. */
+ * it on a station: the ROM loads once, the host tests load often. With
+ * no stations there is no cursor. */
 static void sync(const dx_radio_t *r)
 {
+    int n = station_count(r);
+
+    if (n == 0) {
+        sel = -1;
+        return;
+    }
     if (sel < 0) {
         int i = dx_radio_find(r, dx_content_settings()->last_station);
 
-        sel = station_count(r) == 0 ? row_volume(r) : i < 0 ? 0 : i;
+        sel = i < 0 ? 0 : i;
     }
-    if (sel > row_sound(r)) {
-        sel = row_volume(r);
+    if (sel >= n) {
+        sel = n - 1;
     }
 }
 
@@ -92,7 +85,7 @@ static unsigned move(const dx_radio_t *r, int step)
 {
     int to = sel + step;
 
-    if (to < 0 || to > row_sound(r)) {
+    if (to < 0 || to >= station_count(r)) {
         log_line("end row=", sel);
         return DX_UI_IGNORED;
     }
@@ -140,21 +133,16 @@ static unsigned station_select(const dx_radio_t *r)
 }
 
 /* A tuner detent: the cursor moves one station and that station tunes.
- * On a setting row the cursor counts as just past the last station. The
- * station always goes through the tuning state, so the stations a spin
+ * The station always goes through the tuning state, so the stations a spin
  * passes open nothing: only the one it ends on starts, from the radio's
  * tick. The station on air, or the one that waits to start, is left
  * alone. The ends stop the cursor. */
 static unsigned tune_step(const dx_radio_t *r, int step)
 {
     int n = station_count(r);
-    int from = sel < n ? sel : n;
-    int to = from + step;
+    int to = sel + step;
     unsigned sounded = 0;
 
-    if (n == 0) {
-        return DX_UI_IGNORED;
-    }
     if (to < 0 || to >= n) {
         log_line("end row=", sel);
         return DX_UI_IGNORED;
@@ -177,79 +165,28 @@ static unsigned tune_step(const dx_radio_t *r, int step)
     return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
 }
 
-/* The next multiple of the step up or down, inside 0 to 100. */
-static int volume_step(int v, int up)
-{
-    if (up) {
-        v = (v / DX_RADIO_VOLUME_STEP + 1) * DX_RADIO_VOLUME_STEP;
-    } else {
-        v = ((v + DX_RADIO_VOLUME_STEP - 1) / DX_RADIO_VOLUME_STEP - 1) * DX_RADIO_VOLUME_STEP;
-    }
-    return v < 0 ? 0 : v > DX_VOLUME_MAX ? DX_VOLUME_MAX : v;
-}
-
-/* LEFT and RIGHT on the Volume row. Always handled, so they never change
- * the tab; at a limit a press plays the deny tone. */
-static unsigned volume_key(const dx_ui_event_t *ev)
-{
-    dx_settings_t *st = dx_content_settings();
-    int v = volume_step(st->volume, ev->type == DX_UI_PAGE_NEXT);
-
-    if (!dx_settings_set_volume(st, v)) {
-        log_line("refused volume=", st->volume);
-        if (!ev->repeat) {
-            dx_ui_sound(DX_SND_DENY);
-        }
-        return DX_UI_HANDLED;
-    }
-    dx_radio_set_volume(v);
-    dx_autosave_note_levels(); /* PIPOS.SET holds the master too */
-    log_line("volume=", v);
-    return DX_UI_HANDLED | DX_UI_DIRTY;
-}
-
-static unsigned sound_toggle(const dx_ui_event_t *ev)
-{
-    dx_settings_t *st = dx_content_settings();
-
-    if (ev->repeat && ev->type == DX_UI_SELECT) {
-        return DX_UI_HANDLED; /* one toggle per click; each detent steps */
-    }
-    dx_settings_set_ui_sound(st, dx_ui_sound_next(st->ui_sound, dx_sfx_full()));
-    /* On first, so the shell's tone for this key plays when it turns on. */
-    dx_ui_sound_enable(st->ui_sound);
-    log_line("sound=", st->ui_sound);
-    return DX_UI_HANDLED | DX_UI_DIRTY;
-}
-
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
     const dx_radio_t *r = dx_content_radio();
-    int lr = ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT;
+    int page = ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT;
     unsigned res = DX_UI_IGNORED;
 
     (void)st;
     logged = 0;
     sync(r);
-    if (ev->type == DX_UI_UP || ev->type == DX_UI_DOWN) {
+    if (sel < 0) {
+        /* No stations: the tab takes no event. */
+    } else if (ev->type == DX_UI_UP || ev->type == DX_UI_DOWN) {
         res = move(r, ev->type == DX_UI_UP ? -1 : 1);
     } else if (ev->type == DX_UI_TUNE_DOWN || ev->type == DX_UI_TUNE_UP) {
         res = tune_step(r, ev->type == DX_UI_TUNE_DOWN ? -1 : 1);
-    } else if (sel == row_volume(r)) {
-        if (lr) {
-            res = volume_key(ev);
-        }
-    } else if (sel == row_sound(r)) {
-        if (lr || (ev->type == DX_UI_SELECT)) {
-            res = sound_toggle(ev);
-        }
     } else if (ev->type == DX_UI_SELECT && !ev->repeat) {
         res = station_select(r);
     }
-    if (!logged && !(res == DX_UI_IGNORED && lr)) {
+    if (!logged && !page) {
         /* A key that changed nothing. A test waits for this line to know
-         * the frame before it is on screen. LEFT or RIGHT that the
-         * screen ignores logs nothing. */
+         * the frame before it is on screen. A page event logs nothing:
+         * the screen always ignores it. */
         log_line("idle", -1);
     }
     return res;
@@ -333,38 +270,6 @@ static void draw_now(const dx_radio_t *r, const dx_ctx_t *ctx, dx_rect_t area)
     }
 }
 
-/* The UI sounds row: the label and the value at the right, inverse when
- * selected, in the colours of the Volume gauge. */
-static void setting_row(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *label,
-                        const char *value, int selected)
-{
-    const dx_theme_t *t = &ctx->theme;
-    uint32_t fg = selected ? t->bg : t->fg;
-    uint32_t bg = selected ? t->fg : DX_COLOR_NONE;
-    int right = area.x + area.w - PAD_R;
-
-    if (selected) {
-        ctx->gfx->rect(area.x, y, area.w, DX_ROW_H, t->fg, 1);
-    }
-    ctx->gfx->text(area.x + PAD_L, y, label, selected ? t->bg : t->dim, bg, 1);
-    ctx->gfx->text(right - dx_text_width(value, 1), y, value, fg, bg, 1);
-}
-
-/* A gauge row: the gauge widget, its bar from BAR_X, three digits at
- * the right, inverse when selected. */
-void dx_radio_gauge_row(const dx_ctx_t *ctx, dx_rect_t area, int y, const char *label, int value,
-                        int selected)
-{
-    dx_gauge_t g;
-
-    dx_gauge_init(&g, label, value, DX_VOLUME_MAX);
-    g.selected = selected;
-    g.value_only = 1;
-    g.pad = PAD_L;
-    dx_gauge_draw(&g, ctx, (dx_rect_t){ area.x, y, area.w, DX_ROW_H },
-                  (BAR_X - PAD_L - GAP) / DX_FONT_W, 3);
-}
-
 static void draw_empty(const dx_radio_t *r, const dx_ctx_t *ctx, dx_rect_t area)
 {
     char reason[40];
@@ -380,7 +285,6 @@ static void draw_empty(const dx_radio_t *r, const dx_ctx_t *ctx, dx_rect_t area)
 static void draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
 {
     const dx_radio_t *r = dx_content_radio();
-    const dx_settings_t *set = dx_content_settings();
     dx_list_t l;
     int y;
 
@@ -390,7 +294,7 @@ static void draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
         draw_empty(r, ctx, area);
     } else {
         dx_list_init(&l, station_count(r), DX_RADIO_LIST_ROWS, station_row, (void *)r, NULL);
-        l.sel = sel < station_count(r) ? sel : -1; /* no row inverse on a setting */
+        l.sel = sel;
         dx_list_draw(&l, ctx,
                      (dx_rect_t){ area.x, area.y + DX_RADIO_LIST_DY, area.w,
                                   DX_RADIO_LIST_ROWS * DX_ROW_H });
@@ -398,12 +302,6 @@ static void draw(void *st, const dx_ctx_t *ctx, dx_rect_t area)
     y = area.y + DX_RADIO_RULE1_DY;
     ctx->gfx->line(area.x, y, area.x + area.w - 1, y, ctx->theme.faint);
     draw_now(r, ctx, area);
-    y = area.y + DX_RADIO_RULE2_DY;
-    ctx->gfx->line(area.x, y, area.x + area.w - 1, y, ctx->theme.faint);
-    y = area.y + DX_RADIO_SET_DY;
-    dx_radio_gauge_row(ctx, area, y, "Volume", set->volume, sel == row_volume(r));
-    setting_row(ctx, area, y + DX_ROW_H, "UI sounds", dx_ui_sound_label(set->ui_sound, dx_sfx_full()),
-                sel == row_sound(r));
 }
 
 static const char *hint(void *st)
@@ -412,11 +310,8 @@ static const char *hint(void *st)
 
     (void)st;
     sync(r);
-    if (sel == row_volume(r)) {
-        return "TURN: move  WHEEL: volume";
-    }
-    if (sel == row_sound(r)) {
-        return "TURN: move  PUSH: sound on/off";
+    if (sel < 0) {
+        return NULL; /* no stations: the shell's hint */
     }
     if (dx_radio_current() == sel) {
         return "TURN: move  TUNER: tune  PUSH: stop";

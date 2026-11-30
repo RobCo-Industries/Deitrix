@@ -40,8 +40,6 @@ static const char *const table[] = {
     "HOLD: map",
     "TURN: move  TUNER: tune  PUSH: play",
     "TURN: move  TUNER: tune  PUSH: stop",
-    "TURN: move  WHEEL: volume",
-    "TURN: move  PUSH: sound on/off",
     "TURN: move  PUSH: adjust  HOLD: back",
     "TURN: level  PUSH: done",
     "TURN: move  PUSH: change  HOLD: back",
@@ -299,10 +297,12 @@ TEST(every_hint_follows_the_style)
     CHECK_STR(unknown, "");
     CHECK(radio_on_air());
     CHECK_STR(unknown, "");
-    /* An empty card. */
+    /* An empty card: RADIO has no station, so the shell's hint. */
     fake_reset();
+    seen[TABLE_N - 1] = 0;
     CHECK(walk(2u, 2000));
     CHECK_STR(unknown, "");
+    CHECK(seen[TABLE_N - 1]);
     /* An empty category, a map without places, one short note. */
     fake_reset();
     fake_add_text("/PIPBOY/DATA/ITEMS.INI", ITEMS_EMPTY_CAT);
@@ -310,8 +310,6 @@ TEST(every_hint_follows_the_style)
     fake_add_text("/PIPBOY/DATA/NOTES/A.TXT", "Alpha\nShort.\n");
     CHECK(walk(3u, 4000));
     CHECK_STR(unknown, "");
-    /* The walks saw RADIO's Volume row hint. */
-    CHECK(seen[15]);
     CHECK(data_audio());
     CHECK_STR(unknown, "");
     CHECK(clock_minute());

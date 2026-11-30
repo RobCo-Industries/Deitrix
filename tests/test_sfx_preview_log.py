@@ -8,7 +8,7 @@ The hum runs under the session, so it never goes quiet. The session:
 - the boot, up to the weep and the hum's start after it
 - the mode selector through the other four modes, STAT to RADIO
 - a station on, then off, each with the tuner sound
-- five rows down on RADIO
+- four rows down on RADIO, the stations 2 to 5
 - the mode selector to INV, RIGHT to the next category, SELECT, BACK
 - the mode selector to DATA, RIGHT to TAPES, a tape launched and left by Quit,
   with the tape start and stop sounds, then the hum's return
@@ -95,8 +95,8 @@ def test_save_session_log(request, board, kernel_image, card, tmp_path, need_mto
         wait_line(vm, "deitrix: radio off")
         wait_for(vm, "no stop after the station", lambda: "op=stop" in vm.serial[mark:])
         time.sleep(GAP_S * 2)
-        # Five rows down.
-        for row in range(1, 6):
+        # Four rows down, the stations 2 to 5.
+        for row in range(1, 5):
             keyed(vm, controls.down, f"deitrix: radio row={row}")
         time.sleep(GAP_S)
         # A sub-tab, SELECT and BACK on INV.
