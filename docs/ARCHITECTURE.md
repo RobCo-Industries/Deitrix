@@ -32,7 +32,7 @@ The UI framework: the core types in `ui.h`, the frame every tab shares, and the 
 
 ### `src/screens/`
 
-One file per tab, each defining one `dx_screen_t`: `stat.c`, `inv.c`, `data.c`, `map.c` and `radio.c`. RADIO keeps its sound levels view in `radio_levels.c`. `table.c` lists them in tab order. Every tab is built, see [Screens](#screens). `stat_draw.c` draws STAT's name and gauges. DATA keeps TAPES in `data_tapes.c` and CLOCK in `data_clock.c`.
+One file per tab, each defining one `dx_screen_t`: `stat.c`, `inv.c`, `data.c`, `map.c` and `radio.c`. `table.c` lists them in tab order. Every tab is built, see [Screens](#screens). `stat_draw.c` draws STAT's name and gauges. DATA keeps TAPES in `data_tapes.c`, CLOCK in `data_clock.c`, SETTINGS in `data_settings.c` and its audio page in `data_audio.c`.
 
 ### `holotapes/`
 
@@ -87,7 +87,7 @@ A turn of 0 detents gives no step. Pip-OS times the long push: 600 ms unless its
 
 The navigation rule:
 
-- In a detail view or any nested level, only BACK means "back one level". The page events page from every view: INV's detail, DATA's open note, DATA's clock setter and MAP's detail close the view and page on each page event. With one page the screen ignores them and the view stays.
+- In a detail view or any nested level, only BACK means "back one level". The page events page from every view: INV's detail, DATA's open note, DATA's clock setter, DATA's audio page and MAP's detail close the view and page on each page event. With one page the screen ignores them and the view stays.
 - At the top level of a tab, the page events move between sub-tabs. Past the last sub-tab comes the first, and before the first the last. When the screen ignores a fresh one, as on a tab with one page, the shell plays the deny sound. The shell ignores BACK too, so BACK never changes the tab. An ignored BACK plays the deny sound, like an ignored UP, DOWN or SELECT.
 - Only the mode selector changes the tab.
 
@@ -155,6 +155,10 @@ The footer names the controls that do something in the current state. Every hint
 | DATA | CLOCK | `PUSH: set time` |
 | DATA | Setter, on the year, month, day or hour | `TURN: set  PUSH: next  HOLD: back` |
 | DATA | Setter, on the minute | `TURN: set  PUSH: store  HOLD: back` |
+| DATA | SETTINGS, Pip-OS 1.6 or later | `PUSH: open` |
+| DATA | SETTINGS, Pip-OS before 1.6 | `WHEEL: page` |
+| DATA | Audio page, on a row | `TURN: move  PUSH: adjust  HOLD: back` |
+| DATA | Audio page, adjusting | `TURN: level  PUSH: done` |
 | MAP | Two or more places | `TURN: place  PUSH: open` |
 | MAP | One place | `PUSH: open` |
 | MAP | No place, two maps | `WHEEL: page` |
@@ -162,14 +166,12 @@ The footer names the controls that do something in the current state. Every hint
 | MAP | Detail | `HOLD: map` |
 | RADIO | Station | `TURN: move  PUSH: play` |
 | RADIO | Station on air | `TURN: move  PUSH: stop` |
-| RADIO | Volume, Pip-OS before 1.6 | `TURN: move  WHEEL: volume` |
-| RADIO | Volume, Pip-OS 1.6 or later | `WHEEL: volume  PUSH: levels` |
-| RADIO | Sound levels | `WHEEL: level  PUSH: done` |
+| RADIO | Volume | `TURN: move  WHEEL: volume` |
 | RADIO | UI sounds | `TURN: move  PUSH: sound on/off` |
 
 ### Sounds
 
-Every sound in this section is sfx: the key tones, the weep, the tables and the hum. Pip-OS plays it at its sfx level. One tone is not: a step in RADIO's sound levels plays the MOVE tone as the kind of its row, with `dx_ui_sound_as()`. It takes the same gates as `dx_ui_sound()`, which calls it with sfx.
+Every sound in this section is sfx: the key tones, the weep, the tables and the hum. Pip-OS plays it at its sfx level. One tone is not: a step on DATA's audio page plays the MOVE tone as the kind of its row, with `dx_ui_sound_as()`. It takes the same gates as `dx_ui_sound()`, which calls it with sfx.
 
 `dx_ui_sound()` plays a short tone through the platform: MOVE, SELECT, BACK or DENY. It plays nothing when the user turned UI sounds off in the settings, or while the radio plays. `dx_ui_sound_for()` picks it: MOVE for a tab change or a handled step that changed the screen, SELECT or BACK when the screen handled one, and DENY for UP, DOWN, SELECT, BACK or a page event that the screen ignored on a fresh step. Further detents never deny, and a mode event plays nothing. `DX_UI_SOUND` in `ui.h` turns every tone off when set to 0.
 
@@ -392,7 +394,7 @@ The autosave writes DEITRIX.SAV and INV.SAV when their counters change. It write
 
 The unsaved mark tells the owner that changes are not on the card. It is a `!` in the normal colour, just left of the clock. It does not blink. It shows once a change has waited 12 s without reaching the card, `DX_SAVE_MARK_MS`: the longest wait of a healthy save, 10 s, plus 2 s. So a card that works never shows it. It stays while the changes are not saved, also after the autosave gave up. It goes as soon as every change is on the card, after the next change or a holotape's save. The service's tick turns it on and off, asks for a redraw and logs `deitrix: unsaved mark on` or `off`. It then stops its retries, so a broken card is not hit again and again. The changes stay marked as not saved. A new change to that save starts a fresh round of retries. `dx_autosave_flush()` writes at once. It tries every save that is not on the card once, even after a give-up. It returns 0 only when every save is on the card. The service's `stop` calls it. `dx_autosave_unsaved()` returns 1 while a change is not on the card. `dx_autosave_pending()` returns 1 only while the service plans a write, so it is 0 after a give-up. A write in QEMU takes 20 to 120 ms, and the UI waits only that long.
 
-From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: RADIO calls it after a change of the volume and after each step in the sound levels. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
+From ABI 1.6 the autosave also stores the sound levels. `dx_autosave_note_levels()` counts one change: RADIO calls it after a change of the volume, and DATA's audio page after each step of a level. It does nothing before 1.6. The store follows every rule of a save: the quiet time, the 10 s bound, the retries, the give-up, the flush, the unsaved mark, `dx_autosave_pending()` and `dx_autosave_unsaved()`. It runs after the two saves, with `dx_plat_levels_store()`, and logs `deitrix: save PIPOS.SET ok` or `deitrix: save PIPOS.SET failed rc=-5` with the kernel's code. A tab change, a station or the UI sounds setting never asks for a store. No screen shows the saves, so the autosave never asks for a redraw.
 
 ### The tape slot
 
@@ -494,9 +496,9 @@ Each key the tab takes logs one serial line before the redraw, for the QEMU test
 
 ### DATA
 
-`src/screens/data.c` has three sub-tabs: NOTES, TAPES and CLOCK. It holds the sub-tabs and NOTES. `data_tapes.c` holds TAPES and `data_clock.c` holds CLOCK. LEFT and RIGHT move between the sub-tabs at the top level. At NOTES LEFT goes to CLOCK, and at CLOCK RIGHT goes to NOTES. Leaving the tab closes an open note or the setter, and drops the TAPES result line and the CLOCK status line. The sub-tab and the list selections stay.
+`src/screens/data.c` has four sub-tabs: NOTES, TAPES, CLOCK and SETTINGS. It holds the sub-tabs and NOTES. `data_tapes.c` holds TAPES, `data_clock.c` holds CLOCK, and `data_settings.c` holds SETTINGS with the audio page of `data_audio.c`. LEFT and RIGHT move between the sub-tabs at the top level. At NOTES LEFT goes to SETTINGS, and at SETTINGS RIGHT goes to NOTES. Leaving the tab closes an open note, the setter or the audio page, and drops the TAPES result line and the CLOCK status line. The sub-tab and the list selections stay.
 
-SELECT and BACK open, close, store or launch only on a fresh step. Opening or closing a note, and opening or closing the setter, with SELECT or BACK returns `DX_UI_LEVEL`, so the shell's latch drops the further detents of that turn. An open note and the setter take no page event: LEFT and RIGHT go to the sub-tabs, which close the view and page with no `DX_UI_LEVEL`. So a turn of two detents forward from the setter lands on TAPES, and a turn of two back from a note lands on TAPES too. UP and DOWN act on every detent in the lists, the note text and the setter fields.
+SELECT and BACK open, close, store or launch only on a fresh step. Opening or closing a note, the setter or the audio page with SELECT or BACK returns `DX_UI_LEVEL`, so the shell's latch drops the further detents of that turn. An open note, the setter and the audio page take no page event: LEFT and RIGHT go to the sub-tabs, which close the view and page with no `DX_UI_LEVEL`. So a turn of two detents forward from the setter lands on NOTES, and a turn of two back from a note lands on CLOCK. UP and DOWN act on every detent in the lists, the note text and the setter fields.
 
 NOTES lists the notes the model loaded, in name order, by title. Ten rows fit. UP and DOWN move the selection. SELECT opens the note: its title, a faint rule, then the body in the text widget, 38 columns and 9 lines. UP and DOWN scroll it. A body over 128 wrapped lines ends with `[text cut]`. The body comes from `dx_content_note_body` into a 4 KiB buffer the screen owns. A read error shows "The note could not be read." under the title. BACK returns to the list with the same note selected. LEFT and RIGHT close the note and change the sub-tab. The selection stays. With no notes the list shows "No notes on the card.". When the folder could not be read it shows "The notes were not read." and the reason.
 
@@ -531,7 +533,26 @@ deitrix: data setter field=1 2026-02-01 07:00 |
 deitrix: data set_time 1769929200 rc=0
 ```
 
-The CLOCK page logs once a second while the time runs. DATA writes no save. The only state it changes outside the screen is the clock, through `set_time`.
+The CLOCK page logs once a second while the time runs.
+
+SETTINGS is a list with one row, `Audio`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=0 count=1`. On a kernel before ABI 1.6 the row is dim and SELECT is ignored. A fresh SELECT opens the audio page.
+
+**The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It exists when `sys_info` reports ABI 1.6 or later. At the open it reads the four levels with `dx_plat_level` and starts on the first row. A failed read leaves it closed. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, four gauge rows from 28, `Radio tunes`, `Effects`, `Recordings` and `Games`, drawn by `dx_radio_gauge_row()` of `radio.c`. Under them a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
+
+A fresh SELECT on a row starts adjusting it. The row then shows `>` at x 2, and the line under the rows says `Turn to set the level. Push when done.`.
+
+| Key | On a row | While adjusting |
+|---|---|---|
+| UP, DOWN | Move one row. At an end the key is ignored, so a fresh step plays the deny tone | The row's level to the next multiple of 5, within 0 to 100, through `dx_ui_turn()`: clockwise is up. Further detents step too. One `dx_plat_level_set` and one `dx_autosave_note_levels()` per step, then the MOVE tone as the row's kind and `DX_UI_SOUNDED`. At a limit, or when the set fails, the key is handled and a fresh step plays the deny tone |
+| SELECT | Starts adjusting | Ends adjusting |
+| BACK | Closes the page | Ends adjusting. The page stays |
+| LEFT, RIGHT | `data.c` closes the page and pages, with no `DX_UI_LEVEL` | The same, and adjusting ends |
+
+A further detent of SELECT or BACK does nothing. A move of the mode selector changes the tab, and DATA's `leave` closes the page. `dx_data_reset()` closes it too. The values stay.
+
+Each event the page takes logs one line: `deitrix: audio open radio=40 sfx=100 recordings=50 games=30` at the open, `row=recordings`, `end row=games`, `adjust radio`, `done radio`, `radio=45`, `refused games=0`, `failed sfx rc=-5`, `closed`, and `idle` for an event that changes nothing.
+
+DATA writes no save of its own. The audio page asks the autosave to store the levels. The only state it changes outside the screen is the clock, through `set_time`.
 
 ### MAP
 
@@ -576,7 +597,7 @@ UP and DOWN move one cursor through the stations, then Volume, then UI sounds. T
 | Station | SELECT | Starts it, or stops it when it plays. Starting one stops the station before |
 | Station | LEFT, RIGHT | Not handled: nothing happens, and a fresh step plays the deny tone |
 | Volume | LEFT, RIGHT | The level goes to the next multiple of 10 down or up, within 0 to 100, further detents too. At a limit a fresh step plays the deny tone |
-| Volume | SELECT | On ABI 1.6 or later, opens the sound levels. Before, does nothing |
+| Volume | SELECT | Does nothing, and logs `idle` |
 | UI sounds | SELECT, LEFT, RIGHT | Steps the UI sounds setting. A further detent does nothing |
 
 BACK does nothing on any row. The service plays on whatever tab is shown, so leaving the tab does not stop the radio. The cursor stays while the ROM runs.
@@ -590,18 +611,6 @@ When the service changes what plays, such as at the end of a track played once, 
 Without RADIO.INI, or with a file the loader ignored, the list area says "No stations on the card." and the reason in dim text, such as `RADIO.INI missing`. The settings still work.
 
 The footer hints are in [Footer hints](#footer-hints).
-
-**The sound levels.** `src/screens/radio_levels.c` is a nested level of the tab, not a sub-tab. It exists when `sys_info` reports ABI 1.6 or later. A fresh SELECT on Volume opens it: it reads the four levels with `dx_plat_level` and starts on the first row. A failed read leaves it closed. It fills the body: `SOUND LEVELS` in the band, a faint rule, then four gauge rows, `Radio tunes`, `Effects`, `Recordings` and `Games`, drawn by `dx_radio_gauge_row()` as the Volume row is. Under them a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open view: Pip-OS holds them.
-
-| Key | Does |
-|---|---|
-| UP, DOWN | Move one row. At an end the key is ignored, so a press plays the deny tone |
-| LEFT, RIGHT | The row's level to the next multiple of 5, within 0 to 100, further detents too. One `dx_plat_level_set` per step, then the MOVE tone as the row's kind. The key returns `DX_UI_SOUNDED`, so the shell plays nothing more. At a limit, or when the set fails, a fresh step plays the deny tone. They never close the view |
-| SELECT, BACK | Close the view on a fresh step. A further detent does nothing. The push and the long push close the view |
-
-A move of the mode selector changes the tab. The tab's `leave` closes the view, and `dx_radio_screen_reset()` does too. The values stay. After a close the cursor is on Volume.
-
-Each key in the view logs one line: `deitrix: radio levels radio=40 sfx=100 recordings=50 games=30` at the open, `level row=2`, `level end row=3`, `level radio=45`, `level refused games=0`, `level failed sfx rc=-5`, `levels closed`, and `idle` for a key that changes nothing.
 
 Each key the tab takes logs one serial line before the redraw: `deitrix: radio row=3`, `end row=0`, `station=4`, `off`, `volume=70`, `refused volume=100`, `sound=0`, and `idle` for a key that changes nothing. A start that fails adds `deitrix: radio cannot play`. A frame that shows another state logs `deitrix: radio shows Playing Hearth`, `shows Off` or `shows Cannot play Lullaby`, just before the present.
 
