@@ -72,6 +72,7 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->service_count = 0;
     app->tab_changed = NULL;
     app->notice = NULL;
+    app->drawn_volume = -1;
     dx_latch_init(&app->latch);
     enter(app);
     return 0;
@@ -163,6 +164,23 @@ static void log_tab(const char *name)
     dx_plat_log(line);
 }
 
+/* "deitrix: volume shown=<n>" or "deitrix: volume hidden". */
+static void log_volume(int shown)
+{
+    char line[LOG_MAX];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, (int)sizeof(line));
+    if (shown >= 0) {
+        dx_sb_str(&sb, "deitrix: volume shown=");
+        dx_sb_int(&sb, shown);
+    } else {
+        dx_sb_str(&sb, "deitrix: volume hidden");
+    }
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
 static void draw(dx_app_t *app, int32_t minute)
 {
     const dx_screen_t *s = active(app);
@@ -172,6 +190,7 @@ static void draw(dx_app_t *app, int32_t minute)
     char clock[DX_CLOCK_TEXT_SIZE];
     int first = app->drawn_tab < 0;
     int tab_changed = app->tab != app->drawn_tab;
+    int shown;
 
     dx_clock_text(minute, clock);
     g->clear(app->ctx.theme.bg);
@@ -184,7 +203,12 @@ static void draw(dx_app_t *app, int32_t minute)
         s->draw(s->st, &app->ctx, body);
         g->clip(0, 0, 0, 0);
     }
-    if (dx_tapes_notice() != NULL) {
+    shown = dx_volume_shown();
+    if (shown >= 0) {
+        /* The volume takes the footer for a while: the keys still work
+         * as the hidden hint says. */
+        dx_frame_volume(&app->ctx, shown);
+    } else if (dx_tapes_notice() != NULL) {
         /* A notice takes the hint's place for a while: the keys still
          * work as the hint says. */
         dx_frame_notice(&app->ctx, dx_tapes_notice());
@@ -204,6 +228,10 @@ static void draw(dx_app_t *app, int32_t minute)
         dx_sfx_weep();
     } else if (tab_changed) {
         log_tab(s->name);
+    }
+    if (shown != app->drawn_volume) {
+        log_volume(shown);
+        app->drawn_volume = shown;
     }
 }
 
@@ -281,8 +309,10 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
         app->wake_on = s->tick != NULL;
         app->wake = dx_plat_ticks();
         if (result & DX_UI_RESYNC) {
-            /* The selector may have moved with no event. */
+            /* The selector and the volume wheel may have moved with no
+             * event, as while a tape ran. */
             changed = follow_mode(app, DX_MODE_NONE);
+            dx_volume_sync();
         }
     }
     dx_latch_note(&app->latch, ev, result, changed);
@@ -293,8 +323,20 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 void dx_app_input(dx_app_t *app, const dx_event_t *ev)
 {
     dx_ui_event_t uev;
-    int steps = dx_ui_translate(ev, &uev);
+    int steps;
     int i;
+
+    if (ev->type == DX_EV_SYSTEM) {
+        /* Pip-OS moved the master: show it and keep it. Not routed, so
+         * the notice stays. */
+        if (ev->code == DX_SYSEV_MASTER && ev->value >= 0 && ev->value <= 100) {
+            dx_volume_note((int)ev->value, dx_plat_ticks());
+            app->dirty = 1;
+            wake_services(app);
+        }
+        return;
+    }
+    steps = dx_ui_translate(ev, &uev);
 
     for (i = 0; i < steps; i++) {
         uev.repeat = i > 0;
@@ -378,7 +420,7 @@ void dx_app_step(dx_app_t *app)
  * same step. */
 static const dx_service_t *const rom_services[] = { &dx_service_radio, &dx_service_hum,
                                                     &dx_service_autosave, &dx_service_uptime,
-                                                    &dx_service_tapes };
+                                                    &dx_service_tapes, &dx_service_volume };
 
 static void remember_tab(int tab)
 {
@@ -394,7 +436,9 @@ int32_t dx_start_volume(void)
 
 void dx_start_levels(int32_t start_master)
 {
-    if (start_master >= 0 && start_master != (int32_t)dx_content_settings()->volume) {
+    /* The kernel's master wins: a wheel turn before the start, or an
+     * edit of PIPOS.SET, reaches both saves once. */
+    if (start_master >= 0 && dx_settings_set_volume(dx_content_settings(), (int)start_master)) {
         dx_autosave_note_levels();
     }
 }

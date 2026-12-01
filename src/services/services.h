@@ -1,7 +1,7 @@
 /*
  * The background services of the app shell: the radio, which keeps
- * playing whatever tab is shown, the autosave, the uptime and the tape
- * slot.
+ * playing whatever tab is shown, the autosave, the uptime, the tape
+ * slot and the volume wheel's indicator.
  */
 #ifndef DX_SERVICES_SERVICES_H
 #define DX_SERVICES_SERVICES_H
@@ -103,6 +103,36 @@ int dx_autosave_unsaved(void);
  * the card for DX_SAVE_MARK_MS. The service's tick turns it on and off,
  * logs "deitrix: unsaved mark on" or "off", and asks for a redraw. */
 int dx_autosave_marked(void);
+
+/* ---- Volume ------------------------------------------------------------ */
+
+/*
+ * Pip-OS owns the master: the volume wheel moves it and the kernel sends
+ * the new level as a DX_SYSEV_MASTER event. The ROM never sets it for a
+ * turn. It keeps a copy in the settings, asks the autosave to store both
+ * saves, and shows the level in the footer for DX_VOLUME_SHOW_MS after
+ * the last wheel event.
+ */
+#define DX_VOLUME_SHOW_MS 1500u
+
+/* Its init hides the indicator. Its tick hides it once the time passed,
+ * sets DX_UI_DIRTY then, and returns the end time while it shows. */
+extern const dx_service_t dx_service_volume;
+
+/* The wheel moved the master to `level`, 0 to 100. Sets the settings'
+ * copy. When the copy changed, counts one change of the levels and plays
+ * the move tone; at a limit, with the copy unchanged, plays the deny
+ * tone. Shows the indicator at `level` from now_ms in both cases. */
+void dx_volume_note(int level, uint32_t now_ms);
+
+/* The level the footer shows, or -1. */
+int dx_volume_shown(void);
+
+/* Reads the master from Pip-OS, as after a tape. A level that differs
+ * from the copy sets the copy and counts one change of the levels, with
+ * no indicator and no tone. Returns 1 when it changed the copy. Does
+ * nothing when the master cannot be read. */
+int dx_volume_sync(void);
 
 /* ---- Uptime ------------------------------------------------------------ */
 

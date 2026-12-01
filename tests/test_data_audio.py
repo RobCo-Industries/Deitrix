@@ -298,7 +298,9 @@ def test_volume_row_sets_and_stores(board, kernel_image, card, tmp_path, need_mt
 
 def test_volume_row_follows_the_wheel(board, kernel_image, card, tmp_path, need_mtools):
     """Pip-OS moves the master on a turn of the volume wheel. The ROM
-    logs nothing for it, and the next step starts from the new level."""
+    shows the level in the footer, and the next step starts from the new
+    level. No line says that the page's row was drawn again: the host
+    test the_audio_row_follows_in_the_same_step guards that."""
     set_levels(card, tmp_path, LEVELS)
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
@@ -307,12 +309,8 @@ def test_volume_row_follows_the_wheel(board, kernel_image, card, tmp_path, need_
         controls.raw_volume(vm, -2)
         wait_for(lambda: "70" in MASTER.findall(vm.serial, mark), "no master line", vm)
         turned = MASTER.search(vm.serial, mark).end()
-        time.sleep(QUIET_S)
-        # The tab change on the way here leaves a save pending, and it
-        # may land in this wait. It says nothing about the wheel.
-        rom = [line for line in vm.serial[turned:].splitlines()
-               if "deitrix:" in line and "deitrix: save DEITRIX.SAV ok" not in line]
-        assert not rom, vm.serial[turned:]
+        wait_for(lambda: re.search(r"^deitrix: volume shown=70\r?$", vm.serial[turned:], re.M),
+                 "no shown line", vm)
         key(vm, controls.select, "adjust volume")
         key(vm, controls.more, "volume=75")
         no_exception(vm)

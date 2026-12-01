@@ -1038,23 +1038,38 @@ static int start_with(uint32_t abi, uint32_t kernel, uint8_t saved)
     return fake.store_count;
 }
 
+/* The kernel's master wins: the copy follows it and both saves hold it. */
 TEST(start_stores_a_saved_master_that_differs)
 {
+    fake_save_t *s;
+    dx_settings_t got;
+
     CHECK_INT(start_with(DX_ABI_1_6, 80, 40), 1);
-    CHECK_INT(fake.stored[4], 40);
-    CHECK_INT(fake.volume, 40);
+    CHECK_INT(fake.stored[4], 80);
+    CHECK_INT(fake.volume, 80);
+    CHECK_INT(dx_content_settings()->volume, 80);
     CHECK_INT(count_in_log("deitrix: save PIPOS.SET ok\n"), 1);
+    CHECK_INT(count_in_log("deitrix: save DEITRIX.SAV ok\n"), 1);
+    s = fake_find_save(DX_SETTINGS_NAME);
+    CHECK(s != NULL);
+    if (s != NULL) {
+        dx_settings_decode(&got, s->data, (int32_t)s->size, 0);
+        CHECK_INT(got.volume, 80);
+    }
 }
 
 TEST(start_stores_nothing_when_they_agree)
 {
     CHECK_INT(start_with(DX_ABI_1_6, 60, 60), 0);
     CHECK_INT(count_in_log("deitrix: save PIPOS.SET"), 0);
+    CHECK_INT(fake.save_writes, 0);
 }
 
 TEST(start_stores_nothing_before_1_6)
 {
     CHECK_INT(start_with(DX_ABI_1_5, 80, 40), 0);
+    /* On that kernel the save still sets the level. */
+    CHECK_INT(fake.volume, 40);
     CHECK_INT(count_in_log("deitrix: save PIPOS.SET"), 0);
     CHECK_INT(fake.level_calls, 0);
 }

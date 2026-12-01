@@ -54,6 +54,8 @@ static void load_at(const char *ini, uint32_t abi)
 {
     fake_reset();
     fake.sysinfo.abi_version = abi;
+    /* The kernel starts at 80: from ABI 1.6 the save never sets it. */
+    fake.volume = 80;
     if (ini != NULL) {
         fake_add_text(INI_PATH, ini);
     }

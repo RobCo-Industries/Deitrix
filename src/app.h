@@ -28,7 +28,7 @@ typedef struct dx_service {
     void (*stop)(void);
 } dx_service_t;
 
-#define DX_SERVICES_MAX 5
+#define DX_SERVICES_MAX 6
 
 typedef struct dx_app {
     const dx_screen_t *const *screens;
@@ -48,6 +48,7 @@ typedef struct dx_app {
     void (*tab_changed)(int tab);      /* optional: told after each tab change */
     dx_latch_t latch;                  /* the held-key rule: ui/latch.h */
     const char *notice;                /* a footer notice with no timer, or NULL */
+    int drawn_volume;                  /* the level the footer showed, or -1 */
 } dx_app_t;
 
 /* The notice of a start where the mode selector gave no position. */
@@ -98,14 +99,18 @@ void dx_app_step(dx_app_t *app);
 
 /* Translates one platform event and routes it: once with repeat 0, then
  * once more per further step with repeat 1. A turn of several detents is
- * several steps. */
+ * several steps. A DX_SYSEV_MASTER event with a level of 0 to 100 goes
+ * to dx_volume_note before the translation: the frame is dirty and every
+ * service wakes, and the notice stays. Every other system event does
+ * nothing. */
 void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 
 /* Routes one event: it goes to the screen first. A page event the
  * screen ignores plays the deny tone on a fresh detent. The further detents of a turn whose
  * first step changed the level are dropped first: see ui/latch.h. A mode event never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
- * makes the shell read the mode once. The first event ends the notice. */
+ * makes the shell read the mode and the master once: see
+ * dx_volume_sync. The first routed event ends the notice. */
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
 
 /* The master level Pip-OS has at start, 0 to 100, or a negative value
@@ -113,11 +118,12 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
  * nothing. Before, it reads it with dx_plat_volume(100). */
 int32_t dx_start_volume(void);
 
-/* The master Pip-OS started at, from dx_start_volume, against the one
- * the save holds. When it is 0 or more and differs, counts one change
- * of the levels, so the autosave stores the saved master once. Call it
- * after the services start: the autosave's init forgets earlier
- * changes. Before ABI 1.6 the count does nothing. */
+/* The master Pip-OS started at, from dx_start_volume, wins over the one
+ * the save holds. When it is 0 or more, the settings' copy takes it; when
+ * that changed the copy, one change of the levels is counted too, so the
+ * autosave writes DEITRIX.SAV and stores the levels once. Call it after
+ * the services start: the autosave's init forgets earlier changes. A
+ * negative value changes nothing: the save set the level then. */
 void dx_start_levels(int32_t start_master);
 
 /* Runs dx_app_step forever over dx_rom_screens. */

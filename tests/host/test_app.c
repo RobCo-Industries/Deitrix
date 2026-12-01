@@ -420,14 +420,14 @@ TEST(input_tuner_routes_each_detent)
     CHECK_INT(fake.tone_count, 2);
 }
 
-TEST(input_system_does_nothing)
+TEST(input_screen_and_unknown_system_events_do_nothing)
 {
     dx_app_t app;
 
     probe_start(&app);
     app.notice = "NOTICE";
-    input(&app, DX_EV_SYSTEM, 0, 1);
-    input(&app, DX_EV_SYSTEM, 1, 0);
+    input(&app, DX_EV_SYSTEM, DX_SYSEV_SCREEN, 1);
+    input(&app, DX_EV_SYSTEM, 9, 50);
     CHECK_STR(pa.trace, "enter ");
     CHECK_INT(fake.tone_count, 0);
     CHECK_INT(app.dirty, 0);
@@ -733,6 +733,7 @@ TEST(services_table_checked_and_stopped)
     CHECK_INT(dx_app_start_services(&app, bad, 2), -1);
     CHECK_INT(dx_app_start_services(&app, bad2, 1), -1);
     CHECK_INT(dx_app_start_services(&app, two, DX_SERVICES_MAX + 1), -1);
+    CHECK_INT(DX_SERVICES_MAX, 6); /* a table of seven is refused */
     CHECK_INT(dx_app_start_services(&app, NULL, 1), -1);
     CHECK_INT(dx_app_start_services(&app, NULL, 0), 0);
     CHECK_INT(dx_app_start_services(&app, two, 2), 0);

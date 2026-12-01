@@ -206,6 +206,10 @@ typedef struct fake_platform {
      * 0, a launch sets mode to launch_mode. */
     int launch_mode_on;
     int launch_mode;
+    /* The volume wheel turned while the tape ran: when launch_volume_on
+     * is not 0, a launch sets volume to launch_volume and sends nothing. */
+    int launch_volume_on;
+    uint32_t launch_volume;
 } fake_platform_t;
 
 extern fake_platform_t fake;
@@ -255,6 +259,12 @@ int fake_mode(int position);
 /* One DX_EV_DIAL event on `dial`, a DX_DIAL_*, of that many signed
  * detents. Returns the events queued. */
 int fake_turn(uint32_t dial, int32_t detents);
+
+/* One turn of the volume wheel of that many signed detents, as Pip-OS
+ * handles it: fake.volume moves by 5 per detent and stays in 0 to 100,
+ * then one DX_EV_SYSTEM event with DX_SYSEV_MASTER and the new level is
+ * queued, at a limit too. Returns the events queued. */
+int fake_wheel(int detents);
 
 /* Forgets the draw calls so far, keeps the inputs and the log. */
 void fake_clear_draws(void);

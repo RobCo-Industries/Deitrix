@@ -206,3 +206,35 @@ TEST(burst_fills_the_queue)
     CHECK(fake.event_count <= FAKE_MAX_EVENTS);
     CHECK(FAKE_MAX_EVENTS - fake.event_count < 2);
 }
+
+TEST(wheel_moves_the_master_and_queues_one_event)
+{
+    dx_event_t ev;
+    dx_ui_event_t ui;
+
+    fake_reset();
+    fake.volume = 80;
+    CHECK_INT(fake_wheel(-2), 1);
+    CHECK_INT(fake.volume, 70);
+    CHECK_INT(fake.event_count, 1);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.type, DX_EV_SYSTEM);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(ev.value, 70);
+    /* The UI translation drops it: the shell takes it first. */
+    CHECK_INT(dx_ui_translate(&ev, &ui), 0);
+    /* At a limit the level stays and the event still comes. */
+    CHECK_INT(fake_wheel(7), 1);
+    CHECK_INT(fake.volume, 100);
+    CHECK_INT(fake_wheel(1), 1);
+    CHECK_INT(fake.volume, 100);
+    CHECK_INT(fake_wheel(-30), 1);
+    CHECK_INT(fake.volume, 0);
+    CHECK_INT(fake.event_count, 4);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, 100);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, 100);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, 0);
+}

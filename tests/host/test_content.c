@@ -154,7 +154,15 @@ TEST(saves_at_start)
                         "deitrix: load INV.SAV ok records=14\n");
     CHECK_EQ(dx_content_settings()->last_tab, 3);
     CHECK_EQ(dx_content_items()->items[1].count, 7);
+    /* The master cannot be read on this kernel: the save sets it. */
     CHECK_EQ(fake.volume, 25);
+    /* With a master to read, the kernel's level stays. */
+    fake.sysinfo.abi_version = DX_ABI_1_6;
+    fake.volume = 70;
+    dx_content_load_saves(70);
+    CHECK_EQ(fake.volume, 70);
+    CHECK_EQ(dx_content_settings()->volume, 25);
+    fake.sysinfo.abi_version = 0;
     /* UI sounds are off as the save says. */
     dx_ui_sound(DX_SND_MOVE);
     CHECK_EQ(fake.tone_count, 0);

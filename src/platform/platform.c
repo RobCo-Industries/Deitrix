@@ -13,6 +13,8 @@
 _Static_assert(DX_EV_BUTTON == PIP_EV_BUTTON && DX_EV_DIAL == PIP_EV_DIAL, "event types");
 _Static_assert(DX_EV_TAPE == PIP_EV_TAPE && DX_EV_MODE == PIP_EV_MODE, "event types");
 _Static_assert(DX_EV_SYSTEM == PIP_EV_SYSTEM, "event types");
+_Static_assert(DX_SYSEV_SCREEN == PIP_SYSEV_SCREEN && DX_SYSEV_MASTER == PIP_SYSEV_MASTER,
+               "system event codes");
 _Static_assert(DX_HW_RTC == PIP_HW_RTC && DX_HW_AUDIO == PIP_HW_AUDIO && DX_HW_TAPE == PIP_HW_TAPE,
                "hw_flags");
 _Static_assert(DX_HW_AUDIO_MID == PIP_HW_AUDIO_MID && DX_HW_CONTROLS == PIP_HW_CONTROLS,

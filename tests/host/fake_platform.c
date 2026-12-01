@@ -144,6 +144,16 @@ int fake_turn(uint32_t dial, int32_t detents)
     return 1;
 }
 
+int fake_wheel(int detents)
+{
+    int level = (int)fake.volume + 5 * detents;
+
+    level = level < 0 ? 0 : level > 100 ? 100 : level;
+    fake.volume = (uint32_t)level;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_MASTER, level);
+    return 1;
+}
+
 void fake_clear_draws(void)
 {
     fake.text_count = 0;
@@ -874,6 +884,9 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
     fake.holo_events |= fake.launch_events;
     if (fake.launch_mode_on) {
         fake.mode = fake.launch_mode;
+    }
+    if (fake.launch_volume_on) {
+        fake.volume = fake.launch_volume;
     }
     return fake.launch_rc;
 }
