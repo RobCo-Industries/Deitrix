@@ -9,6 +9,12 @@
  * It also holds the tape in the slot, read when it went in: the count
  * of its visible items, the title of its label for the heading, and the
  * label itself when it reads and holds version = 1.
+ *
+ * A tape that goes in while the ROM is awake starts its start item by
+ * itself, when Tape autorun is on: an audio item plays at once, a
+ * program runs once the screen shows the frame. A tape that was in at
+ * power-on, or that the first report after the screen went off finds,
+ * starts nothing. The shell starts the item through dx_tapes_autorun().
  */
 #include "services/services.h"
 
@@ -33,6 +39,19 @@ static struct {
 static uint32_t inserts;
 static dx_holo_t rows[DX_HOLO_MAX];      /* the listing at the last insert */
 static uint8_t file_buf[LABEL_FILE_MAX];
+
+enum { START_NONE, START_AUDIO, START_PROGRAM };
+
+/* The one start that waits for the shell. */
+static struct {
+    int kind;       /* START_* */
+    int said;       /* its "waits" line went out */
+    dx_holo_t item; /* a copy of its listing row */
+} start;
+static int slept;                  /* the screen went off: the next report comes at the wake */
+static char focus[DX_NAME83_SIZE];
+static char playing[40];           /* "Playing <title>" */
+static char ended[32];             /* the result line of a program that started by itself */
 /* "Tape loaded. <n> items.", one text per count: the notice queue keeps
  * the pointer, so a text never changes once it is queued. */
 static char loaded[DX_HOLO_MAX + 1][32];
@@ -141,9 +160,55 @@ static const char *loaded_text(int items)
     return loaded[items];
 }
 
+/* One line with a file name. */
+static void log_file(const char *what, const char *file)
+{
+    char line[64];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, sizeof(line));
+    dx_sb_str(&sb, what);
+    dx_sb_str(&sb, file);
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
+/* Drops the start that waits, with its line. */
+static void drop_start(void)
+{
+    if (start.kind != START_NONE) {
+        log_file("deitrix: autorun dropped ", start.item.file);
+    }
+    dx_mem_set(&start, 0, sizeof(start));
+}
+
 static void tape_out(void)
 {
     dx_mem_set(&tape, 0, sizeof(tape));
+    drop_start();
+}
+
+/* "Playing " and the item's title, or its file name. A title of more
+ * than 29 characters shows its first 28 and "~", so the notice has at
+ * most 37 characters and both of its marks stay on screen. */
+static const char *playing_text(const dx_holo_t *h)
+{
+    const char *name = h->title[0] != '\0' ? h->title : h->file;
+    uint32_t n = dx_str_len(name);
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, playing, sizeof(playing));
+    dx_sb_str(&sb, "Playing ");
+    if (n > 29) {
+        char cut[29];
+
+        dx_str_cut(cut, sizeof(cut), name, 28);
+        dx_sb_str(&sb, cut);
+        dx_sb_char(&sb, '~');
+    } else {
+        dx_sb_str(&sb, name);
+    }
+    return playing;
 }
 
 static void log_tape_in(int32_t n, const char *label, const char *start)
@@ -162,19 +227,44 @@ static void log_tape_in(int32_t n, const char *label, const char *start)
     dx_plat_log(line);
 }
 
-/* A tape went in: lists it, reads its label, queues the notice and
- * logs which item the rule gives. Nothing starts here. */
-static void tape_in(void)
+/* The choice of a tape that went in: one line, and the notice or the
+ * waiting start. */
+static void choose(const char *why, const dx_holo_t *item)
+{
+    char line[64];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, sizeof(line));
+    dx_sb_str(&sb, "deitrix: autorun ");
+    dx_sb_str(&sb, why);
+    if (item != NULL) {
+        dx_sb_char(&sb, ' ');
+        dx_sb_str(&sb, item->file);
+    }
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
+/* A tape went in: lists it, reads its label, logs which item the rule
+ * gives, and starts it, or queues the notice. at_boot: the report holds
+ * the boot bit. woke: the report is the first after the screen went
+ * off. */
+static void tape_in(int at_boot, int woke)
 {
     int32_t n;
-    int label_row, start;
+    int label_row, row;
     const char *label = "none";
+    const char *why;
+    const dx_holo_t *item;
+    int kind = START_NONE;
 
     tape_out();
     inserts++;
+    focus[0] = '\0';
     n = dx_plat_holo_list(rows, DX_HOLO_MAX);
     if (n < 0) {
         log_tape_in(n, label, "-");
+        choose("none", NULL);
         dx_notice_push(&notices, DX_TAPES_IN);
         return;
     }
@@ -190,14 +280,45 @@ static void tape_in(void)
         }
         label = tape.label_ok ? "ok" : "title";
     }
-    start = dx_tape_start(rows, (int)n, tape.label_ok ? &tape.label : NULL);
-    dx_notice_push(&notices, loaded_text(tape.items));
-    log_tape_in(tape.items, label, start >= 0 ? rows[start].file : "-");
+    row = dx_tape_start(rows, (int)n, tape.label_ok ? &tape.label : NULL);
+    log_tape_in(tape.items, label, row >= 0 ? rows[row].file : "-");
+    item = row >= 0 ? &rows[row] : NULL;
+    /* The first case that fits wins. */
+    if (item == NULL) {
+        why = "none";
+    } else if (at_boot) {
+        why = "boot";
+    } else if (woke) {
+        why = "wake";
+    } else if (!dx_content_settings()->tape_autorun) {
+        why = "off";
+    } else if (item->kind == DX_HOLO_TEXT) {
+        why = "text";
+    } else if (item->kind == DX_HOLO_AUDIO) {
+        why = "audio";
+        kind = START_AUDIO;
+    } else {
+        why = "program";
+        kind = START_PROGRAM;
+    }
+    choose(why, item);
+    if (kind != START_NONE) {
+        /* The start waits for the shell. Its notice comes with it. */
+        start.kind = kind;
+        start.said = 0;
+        dx_mem_copy(&start.item, item, sizeof(start.item));
+        dx_str_cut(focus, sizeof(focus), item->file, dx_str_len(item->file));
+    } else if (dx_str_eq(why, "text")) {
+        dx_str_cut(focus, sizeof(focus), item->file, dx_str_len(item->file));
+        dx_notice_push(&notices, DX_TAPES_NEWER);
+    } else {
+        dx_notice_push(&notices, loaded_text(tape.items));
+    }
 }
 
 /* Several changes between two calls lose their order: a removal goes
  * first, then what the slot holds now. */
-static void take(uint32_t bits)
+static void take(uint32_t bits, int woke)
 {
     if (bits == 0) {
         return;
@@ -209,7 +330,7 @@ static void take(uint32_t bits)
         dx_notice_push(&notices, DX_TAPES_OUT);
     }
     if (bits & DX_HOLO_EV_INSERTED) {
-        tape_in();
+        tape_in((bits & DX_HOLO_EV_AT_BOOT) != 0, woke);
     }
     if (bits & DX_HOLO_EV_BAD) {
         tape_out();
@@ -298,11 +419,64 @@ static int advance(uint32_t now_ms)
     return 0;
 }
 
+const char *dx_tapes_focus(void)
+{
+    return focus;
+}
+
+unsigned dx_tapes_autorun(int screen)
+{
+    static char file[DX_NAME83_SIZE];
+    unsigned sounded = 0;
+    int32_t rc = 0;
+    int st;
+
+    if (start.kind == START_NONE) {
+        return 0;
+    }
+    if (start.kind == START_AUDIO) {
+        start.kind = START_NONE;
+        /* The item takes the voice from the hum, as a push on it does. */
+        dx_hum_halt();
+        st = dx_voice_play(&start.item);
+        dx_notice_push(&notices, st == 0                ? playing_text(&start.item)
+                                 : st == DX_VOICE_NEWER ? DX_TAPES_NEWER
+                                                        : DX_TAPES_UNREAD);
+        advance(dx_plat_ticks());
+        return DX_UI_DIRTY;
+    }
+    if (!screen) {
+        /* A program needs the screen: it waits while the light is on. */
+        if (!start.said) {
+            start.said = 1;
+            log_file("deitrix: autorun waits ", start.item.file);
+        }
+        return 0;
+    }
+    dx_str_cut(file, sizeof(file), start.item.file, dx_str_len(start.item.file));
+    start.kind = START_NONE;
+    st = dx_tapes_run(file, 0, &rc, &sounded);
+    if (st == DX_RUN_UNSAVED) {
+        /* No second push comes by itself: the wearer starts it by hand. */
+        log_file("deitrix: autorun unsaved ", file);
+        dx_notice_push(&notices, loaded_text(tape.items));
+        advance(dx_plat_ticks());
+        return DX_UI_DIRTY;
+    }
+    if (st == DX_RUN_ENDED) {
+        gen++; /* TAPES reads the list again */
+        dx_notice_push(&notices, dx_tape_result(rc, ended, sizeof(ended)));
+        advance(dx_plat_ticks());
+    }
+    return DX_UI_DIRTY | DX_UI_RESYNC;
+}
+
 uint32_t dx_tapes_poll(uint32_t now_ms)
 {
     uint32_t bits = slot ? dx_plat_holo_events() : 0;
 
-    take(bits);
+    /* A report after a program is a live one. */
+    take(bits, 0);
     advance(now_ms);
     return bits;
 }
@@ -311,6 +485,8 @@ void dx_tapes_hide(void)
 {
     int shown = dx_notice_current(&notices) != NULL;
 
+    drop_start();
+    slept = 1;
     dx_notice_clear(&notices);
     if (shown) {
         log_notice(NULL);
@@ -324,6 +500,9 @@ void dx_tapes_reset(void)
     dx_notice_init(&notices);
     tape_out();
     inserts = 0;
+    dx_mem_set(&start, 0, sizeof(start));
+    slept = 0;
+    focus[0] = '\0';
 }
 
 static void init(uint32_t now_ms)
@@ -342,11 +521,16 @@ static void init(uint32_t now_ms)
 static uint32_t tick(uint32_t now_ms, unsigned *flags)
 {
     uint32_t before = gen;
+    int woke;
 
     if (!slot) {
         return 0;
     }
-    take(dx_plat_holo_events());
+    /* The flag falls at the first tick after the wake, with a report or
+     * without one. */
+    woke = slept;
+    slept = 0;
+    take(dx_plat_holo_events(), woke);
     if (advance(now_ms) || gen != before) {
         *flags |= DX_UI_DIRTY;
     }

@@ -433,7 +433,9 @@ uint32_t dx_tapes_poll(uint32_t now_ms);
 const char *dx_tapes_notice(void);
 
 /* The screen went off: drops every notice, the one shown and the ones
- * that wait, and logs "deitrix: notice -" when one showed. */
+ * that wait, and logs "deitrix: notice -" when one showed. It also drops
+ * a start that waits, and the next report of the slot then counts as
+ * found at the wake. */
 void dx_tapes_hide(void);
 
 /* Back to the state before init, for the host tests. */
@@ -462,5 +464,25 @@ enum { DX_RUN_ENDED, DX_RUN_UNSAVED, DX_RUN_HELD };
  * *sounded gets DX_UI_SOUNDED when a tape sound played, else 0.
  */
 int dx_tapes_run(const char *file, int anyway, int32_t *rc, unsigned *sounded);
+
+/* The lines the footer shows for an item that cannot start by itself. */
+#define DX_TAPES_NEWER  "This item needs a newer system."
+#define DX_TAPES_UNREAD "The item could not be read."
+
+/* The file TAPES selects after a tape went in: the item that starts by
+ * itself, or "" for the first row. */
+const char *dx_tapes_focus(void);
+
+/*
+ * The shell calls it on each step, awake, after the services ticked.
+ * `screen` is 1 when the screen shows the ROM's frame: not in the light.
+ * It starts the start item of a tape that went in. An audio item plays at
+ * once, whatever `screen`. A program runs with `screen` 1 and waits with
+ * 0. Returns 0 when nothing happened, DX_UI_DIRTY when the footer or a
+ * page changed, and DX_UI_DIRTY | DX_UI_RESYNC after dx_tapes_run played
+ * the start sound or ran the program: the shell then reads the mode and
+ * the master and takes the events the start sound's wait kept.
+ */
+unsigned dx_tapes_autorun(int screen);
 
 #endif

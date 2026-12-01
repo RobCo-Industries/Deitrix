@@ -25,7 +25,8 @@ _Static_assert(DX_HW_AUDIO_MID == PIP_HW_AUDIO_MID && DX_HW_CONTROLS == PIP_HW_C
                "hw_flags");
 _Static_assert(DX_RATE_LO == PIP_SAMPLE_RATE && DX_RATE_HI == PIP_SAMPLE_RATE_HI, "rates");
 _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
-                   DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
+                   DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD &&
+                   DX_HOLO_EV_AT_BOOT == PIP_HOLO_EV_AT_BOOT,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
 _Static_assert(DX_ENOMEM == -PIP_ENOMEM, "errors");
@@ -411,9 +412,10 @@ uint32_t dx_plat_holo_events(void)
 {
     int32_t bits = pip_holo_eject_event();
 
-    /* Bit 3 marks a card that was in at boot. The ROM drops it with every
-     * other bit above 2. */
-    return bits > 0 ? (uint32_t)bits & (DX_HOLO_EV_INSERTED | DX_HOLO_EV_REMOVED | DX_HOLO_EV_BAD)
+    /* The ROM reads bits 0 to 3. Bit 3 marks a card that was in at
+     * power-on. Every bit above it is dropped. */
+    return bits > 0 ? (uint32_t)bits & (DX_HOLO_EV_INSERTED | DX_HOLO_EV_REMOVED |
+                                        DX_HOLO_EV_BAD | DX_HOLO_EV_AT_BOOT)
                     : 0;
 }
 

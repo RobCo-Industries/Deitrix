@@ -66,6 +66,8 @@ The seam passes Pip-OS's events through as they are: `DX_EV_BUTTON`, `DX_EV_DIAL
 
 `dx_plat_holo_open()` opens an item of a tape by name with `holo_open`, at byte 0 of its file. Pip-OS looks on the tape first, then on the boot card. `dx_plat_file_seek()` sets the position of the next read with `file_seek`. A handle of an item of the tape goes dead when the tape leaves: `dx_plat_file_read()` and the seek then answer `DX_ENODEV`, and every other error stays `DX_FILE_ERROR`. A read of no byte answers `DX_ENODEV` on a dead handle and 0 on a live one. The ROM does not ask the kernel whether it has the two calls. A Pip-OS without them answers `DX_ENOSYS`.
 
+`dx_plat_holo_events()` hands on four bits of `holo_eject_event`: `INSERTED`, `REMOVED`, `BAD` and `DX_HOLO_EV_AT_BOOT`, bit 3, which marks the one report of a card that was in at power-on. It drops every bit above them.
+
 The host fake gives a recorder instead. Each call becomes one line of a draw list, for example `text 8 4 "STAT" fg none s1`. Colours that match the theme print as `fg`, `dim`, `faint` or `bg`.
 
 ### The theme
@@ -288,7 +290,7 @@ const dx_screen_t dx_screen_count = { "COUNT", NULL, NULL, event, NULL, draw, NU
 Each step of `dx_app_step()`:
 
 1. Reads the clock and the tick counter. Without a clock, the minute is "none".
-2. Calls each service's `tick`, then the screen's `tick`, when their wake times have passed.
+2. Calls each service's `tick` when its wake time has passed. Then `dx_tapes_autorun()` starts the start item of a tape that went in: an audio item at once, a program only when the light is off. After a program, or its start sound, the shell reads the mode and the master, takes the events the start sound's wait kept, and ends the step. Then the screen's `tick` runs when its wake time has passed.
 3. Redraws when the tab or the minute changed, or a screen or a service asked for it: clear, header, body inside the clip, footer, then one `present`. The footer shows, in this order: the tape slot service's notice while it has one, else the shell's notice while it has one, else the hint.
 4. Logs on serial after the `present`: `deitrix: ready` after the first frame, `deitrix: tab=<NAME>` after a frame for a new tab.
 5. Reads the clock and the tick counter again, since the tick and the draw take time. Waits in `wait_event` until the earliest of the next whole minute, the screen's wake time and the services' wake times, or with no timeout when there is none. When the minute changed or the wake time passed during the draw, the timeout is 0 and the next step starts at once. The loop compares and subtracts ticks only through `dx_ticks_due` and `dx_ticks_since`, which mask the difference to 31 bits as the Pip-OS ABI asks.
@@ -300,7 +302,7 @@ The framework allocates nothing. Widget state lives in structs the screen owns. 
 
 ### Standby
 
-A screen event with the value off starts standby. The light ends first, with its line. Then the shell stops the radio with `dx_radio_stop()`, which pauses an audio item that plays, makes the hum wait with `dx_hum_halt()`, stops any other sound, such as the tuner sound of a station in the tuning state, with `dx_plat_audio_stop()`, and writes every save with `dx_autosave_flush()`. Nobody sees the screen in standby, so the shell then hides the volume bar with `dx_volume_hide()` and drops every tape notice with `dx_tapes_hide()`, which logs `deitrix: notice -` when one showed. A bar or a notice with time left ends here too. It then logs `deitrix: power off` and sets `asleep`. A failed write stays counted, and the autosave tries again at the first step after the wake. Nothing is reset: the tab, the open view, the selections, the last station and the settings stay.
+A screen event with the value off starts standby. The light ends first, with its line. Then the shell stops the radio with `dx_radio_stop()`, which pauses an audio item that plays, makes the hum wait with `dx_hum_halt()`, stops any other sound, such as the tuner sound of a station in the tuning state, with `dx_plat_audio_stop()`, and writes every save with `dx_autosave_flush()`. Nobody sees the screen in standby, so the shell then hides the volume bar with `dx_volume_hide()` and drops every tape notice with `dx_tapes_hide()`, which logs `deitrix: notice -` when one showed. `dx_tapes_hide()` also drops a program that waits to start by itself, and the first report of the slot after the wake starts nothing. A bar or a notice with time left ends here too. It then logs `deitrix: power off` and sets `asleep`. A failed write stays counted, and the autosave tries again at the first step after the wake. Nothing is reset: the tab, the open view, the selections, the last station and the settings stay.
 
 Asleep, `dx_app_step()` ticks no service and no screen, and draws nothing. It waits for one event, at most `DX_UPTIME_SAMPLE_MS`, and samples the uptime with `dx_uptime_s()` at each step, so a standby of any length loses no wrap of the tick counter. A volume wheel event runs `dx_volume_sync()` and shows nothing. Since no service ticks, the shell runs the autosave's own write rules with `dx_autosave_poll()` while a turn waits, and waits until the time it returns. The shell keeps no save timing of its own: a turn is written `DX_SAVE_QUIET_MS` after the last change, and at the latest `DX_SAVE_MAX_MS` after the first. An event that changes nothing, such as a turn at a limit, starts and moves no write. A screen event with the value on wakes the ROM. Light keeps it asleep, and every other event is dropped. `dx_app_route()` and `dx_app_input()` drop every event while asleep, the mode too.
 
@@ -477,7 +479,36 @@ When a tape goes in, the service reads it once. It lists the items with `holo_en
 deitrix: tape in items=<n> label=<none|ok|title> start=<FILE|->
 ```
 
-`title` means the label gives its title and its keys are not used. `start` names the item the rules give, or `-` for none. The service starts nothing.
+`title` means the label gives its title and its keys are not used. `start` names the item the rules give, or `-` for none.
+
+Then the service chooses what happens, logs `deitrix: autorun <why>` with the file of the start item when there is one, and the first case that fits wins:
+
+| Case | `<why>` | What happens |
+|---|---|---|
+| No start item | `none` | The notice with the count. TAPES selects the first row. |
+| The report holds `DX_HOLO_EV_AT_BOOT` | `boot` | The same |
+| The first report after the screen went off | `wake` | The same |
+| `Tape autorun` is off | `off` | The same |
+| A text item | `text` | The notice "This item needs a newer system.". TAPES selects it. |
+| An audio item | `audio` | It waits for the shell. TAPES selects it. |
+| A program | `program` | The same |
+
+A listing error logs `deitrix: autorun none`. One start waits at most. The shell calls `dx_tapes_autorun()` at each step, awake, after the services ticked. An audio item then plays at once, on any tab and in the light, with `dx_hum_halt()` and `dx_voice_play()` on a copy of its listing row. Its notice is `Playing ` and its title, cut to 37 characters with `~`, or "The item could not be read." or "This item needs a newer system." when it cannot play. A program needs the screen: in the light it waits and logs `deitrix: autorun waits <FILE>` once. With the screen on it runs through `dx_tapes_run()`, as a push does, and the notice shows its result line. A failed save holds it: the service logs `deitrix: autorun unsaved <FILE>`, shows the notice with the count, and a push on TAPES starts it by the rule of two pushes. A pull, a bad card and standby drop a start that waits, with `deitrix: autorun dropped <FILE>`. A tape that went in while a program ran is found by the poll of `dx_tapes_run()`, and starts at the next step.
+
+```mermaid
+flowchart TD
+    I["A tape goes in while the ROM is awake"] --> B{"In at power-on, or found at the wake?"}
+    B -- yes --> N["Notice with the count. The list on TAPES."]
+    B -- no --> O{"Tape autorun on?"}
+    O -- no --> N
+    O -- yes --> S{"Start item"}
+    S -- none --> N
+    S -- audio --> A["Play at once, on any tab"]
+    S -- program --> P{"Screen on?"}
+    P -- yes --> R["Save, start sound, run"]
+    P -- "no, the light" --> W["Wait for the screen"]
+    S -- text --> X["Notice: the item needs a newer system"]
+```
 
 Several bits in one mask lose their order, so a removal queues first, then what the slot holds now. `src/ui/notice.c` holds the queue: up to 4 notices, each shown for 3 s, `DX_NOTICE_MS`. A full queue drops the oldest notice that waits. The same text twice in a row queues once. The service wakes when the notice shown ends and asks for a redraw then. Each change of the notice logs `deitrix: notice <text>`, or `-` when none shows.
 
@@ -573,7 +604,7 @@ SELECT and BACK open, close, store or launch only on a fresh step. An open note,
 
 NOTES lists the notes the model loaded, in name order, by title. Ten rows fit. UP and DOWN move the selection. SELECT opens the note: its title, a faint rule, then the body in the text widget, 38 columns and 9 lines. UP and DOWN scroll it. A body over 128 wrapped lines ends with `[text cut]`. The body comes from `dx_content_note_body` into a 4 KiB buffer the screen owns. A read error shows "The note could not be read." under the title. BACK returns to the list with the same note selected. PAGE_PREV and PAGE_NEXT close the note and change the sub-tab. The selection stays. With no notes the list shows "No notes on the card.". When the folder could not be read it shows "The notes were not read." and the reason.
 
-TAPES lists the items from `dx_plat_holo_list`, the seam's `holo_enumerate`, which hands on every kind. A row shows the title, or the file name when the title is empty, and the kind at the right: `GAME`, `UTIL`, `AUDIO`, `TEXT`, or `?` for a kind above 5. Program data, kind 2, and the label of a tape, kind 5, have no row. The page drops them right after the listing and closes the gaps, so every count, the `count=` of the frame line and the `n=` of the list line, is a count of rows. An item on the slot card shows `SLOT` before its kind, as `SLOT GAME`, from `PIP_HOLO_SLOT` in the entry's `flags`, and only while the tape slot service says the slot is on. Pip-OS lists the slot tapes first. A slot tape shadows a boot card tape of the same file name, so the list shows one row for that name, the slot's. Deitrix keeps Pip-OS's order and adds no row, except for a tape with a label: `dx_tape_order()` puts the items of the tape in the order of the label's keys `1` to `31`, then the other items of the tape in folder order, then the boot card's. The label's title then shows in a row above the list, in the dim colour at x 4, and the list starts one row lower with 8 rows in place of 9. No label, or a label with no title, shows no heading. The selected tape's 32x32 icon sits at the top right when it has one, under a heading too. The list is read when the sub-tab opens, after each launch, and on the next frame after the slot service counted a change. When a tape went in, `dx_tapes_inserts()` moved, and the selection goes to the first row. Else the selection stays on the same file. When that file left, it stays on the same row, or the last row. A tape is its file name and its source, slot or boot card. When the selected tape is not the same, the result line and a pending second press go, even when a tape of the same name takes the row. After a launch the result line shows even when the tape left, as "Tape pulled while running.". Each listing logs `deitrix: tapes list n=<n> <FILE> ...`, with `*` after a slot tape. With no tapes it shows "No holotapes on the card.". When the listing fails it shows "The holotapes could not be read.".
+TAPES lists the items from `dx_plat_holo_list`, the seam's `holo_enumerate`, which hands on every kind. A row shows the title, or the file name when the title is empty, and the kind at the right: `GAME`, `UTIL`, `AUDIO`, `TEXT`, or `?` for a kind above 5. Program data, kind 2, and the label of a tape, kind 5, have no row. The page drops them right after the listing and closes the gaps, so every count, the `count=` of the frame line and the `n=` of the list line, is a count of rows. An item on the slot card shows `SLOT` before its kind, as `SLOT GAME`, from `PIP_HOLO_SLOT` in the entry's `flags`, and only while the tape slot service says the slot is on. Pip-OS lists the slot tapes first. A slot tape shadows a boot card tape of the same file name, so the list shows one row for that name, the slot's. Deitrix keeps Pip-OS's order and adds no row, except for a tape with a label: `dx_tape_order()` puts the items of the tape in the order of the label's keys `1` to `31`, then the other items of the tape in folder order, then the boot card's. The label's title then shows in a row above the list, in the dim colour at x 4, and the list starts one row lower with 8 rows in place of 9. No label, or a label with no title, shows no heading. The selected tape's 32x32 icon sits at the top right when it has one, under a heading too. The list is read when the sub-tab opens, after each launch, and on the next frame after the slot service counted a change. When a tape went in, `dx_tapes_inserts()` moved, and the selection goes to the row of the tape whose file is `dx_tapes_focus()`, the item that starts by itself, else to the first row. Else the selection stays on the same file. When that file left, it stays on the same row, or the last row. A tape is its file name and its source, slot or boot card. When the selected tape is not the same, the result line and a pending second press go, even when a tape of the same name takes the row. After a launch the result line shows even when the tape left, as "Tape pulled while running.". Each listing logs `deitrix: tapes list n=<n> <FILE> ...`, with `*` after a slot tape. With no tapes it shows "No holotapes on the card.". When the listing fails it shows "The holotapes could not be read.".
 
 SELECT runs the selected tape. The save, the radio stop, the start sound, the launch and the poll of steps 2 to 5 live in `dx_tapes_run()` of the tape slot service, the one place that runs a program:
 

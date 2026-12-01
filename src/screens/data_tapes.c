@@ -14,7 +14,8 @@
  * service counts each change, and the list reads the holotapes again
  * when the count moved, on the next frame. After a pull the selection
  * stays on the same file, or on the same row when the file left. When a
- * tape went in, the selection goes to the first row. A slot tape shows
+ * tape went in, the selection goes to the item that starts by itself,
+ * else to the first row. A slot tape shows
  * SLOT before its kind. A tape is its file name and its source, slot or
  * boot card: a slot tape that shadows a boot card tape of that name is
  * another tape, so the state of the selected tape goes.
@@ -228,10 +229,26 @@ static void forget_tape(void)
     tapes.status[0] = '\0';
 }
 
+/* 1 when two file names match, without case. */
+static int same_file(const char *a, const char *b)
+{
+    for (;; a++, b++) {
+        char x = *a >= 'a' && *a <= 'z' ? (char)(*a - 32) : *a;
+        char y = *b >= 'a' && *b <= 'z' ? (char)(*b - 32) : *b;
+
+        if (x != y) {
+            return 0;
+        }
+        if (x == '\0') {
+            return 1;
+        }
+    }
+}
+
 /* Reads the listing again, in the order of the tape's label. The
  * selection stays on the same file when it is still there, else on the
- * same row, or the last one. When a tape went in, it goes to the first
- * row. When the selected tape is not the same, by file name and source,
+ * same row, or the last one. When a tape went in, it goes to the item
+ * of the tape that starts by itself, else to the first row. When the selected tape is not the same, by file name and source,
  * its state goes. */
 static void read_list(void)
 {
@@ -263,11 +280,19 @@ static void read_list(void)
         }
     }
     if (tapes.inserts != dx_tapes_inserts()) {
-        /* A tape went in: its first row, and the item selected before
-         * counts as another one. */
+        /* A tape went in: the item that starts by itself, else the first
+         * row, and the item selected before counts as another one. */
+        const char *focus = dx_tapes_focus();
+
         tapes.inserts = dx_tapes_inserts();
         sel = 0;
         same = 0;
+        for (i = 0; i < tapes.list.count && focus[0] != '\0'; i++) {
+            if (tapes.holos[i].slot && same_file(tapes.holos[i].file, focus)) {
+                sel = i;
+                break;
+            }
+        }
     }
     log_list();
     if (!same) {

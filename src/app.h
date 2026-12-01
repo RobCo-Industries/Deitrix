@@ -94,7 +94,10 @@ void dx_start_tab(dx_app_t *app);
  * One iteration: ticks the services and the screen whose wake times
  * passed, redraws and presents when anything changed, then waits for
  * one event, the next minute change or the earliest wake time, and
- * passes the event to dx_app_input.
+ * passes the event to dx_app_input. After the services tick it starts
+ * the start item of a tape that went in, through dx_tapes_autorun: an
+ * audio item at once, a program only with the screen on. Standby drops
+ * a start that waits.
  * Asleep it ticks and draws nothing. It waits for one event, or for the
  * next run dx_autosave_poll asks for while a wheel turn waits to be
  * stored, and never longer than DX_UPTIME_SAMPLE_MS. Each step samples

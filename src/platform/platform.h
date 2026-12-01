@@ -309,6 +309,7 @@ int32_t dx_plat_holo_open(const char *file);
 #define DX_HOLO_EV_INSERTED (1u << 0) /* a card came in and is mounted */
 #define DX_HOLO_EV_REMOVED  (1u << 1) /* the card left */
 #define DX_HOLO_EV_BAD      (1u << 2) /* the card in the slot cannot be used */
+#define DX_HOLO_EV_AT_BOOT  (1u << 3) /* beside INSERTED or BAD: the card was in at power-on */
 
 /* The DX_HOLO_EV_* bits of the slot changes since the last call, which
  * clears them. 0 for none. Call it only when hw_flags has DX_HW_TAPE. */
