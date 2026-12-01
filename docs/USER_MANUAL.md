@@ -441,7 +441,7 @@ The status row at the bottom shows the level, the moves and the time as `m:ss`.
 | Key | What it does |
 |---|---|
 | UP, DOWN | Move the cursor up or down, one tile per detent. It stops at the edges. |
-| LEFT, RIGHT | Move the cursor left or right, one tile per detent. It stops at the edges. |
+| Submenu wheel | Move the cursor left or right, one tile per detent. It stops at the edges. |
 | SELECT | Turns the tile a quarter turn clockwise |
 | Tuner | Turns the tile one quarter per detent, in the tuner's direction |
 | BACK | Opens the pause menu |
@@ -470,7 +470,7 @@ The time stops while the menu is open. UP, DOWN or the tuner move the bar, and S
 
 ### The mode selector
 
-Culvert does nothing with the mode selector. When you turn it while Culvert runs, Pip-OS ends the tape one second later. In a level Culvert ends by itself, one to two seconds after the turn. On the title, the pause menu and the solved screen it ends at the first control you use after that second. A level you did not solve is not saved, as after Quit. Deitrix then shows the selector's tab.
+A move of the mode selector ends Culvert at once, on every screen. Culvert writes its save and leaves. A level you did not solve is not saved, as after Quit. Deitrix then shows the selector's tab.
 
 ### How Culvert saves
 
