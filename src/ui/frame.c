@@ -1,5 +1,7 @@
 #include "ui/frame.h"
 
+#include "ui/gauge.h"
+
 #define TAB_X0   4 /* left edge of the first tab */
 #define TAB_PAD  8 /* space on each side of a tab label */
 #define HEADER_Y 3 /* text row of the header */
@@ -140,4 +142,23 @@ void dx_text_centered(const dx_ctx_t *ctx, int y, const char *text, uint32_t col
 {
     ctx->gfx->text((DX_SCREEN_W - dx_text_width(text, scale)) / 2, y, text, color,
                    DX_COLOR_NONE, scale);
+}
+
+/* The columns of the audio page's gauge rows: the label 12 px in, the
+ * bar from x 108, three digits at the right. */
+#define VOLUME_PAD   12
+#define VOLUME_BAR_X 108
+#define VOLUME_GAP   8
+#define VOLUME_MAX   100 /* the master runs 0 to 100 */
+
+void dx_frame_volume(const dx_ctx_t *ctx, int level)
+{
+    dx_gauge_t g;
+
+    ctx->gfx->line(0, DX_FOOTER_RULE, DX_SCREEN_W - 1, DX_FOOTER_RULE, ctx->theme.fg);
+    dx_gauge_init(&g, "VOLUME", level, VOLUME_MAX);
+    g.value_only = 1;
+    g.pad = VOLUME_PAD;
+    dx_gauge_draw(&g, ctx, (dx_rect_t){ 0, DX_FOOTER_Y, DX_SCREEN_W, DX_ROW_H },
+                  (VOLUME_BAR_X - VOLUME_PAD - VOLUME_GAP) / DX_FONT_W, 3);
 }

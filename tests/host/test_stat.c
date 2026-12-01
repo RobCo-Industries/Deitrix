@@ -260,7 +260,7 @@ TEST(about_full_profile)
     CHECK_INT(fake_find_text("About line 3 is as long as allowed..")->y + DX_ROW_H - 1 <=
                   DX_BODY_BOTTOM,
               1);
-    /* RIGHT on the last sub-tab: the first, on the same tab. */
+    /* PAGE_NEXT on the last sub-tab: the first, on the same tab. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, 0);
     CHECK(log_ends_with("deitrix: stat shows STATUS\n"));
@@ -342,7 +342,7 @@ TEST(status_ignores_keys)
     CHECK_INT(fake.presents, 0);
     CHECK_INT(fake.tone_count, 4);
     CHECK_INT(app.tab, 0);
-    /* LEFT on the first sub-tab: the last, with the move tone. */
+    /* PAGE_PREV on the first sub-tab: the last, with the move tone. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, 0);
     CHECK_INT(fake.presents, 1);
@@ -484,7 +484,7 @@ TEST(zz_no_leaks)
     CHECK_INT(fake_live_blocks(), 0);
 }
 
-/* A held key through the shell: one fresh event, then `repeats`
+/* One fresh event through the shell, then `repeats`
  * repeats, each routed, then one step. Each step starts a fresh draw
  * list, so many redraws never fill it. */
 static void held(dx_app_t *a, int type, int repeats)
@@ -500,7 +500,7 @@ static void held(dx_app_t *a, int type, int repeats)
     }
 }
 
-/* The held-key rule through the shell. STAT has no nested view, so a
+/* Repeats through the shell. STAT has no nested view, so a
  * long turn back moves one page per detent and wraps. Thirteen detents
  * on three pages are four rounds and one step back: ABOUT. */
 TEST(a_long_turn_back_goes_round_the_pages)

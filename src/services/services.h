@@ -1,7 +1,7 @@
 /*
  * The background services of the app shell: the radio, which keeps
- * playing whatever tab is shown, the autosave, the uptime and the tape
- * slot.
+ * playing whatever tab is shown, the autosave, the uptime, the tape
+ * slot and the volume wheel's indicator.
  */
 #ifndef DX_SERVICES_SERVICES_H
 #define DX_SERVICES_SERVICES_H
@@ -104,6 +104,62 @@ int dx_autosave_unsaved(void);
  * logs "deitrix: unsaved mark on" or "off", and asks for a redraw. */
 int dx_autosave_marked(void);
 
+/* One run of the service's write rules with no tick, for standby: it
+ * counts the changes made since, and writes once DX_SAVE_QUIET_MS passed
+ * after the last one or DX_SAVE_MAX_MS after the first. Returns the
+ * next time it wants to run, or 0 for none. */
+uint32_t dx_autosave_poll(uint32_t now_ms);
+
+/* The wake after standby. Call it before the wake reads the master. It
+ * writes at once every change not on the card, a change that waits from
+ * standby too, so no write waits longer for the wake. The unsaved mark
+ * then shows exactly when a change is still off the card. A save that
+ * stays off the card is due again at the next tick. No deadline from
+ * before the standby is kept, since the tick counter may have wrapped
+ * since. */
+void dx_autosave_resume(uint32_t now_ms);
+
+/* ---- Volume ------------------------------------------------------------ */
+
+/*
+ * Pip-OS owns the master: the volume wheel moves it and the kernel sends
+ * the new level as a DX_SYSEV_MASTER event. The ROM never sets it for a
+ * turn. It keeps a copy in the settings, asks the autosave to store both
+ * saves, and shows the level in the footer for DX_VOLUME_SHOW_MS after
+ * the last wheel event.
+ */
+#define DX_VOLUME_SHOW_MS 1500u
+
+/* Its init hides the indicator. Its tick hides it once the time passed,
+ * sets DX_UI_DIRTY then, and returns the end time while it shows. */
+extern const dx_service_t dx_service_volume;
+
+/* The wheel moved the master; `hint`, 0 to 100, is the level its event
+ * carries. Reads the live master, and takes `hint` only when the read
+ * fails. Sets the settings' copy to that level. When the copy changed,
+ * counts one change of the levels and plays the move tone; with the copy
+ * unchanged, as at a limit, plays the deny tone. Shows the indicator from
+ * now_ms in both cases. */
+void dx_volume_note(int hint, uint32_t now_ms);
+
+/* dx_volume_note with no tone, for a wheel event the wait before a tape
+ * kept: the tone would come after the tape, long after the turn. */
+void dx_volume_note_quiet(int hint, uint32_t now_ms);
+
+/* While the indicator shows, the live master, or the settings' copy when
+ * it cannot be read; else -1. */
+int dx_volume_shown(void);
+
+/* Reads the master from Pip-OS, as after a tape. A level that differs
+ * from the copy sets the copy and counts one change of the levels, with
+ * no indicator and no tone. Returns 1 when it changed the copy. Does
+ * nothing when the master cannot be read. */
+int dx_volume_sync(void);
+
+/* Hides the indicator at once, with no redraw asked: the screen went
+ * off. */
+void dx_volume_hide(void);
+
 /* ---- Uptime ------------------------------------------------------------ */
 
 /* The service samples ticks_ms this often at least: far less than the
@@ -180,11 +236,32 @@ int dx_sfx_play(int id);
  * and fewer than DX_SFX_DRAIN_ROUNDS rounds ran. */
 int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds);
 
+/* The events the wait keeps for the shell: at most DX_SFX_SCREEN_MAX
+ * screen events, then one master and one mode. */
+#define DX_SFX_SCREEN_MAX 8
+#define DX_SFX_KEPT_MAX (DX_SFX_SCREEN_MAX + 2)
+
+/* The most events the wait reads from the queue after it ends. */
+#define DX_SFX_TAIL_MAX 64u
+
+/* 1 for an event the wait keeps: a screen, master or mode event. Each
+ * changes the state of the ROM, and Pip-OS empties the queue at a tape's
+ * start, so the ROM would never see it again. */
+int dx_sfx_keeps(const dx_event_t *ev);
+
 /* Waits while dx_sfx_wait_more says so, through dx_plat_wait as the main
- * loop does, so the kernel keeps its services running. An event that
- * comes in the wait is dropped: Pip-OS empties the queue at a tape's
- * start anyway. */
-void dx_sfx_drain(int played);
+ * loop does, so the kernel keeps its services running. It keeps every
+ * screen event in order, and the newest master and the newest mode, for
+ * dx_sfx_kept. It drops keys and dials, as the tape's start would. A
+ * screen off ends the wait at once. Then it reads the rest of the queue
+ * with no wait, at most DX_SFX_TAIL_MAX events. Returns 1 when any screen
+ * off came, whatever follows it: the tape must not start. */
+int dx_sfx_drain(int played);
+
+/* 1 with the next event the last wait kept, 0 when none is left. The
+ * events come in the order they arrived, a master or a mode at the place
+ * of the last of its kind. */
+int dx_sfx_kept(dx_event_t *ev);
 
 /* ---- The hum ------------------------------------------------------------ */
 
@@ -263,6 +340,9 @@ extern const dx_service_t dx_service_hum;
 /* The hum's state, for the host tests. */
 dx_hum_t *dx_hum_state(void);
 
+/* The wake after standby: the next top-up is due at now_ms. */
+void dx_hum_resume(uint32_t now_ms);
+
 /* ---- Tape slot ---------------------------------------------------------- */
 
 /* The footer notices of the slot changes. */
@@ -286,6 +366,10 @@ uint32_t dx_tapes_poll(uint32_t now_ms);
 
 /* The notice the footer shows, or NULL. */
 const char *dx_tapes_notice(void);
+
+/* The screen went off: drops every notice, the one shown and the ones
+ * that wait, and logs "deitrix: notice -" when one showed. */
+void dx_tapes_hide(void);
 
 /* Back to the state before init, for the host tests. */
 void dx_tapes_reset(void);

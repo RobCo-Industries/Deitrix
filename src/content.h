@@ -30,7 +30,8 @@ void dx_content_load(void);
 /*
  * Reads DEITRIX.SAV and INV.SAV and applies them. The volume default is
  * the level Pip-OS had: `volume`. Logs one line per save. Then sets the
- * volume and the UI sound from the settings.
+ * UI sound from the settings. Pip-OS owns the master: the save sets it
+ * only on a kernel whose master cannot be read, before ABI 1.6.
  */
 void dx_content_load_saves(uint8_t volume);
 

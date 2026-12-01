@@ -16,9 +16,19 @@
  * 0 to DX_MODE_POSITIONS - 1, and code is 0. */
 /* DX_EV_SYSTEM: Pip-OS reports what it did for a control. It sends one
  * when the volume wheel moved the master and when a button changed the
- * screen state. The UI drops the type. */
+ * screen state. The UI translation drops the type: the shell takes both
+ * events before it. */
 enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4,
        DX_EV_SYSTEM = 5 };
+/* The codes of DX_EV_SYSTEM. DX_SYSEV_SCREEN: the screen state changed.
+ * DX_SYSEV_MASTER: the volume wheel turned, value holds the master after
+ * the turn, 0 to 100. It comes at a limit too, with the level unchanged. */
+enum { DX_SYSEV_SCREEN = 0, DX_SYSEV_MASTER = 1 };
+/* The values of a DX_SYSEV_SCREEN event: the new screen state. Pip-OS
+ * owns the state and paints the light white by itself. On off the ROM
+ * stops its sounds, writes its saves and sleeps. On on it wakes and
+ * draws. The light during standby keeps it asleep. */
+enum { DX_SCREEN_OFF = 0, DX_SCREEN_ON = 1, DX_SCREEN_LIGHT = 2 };
 
 /* The mode selector: one position per tab. */
 #define DX_MODE_POSITIONS 5    /* positions 0 to 4, one per tab */
@@ -240,6 +250,7 @@ int dx_plat_sysinfo(dx_sysinfo_t *out);
 #define DX_ENOSYS  (-38)
 #define DX_ENOEXEC (-40)
 #define DX_ENODEV  (-41)
+#define DX_ECANCELED (-43)
 
 /*
  * Sets the clock to unix_seconds. Pip-OS also writes the clock chip
@@ -276,10 +287,8 @@ int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max);
  * exit status, 0 to 255, or a negative error: DX_EFAULT when it
  * faulted or was killed, DX_ENOEXEC when it failed validation, DX_EIO
  * on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
- * slot card was pulled while it ran, and -43 when the mode selector
- * ended it. The seam has no name for -43, and TAPES shows it as any
- * other error. The ROM's drawing
- * state comes back, but the back buffer holds what the tape drew.
+ * slot card was pulled while it ran, and DX_ECANCELED when the mode
+ * selector ended it. The ROM's drawing state comes back, but the back buffer holds what the tape drew.
  */
 int32_t dx_plat_holo_launch(const char *file, const char *args);
 

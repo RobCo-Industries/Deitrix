@@ -16,7 +16,7 @@ typedef struct dx_subtabs {
 /* Takes at most DX_SUBTABS_MAX labels; the first is active. */
 void dx_subtabs_init(dx_subtabs_t *st, const char *const *labels, int count);
 
-/* LEFT and RIGHT move by one, repeats too. Past the last page comes the
+/* PAGE_PREV and PAGE_NEXT, one per wheel detent, move by one page. Past the last page comes the
  * first, and before the first the last. With fewer than two pages they
  * return DX_UI_IGNORED: the page stays and the tab stays. */
 unsigned dx_subtabs_event(dx_subtabs_t *st, const dx_ui_event_t *ev);

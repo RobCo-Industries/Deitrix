@@ -116,12 +116,12 @@ TEST(culvert_cursor_stops_at_edges)
 
     start_fresh(0);
     for (i = 0; i < 12; i++) {
-        ev(CV_EV_BUTTON, CV_KEY_LEFT, CV_REPEAT, 0);
+        key(CV_KEY_LEFT, 0);
     }
     CHECK_INT(g.cx, 0);
     CHECK_INT(g.log, CV_LOG_IDLE);
     for (i = 0; i < 12; i++) {
-        ev(CV_EV_BUTTON, CV_KEY_DOWN, CV_REPEAT, 0);
+        key(CV_KEY_DOWN, 0);
     }
     CHECK_INT(g.cy, g.lv.h - 1);
     key(CV_KEY_UP, 0);
@@ -135,47 +135,25 @@ TEST(culvert_cursor_stops_at_edges)
     CHECK_INT(g.fx, 0);
 }
 
-TEST(culvert_held_select_turns_once)
+/* A press turns the tile once, clockwise. A release does nothing, on
+ * the title or in a level. */
+TEST(culvert_select_turns_once)
 {
     uint8_t before;
-    int i;
 
-    start_fresh(0);
+    cv_game_init(&g, 0, 0);
+    ev(CV_EV_BUTTON, CV_KEY_SELECT, CV_RELEASE, 0);
+    CHECK_INT(g.st, CV_ST_TITLE);
+    CHECK_INT(g.log, CV_LOG_NONE);
+    key(CV_KEY_SELECT, 0);
+    CHECK_INT(g.st, CV_ST_PLAY);
     before = g.lv.mask[g.cy * g.lv.w + g.cx];
     key(CV_KEY_SELECT, 0);
     CHECK_INT(g.log, CV_LOG_TURN);
-    CHECK_INT(g.moves, 1);
-    for (i = 0; i < 10; i++) {
-        ev(CV_EV_BUTTON, CV_KEY_SELECT, CV_REPEAT, 0);
-        CHECK_INT(g.log, CV_LOG_NONE);
-    }
     ev(CV_EV_BUTTON, CV_KEY_SELECT, CV_RELEASE, 0);
+    CHECK_INT(g.log, CV_LOG_NONE);
     CHECK_INT(g.moves, 1);
     CHECK_INT(g.lv.mask[g.cy * g.lv.w + g.cx], cv_rot_cw(before));
-}
-
-/* A SELECT held from the launch reaches the tape as repeats and a
- * release, never as a press: the kernel empties the queue when the
- * tape starts. The title stays until a fresh press. */
-TEST(culvert_title_ignores_select_repeats)
-{
-    static const uint32_t codes[] = { CV_KEY_SELECT, CV_KEY_DIAL };
-    int k;
-    int i;
-
-    cv_game_init(&g, 0, 0);
-    for (k = 0; k < 2; k++) {
-        for (i = 0; i < 10; i++) {
-            ev(CV_EV_BUTTON, codes[k], CV_REPEAT, 0);
-            CHECK_INT(g.st, CV_ST_TITLE);
-            CHECK_INT(g.log, CV_LOG_NONE);
-        }
-        ev(CV_EV_BUTTON, codes[k], CV_RELEASE, 0);
-        CHECK_INT(g.st, CV_ST_TITLE);
-        CHECK_INT(g.menu, 0);
-    }
-    key(CV_KEY_SELECT, 0);
-    CHECK_INT(g.st, CV_ST_PLAY);
 }
 
 TEST(culvert_dial_turns_both_ways)
@@ -363,43 +341,6 @@ TEST(culvert_timer_across_wrap)
     CHECK_INT(cv_game_time(&g, 0x00000100u), 3000 + 0x200);
 }
 
-TEST(culvert_dial_push_is_select)
-{
-    uint8_t before;
-    int i;
-
-    /* Title: the push chooses New game. */
-    cv_game_init(&g, 0, 0);
-    key(CV_KEY_DIAL, 0);
-    CHECK_INT(g.st, CV_ST_PLAY);
-    CHECK_INT(g.lv.level, 1);
-    /* Play: the push turns once, and a held push does not repeat. */
-    before = g.lv.mask[g.cy * g.lv.w + g.cx];
-    key(CV_KEY_DIAL, 0);
-    CHECK_INT(g.log, CV_LOG_TURN);
-    CHECK_INT(g.moves, 1);
-    for (i = 0; i < 10; i++) {
-        ev(CV_EV_BUTTON, CV_KEY_DIAL, CV_REPEAT, 0);
-        CHECK_INT(g.log, CV_LOG_NONE);
-    }
-    ev(CV_EV_BUTTON, CV_KEY_DIAL, CV_RELEASE, 0);
-    CHECK_INT(g.moves, 1);
-    CHECK_INT(g.lv.mask[g.cy * g.lv.w + g.cx], cv_rot_cw(before));
-    /* Pause: the push picks Resume. */
-    key(CV_KEY_BACK, 0);
-    CHECK_INT(g.st, CV_ST_PAUSE);
-    key(CV_KEY_DIAL, 0);
-    CHECK_INT(g.st, CV_ST_PLAY);
-    CHECK_INT(g.log, CV_LOG_RESUME);
-    /* Solved: the push starts the next level after the flourish. */
-    solve(0);
-    CHECK_INT(g.st, CV_ST_SOLVED);
-    cv_game_tick(&g, CV_FLOURISH_MS * CV_FLOURISH_FRAMES);
-    key(CV_KEY_DIAL, 5000);
-    CHECK_INT(g.st, CV_ST_PLAY);
-    CHECK_INT(g.lv.level, 2);
-}
-
 /* Sets every tile to the solution, then puts the first end cap or tee
  * (four distinct orientations) `ahead` clockwise quarters before its
  * solution, with the cursor on it. Returns 0 if level 1 has no such tile. */
@@ -550,6 +491,76 @@ TEST(culvert_dial_menu_moves_by_steps)
     g.menu = 0;
     ev(CV_EV_DIAL, 0, 2, 0);
     CHECK_INT(cv_menu_item(&g, g.menu), CV_ITEM_QUIT);
-    key(CV_KEY_DIAL, 0);
+    key(CV_KEY_SELECT, 0);
     CHECK_INT(g.st, CV_ST_EXIT);
+}
+
+static void mode(uint32_t now)
+{
+    ev(CV_EV_MODE, 0, 0, now);
+}
+
+static void check_mode_exit(void)
+{
+    CHECK_INT(g.st, CV_ST_EXIT);
+    CHECK(g.fx & CV_FX_SAVE);
+    CHECK(g.fx & CV_FX_EXIT);
+    CHECK_INT(g.log, CV_LOG_EXIT);
+}
+
+TEST(culvert_mode_leaves_from_every_state)
+{
+    /* The title. */
+    cv_game_init(&g, 0, 0);
+    mode(0);
+    check_mode_exit();
+    /* A level. */
+    start_fresh(0);
+    key(CV_KEY_SELECT, 0);
+    mode(10);
+    check_mode_exit();
+    /* The pause menu. */
+    start_fresh(0);
+    key(CV_KEY_BACK, 0);
+    CHECK_INT(g.st, CV_ST_PAUSE);
+    mode(10);
+    check_mode_exit();
+    /* The solved screen during its flourish. */
+    start_fresh(0);
+    solve(0);
+    CHECK_INT(g.st, CV_ST_SOLVED);
+    CHECK(g.frame < CV_FLOURISH_FRAMES);
+    mode(10);
+    check_mode_exit();
+    /* The solved screen after it. */
+    start_fresh(0);
+    solve(0);
+    cv_game_tick(&g, CV_FLOURISH_MS * CV_FLOURISH_FRAMES);
+    CHECK_INT(g.frame, CV_FLOURISH_FRAMES);
+    mode(5000);
+    check_mode_exit();
+}
+
+TEST(culvert_mode_keeps_the_last_solve)
+{
+    uint32_t turns;
+
+    start_fresh(0);
+    turns = solve(0);
+    mode(10);
+    check_mode_exit();
+    CHECK_INT(g.save.highest, 2);
+    CHECK_INT(g.save.best[0], turns);
+    /* A level in play after that: the same record. */
+    start_fresh(0);
+    solve(0);
+    cv_game_tick(&g, CV_FLOURISH_MS * CV_FLOURISH_FRAMES);
+    key(CV_KEY_SELECT, 5000);
+    CHECK_INT(g.lv.level, 2);
+    key(CV_KEY_SELECT, 5000);
+    CHECK_INT(g.st, CV_ST_PLAY);
+    mode(20);
+    check_mode_exit();
+    CHECK_INT(g.save.highest, 2);
+    CHECK_INT(g.save.best[0], turns);
 }

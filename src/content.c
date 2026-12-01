@@ -298,7 +298,10 @@ void dx_content_load_saves(uint8_t volume)
     }
     log_end(&sb);
 
-    dx_plat_volume(settings.volume);
+    if (dx_plat_master() < 0) {
+        /* A kernel whose master cannot be read: the save sets it. */
+        dx_plat_volume(settings.volume);
+    }
     dx_ui_sound_enable(settings.ui_sound);
 }
 

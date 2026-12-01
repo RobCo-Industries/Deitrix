@@ -27,6 +27,11 @@
 /* A top level whose only keys move between sub-tabs. */
 #define DX_HINT_PAGE  "WHEEL: page"
 
+/* The volume indicator in the footer: the rule, then one gauge row
+ * "VOLUME" at DX_FOOTER_Y over the whole width, with the columns of the
+ * audio page's rows. Every pixel stays at or under the rule. */
+void dx_frame_volume(const dx_ctx_t *ctx, int level);
+
 /* The body area between the header and the footer rules. */
 dx_rect_t dx_frame_body(void);
 

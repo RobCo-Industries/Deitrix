@@ -1,5 +1,6 @@
 /* The frame, drawn into the recorder. */
 #include "rc_test.h"
+#include "tfmt.h"
 
 #include <string.h>
 
@@ -216,6 +217,37 @@ TEST(footer_draw_list)
     dx_frame_footer(&c, DX_FRAME_HINT);
     CHECK_STR(fake.draws, "line 0 215 319 215 fg\n"
                           "text 96 220 \"MODE: change tab\" dim none s1\n");
+}
+
+TEST(volume_footer_draw_list)
+{
+    static const int levels[] = { 0, 55, 100 };
+    dx_rect_t band = { 0, DX_FOOTER_RULE, DX_SCREEN_W, DX_SCREEN_H - DX_FOOTER_RULE };
+    char num[8];
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        const fake_text_t *label, *value;
+        dx_ctx_t c;
+
+        fake_reset();
+        c = fake_ctx();
+        dx_frame_volume(&c, levels[i]);
+        CHECK(strncmp(fake.draws, "line 0 215 319 215 fg\n", 22) == 0);
+        label = fake_find_text("VOLUME");
+        CHECK(label != NULL && label->x == 12 && label->y == DX_FOOTER_Y);
+        tfmt(num, sizeof(num), "%d", levels[i]);
+        value = fake_find_text(num);
+        /* Three digits at the right, as on the audio page. */
+        CHECK(value != NULL && value->y == DX_FOOTER_Y);
+        CHECK(value != NULL && value->x + (int)strlen(num) * 8 == DX_SCREEN_W - 4);
+        /* The bar's frame starts at x 108. */
+        CHECK(fake.rect_count >= 1 && fake.rects[0].x == 108 && !fake.rects[0].filled);
+        CHECK(fake.rect_count >= 1 && fake.rects[0].y >= DX_FOOTER_Y);
+        CHECK_EQ(fake.rect_count, levels[i] > 0 ? 2 : 1);
+        CHECK(fake_all_points_inside(band));
+        CHECK(strstr(fake.draws, "/") == NULL);
+    }
 }
 
 TEST(rom_screens)

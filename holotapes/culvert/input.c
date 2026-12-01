@@ -36,6 +36,12 @@ int cv_input_map(const cv_kernel_event_t *kev, cv_input_t *out)
             return 0;
         }
     }
+    if (kev->type == CV_K_EV_MODE) {
+        out->type = CV_EV_MODE;
+        out->code = 0;
+        out->value = kev->value;
+        return 1;
+    }
     if (kev->type == CV_K_EV_BUTTON && kev->code == CV_K_BTN_PUSH) {
         if (kev->value == CV_K_CLICK) {
             return key(out, CV_KEY_SELECT, 1);

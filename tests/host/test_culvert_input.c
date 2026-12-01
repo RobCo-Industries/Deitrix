@@ -81,11 +81,37 @@ TEST(culvert_input_push)
 
 TEST(culvert_input_rest_dropped)
 {
-    check_dropped(4, 0, 2);      /* a mode event */
     check_dropped(5, 0, 1);      /* a system event */
     check_dropped(3, 0, 1);      /* a slot event */
     check_dropped(CV_K_EV_DIAL, 3, 1); /* an unknown dial */
     check_dropped(0, 0, 0);
+}
+
+TEST(culvert_input_mode)
+{
+    int32_t pos;
+
+    for (pos = 0; pos <= 4; pos++) {
+        cv_kernel_event_t kev = { CV_K_EV_MODE, 0, pos };
+        cv_input_t in = filled;
+
+        CHECK_INT(cv_input_map(&kev, &in), 1);
+        CHECK_INT(in.type, CV_EV_MODE);
+        CHECK_INT(in.code, 0);
+        CHECK_INT(in.value, pos);
+    }
+}
+
+TEST(culvert_input_mode_leaves_through_the_game)
+{
+    static cv_game_t g;
+    cv_input_t in = filled;
+
+    cv_game_init(&g, 0, 0);
+    give(&g, CV_K_EV_MODE, 0, 2, &in);
+    CHECK_INT(g.st, CV_ST_EXIT);
+    CHECK(g.fx & CV_FX_EXIT);
+    CHECK(g.fx & CV_FX_SAVE);
 }
 
 TEST(culvert_input_click_starts_level)

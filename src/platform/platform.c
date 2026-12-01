@@ -6,6 +6,7 @@
 #include "app.h"
 #include "model/mode.h"
 #include "platform/platform.h"
+#include "services/services.h"
 
 /* The fallback when gfx_info fails, which Pip-OS does not do today. */
 #define FALLBACK_FG 0x33e066u
@@ -13,6 +14,11 @@
 _Static_assert(DX_EV_BUTTON == PIP_EV_BUTTON && DX_EV_DIAL == PIP_EV_DIAL, "event types");
 _Static_assert(DX_EV_TAPE == PIP_EV_TAPE && DX_EV_MODE == PIP_EV_MODE, "event types");
 _Static_assert(DX_EV_SYSTEM == PIP_EV_SYSTEM, "event types");
+_Static_assert(DX_SYSEV_SCREEN == PIP_SYSEV_SCREEN && DX_SYSEV_MASTER == PIP_SYSEV_MASTER,
+               "system event codes");
+_Static_assert(DX_SCREEN_OFF == PIP_SCREEN_OFF && DX_SCREEN_ON == PIP_SCREEN_ON &&
+                   DX_SCREEN_LIGHT == PIP_SCREEN_LIGHT,
+               "screen states");
 _Static_assert(DX_HW_RTC == PIP_HW_RTC && DX_HW_AUDIO == PIP_HW_AUDIO && DX_HW_TAPE == PIP_HW_TAPE,
                "hw_flags");
 _Static_assert(DX_HW_AUDIO_MID == PIP_HW_AUDIO_MID && DX_HW_CONTROLS == PIP_HW_CONTROLS,
@@ -22,7 +28,13 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                    DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
+_Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
+/* A held power button halts Pip-OS with no event first. A change made
+ * just before the press must reach the card before that. */
+_Static_assert(DX_SAVE_QUIET_MS + 500u <= PIP_POWER_HOLD_MS,
+               "a save must wait less than the power button's hold, or a change "
+               "made just before a held press is lost");
 _Static_assert(DX_PRESS_RELEASE == PIP_EV_RELEASE && DX_PRESS_DOWN == PIP_EV_PRESS, "press");
 _Static_assert(DX_PRESS_LONG == PIP_EV_LONG && DX_PRESS_CLICK == PIP_EV_CLICK, "press");
 _Static_assert(DX_DIAL_LIST == PIP_DIAL_LIST && DX_DIAL_SUB == PIP_DIAL_SUB &&

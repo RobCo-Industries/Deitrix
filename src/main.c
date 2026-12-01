@@ -72,7 +72,10 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->service_count = 0;
     app->tab_changed = NULL;
     app->notice = NULL;
-    dx_latch_init(&app->latch);
+    app->drawn_volume = -1;
+    app->light = 0;
+    app->asleep = 0;
+    app->store_wait = 0;
     enter(app);
     return 0;
 }
@@ -163,6 +166,23 @@ static void log_tab(const char *name)
     dx_plat_log(line);
 }
 
+/* "deitrix: volume shown=<n>" or "deitrix: volume hidden". */
+static void log_volume(int shown)
+{
+    char line[LOG_MAX];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, (int)sizeof(line));
+    if (shown >= 0) {
+        dx_sb_str(&sb, "deitrix: volume shown=");
+        dx_sb_int(&sb, shown);
+    } else {
+        dx_sb_str(&sb, "deitrix: volume hidden");
+    }
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
 static void draw(dx_app_t *app, int32_t minute)
 {
     const dx_screen_t *s = active(app);
@@ -172,6 +192,7 @@ static void draw(dx_app_t *app, int32_t minute)
     char clock[DX_CLOCK_TEXT_SIZE];
     int first = app->drawn_tab < 0;
     int tab_changed = app->tab != app->drawn_tab;
+    int shown;
 
     dx_clock_text(minute, clock);
     g->clear(app->ctx.theme.bg);
@@ -184,7 +205,12 @@ static void draw(dx_app_t *app, int32_t minute)
         s->draw(s->st, &app->ctx, body);
         g->clip(0, 0, 0, 0);
     }
-    if (dx_tapes_notice() != NULL) {
+    shown = dx_volume_shown();
+    if (shown >= 0) {
+        /* The volume takes the footer for a while: the keys still work
+         * as the hidden hint says. */
+        dx_frame_volume(&app->ctx, shown);
+    } else if (dx_tapes_notice() != NULL) {
         /* A notice takes the hint's place for a while: the keys still
          * work as the hint says. */
         dx_frame_notice(&app->ctx, dx_tapes_notice());
@@ -204,6 +230,10 @@ static void draw(dx_app_t *app, int32_t minute)
         dx_sfx_weep();
     } else if (tab_changed) {
         log_tab(s->name);
+    }
+    if (shown != app->drawn_volume) {
+        log_volume(shown);
+        app->drawn_volume = shown;
     }
 }
 
@@ -249,12 +279,22 @@ void dx_app_set_tab(dx_app_t *app, int tab)
     set_tab(app, tab);
 }
 
+static void take_kept(dx_app_t *app);
+
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 {
     const dx_screen_t *s = active(app);
     unsigned result = DX_UI_IGNORED;
     int changed = 0;
 
+    if (app->asleep) {
+        /* Standby: no event reaches a screen, the mode neither. */
+        return;
+    }
+    if (app->light && ev->type != DX_UI_MODE) {
+        /* No picture is on screen: only the mode selector applies. */
+        return;
+    }
     if (app->notice != NULL) {
         /* The first event ends the shell's notice. */
         app->notice = NULL;
@@ -265,9 +305,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
         changed = follow_mode(app, ev->value);
         dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
         wake_services(app);
-        return;
-    }
-    if (dx_latch_swallow(&app->latch, ev)) {
         return;
     }
     if (s->event != NULL) {
@@ -281,20 +318,134 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
         app->wake_on = s->tick != NULL;
         app->wake = dx_plat_ticks();
         if (result & DX_UI_RESYNC) {
-            /* The selector may have moved with no event. */
+            /* The selector and the volume wheel may have moved with no
+             * event, as while a tape ran. */
             changed = follow_mode(app, DX_MODE_NONE);
+            dx_volume_sync();
         }
     }
-    dx_latch_note(&app->latch, ev, result, changed);
     dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
     wake_services(app);
+    /* Last: a kept event may change the tab, start the light or standby.
+     * Every value above came from the screen of `ev`, so none is written
+     * after the replay. */
+    take_kept(app);
+}
+
+/* The screen went off: the ROM stops every sound, writes what waits and
+ * sleeps. A failed write stays counted: the autosave tries again at the
+ * wake. The volume bar and the tape notice end here, since nobody sees
+ * them: no deadline of theirs outlives the standby. */
+static void standby(dx_app_t *app)
+{
+    app->asleep = 1;
+    dx_radio_stop();
+    dx_hum_halt();
+    /* A station in the tuning state leaves its tuner sound to play. */
+    dx_plat_audio_stop();
+    dx_autosave_flush(dx_plat_ticks());
+    dx_volume_hide();
+    dx_tapes_hide();
+    dx_plat_log("deitrix: power off\n");
+}
+
+/* The screen came on: the master and the selector may have moved. The
+ * view stays as it was unless the selector moved, and no sound plays.
+ * "deitrix: power on" follows the frame's present. */
+static void wake(dx_app_t *app)
+{
+    const dx_screen_t *s;
+    uint32_t now = 0;
+    uint32_t ticks;
+    int valid;
+
+    app->asleep = 0;
+    app->store_wait = 0;
+    ticks = dx_plat_ticks();
+    /* A wheel turn that waits goes to the card now, before the frame, and
+     * the mark follows. The tick counter may have wrapped in standby: the
+     * deadlines kept from before it start again from the wake. */
+    dx_autosave_resume(ticks);
+    dx_volume_sync();
+    follow_mode(app, DX_MODE_NONE);
+    ticks = dx_plat_ticks();
+    app->ctx.now_ms = ticks;
+    dx_hum_resume(ticks);
+    wake_services(app);
+    s = active(app);
+    app->wake_on = s->tick != NULL;
+    app->wake = ticks;
+    if (app->wake_on) {
+        /* As a step: the screen ticks at the wake's time, then draws. */
+        unsigned flags = 0;
+        uint32_t next = s->tick(s->st, ticks, &flags);
+
+        app->wake_on = next != 0;
+        app->wake = next;
+    }
+    app->dirty = 1;
+    valid = dx_plat_time(&now);
+    draw(app, dx_clock_minute(valid, now));
+    dx_plat_log("deitrix: power on\n");
+}
+
+/* Pip-OS changed the screen state. The value is the state, never a
+ * toggle, so an event the ROM missed does not matter. The light ends on
+ * the change to on and to off, and off starts standby. Not routed, so
+ * the notice stays. */
+static void screen_state(dx_app_t *app, int32_t value)
+{
+    int light;
+
+    if (value < DX_SCREEN_OFF || value > DX_SCREEN_LIGHT) {
+        return;
+    }
+    if (app->asleep) {
+        /* Only on ends standby: the light keeps it. */
+        if (value == DX_SCREEN_ON) {
+            wake(app);
+        }
+        return;
+    }
+    light = value == DX_SCREEN_LIGHT;
+    if (light != app->light) {
+        app->light = light;
+        if (light) {
+            dx_plat_log("deitrix: light on\n");
+        } else {
+            dx_plat_log("deitrix: light off\n");
+            app->dirty = 1;
+        }
+    }
+    if (value == DX_SCREEN_OFF) {
+        standby(app);
+    }
 }
 
 void dx_app_input(dx_app_t *app, const dx_event_t *ev)
 {
     dx_ui_event_t uev;
-    int steps = dx_ui_translate(ev, &uev);
+    int steps;
     int i;
+
+    if (app->asleep) {
+        /* Standby takes its events in dx_app_step. */
+        return;
+    }
+    if (ev->type == DX_EV_SYSTEM) {
+        /* Pip-OS moved the master: show it and keep it. The value is a
+         * hint only: the service reads the live master. Not routed, so
+         * the notice stays. */
+        if (ev->code == DX_SYSEV_MASTER && ev->value >= 0 && ev->value <= 100) {
+            dx_volume_note((int)ev->value, dx_plat_ticks());
+            app->dirty = 1;
+            wake_services(app);
+        } else if (ev->code == DX_SYSEV_SCREEN) {
+            screen_state(app, ev->value);
+        }
+        return;
+    }
+    steps = dx_ui_translate(ev, &uev);
 
     for (i = 0; i < steps; i++) {
         uev.repeat = i > 0;
@@ -336,6 +487,73 @@ static uint32_t wait_time(const dx_app_t *app)
     return timeout;
 }
 
+/* An event in standby. Only the system events count: the mode and the
+ * slot are read at the wake. */
+static void sleep_event(dx_app_t *app, const dx_event_t *evp)
+{
+    dx_event_t ev = *evp;
+
+    if (ev.type != DX_EV_SYSTEM) {
+        return;
+    }
+    if (ev.code == DX_SYSEV_MASTER && ev.value >= 0 && ev.value <= 100) {
+        /* Pip-OS moved the master: keep it, show and play nothing. An
+         * event that changes nothing starts and moves no write. */
+        if (dx_volume_sync()) {
+            app->store_wait = dx_autosave_poll(dx_plat_ticks()) != 0;
+        }
+    } else if (ev.code == DX_SYSEV_SCREEN) {
+        screen_state(app, ev.value);
+    }
+}
+
+/* One step of standby: no tick and no frame. The wait ends at an event,
+ * at the autosave's next run while a wheel turn waits, or after
+ * DX_UPTIME_SAMPLE_MS, so the uptime sees every wrap of the tick counter. */
+static void sleep_step(dx_app_t *app)
+{
+    uint32_t ticks = dx_plat_ticks();
+    uint32_t timeout = DX_UPTIME_SAMPLE_MS;
+    uint32_t t;
+    dx_event_t ev;
+
+    dx_uptime_s(ticks, NULL);
+    if (app->store_wait) {
+        /* The autosave's own rules: no service ticks to run them. */
+        uint32_t next = dx_autosave_poll(ticks);
+
+        app->store_wait = next != 0;
+        if (next != 0 && (t = until(ticks, next)) < timeout) {
+            timeout = t;
+        }
+    }
+    if (dx_plat_wait(&ev, timeout)) {
+        sleep_event(app, &ev);
+    }
+}
+
+/* The events the wait before a tape kept, in order, each as the main
+ * loop would take it now. A master event shows the bar with no tone: the
+ * turn ended before the tape. */
+static void take_kept(dx_app_t *app)
+{
+    dx_event_t ev;
+
+    while (dx_sfx_kept(&ev)) {
+        if (app->asleep) {
+            sleep_event(app, &ev);
+        } else if (ev.type == DX_EV_SYSTEM && ev.code == DX_SYSEV_MASTER) {
+            if (ev.value >= 0 && ev.value <= 100) {
+                dx_volume_note_quiet((int)ev.value, dx_plat_ticks());
+                app->dirty = 1;
+                wake_services(app);
+            }
+        } else {
+            dx_app_input(app, &ev);
+        }
+    }
+}
+
 void dx_app_step(dx_app_t *app)
 {
     const dx_screen_t *s = active(app);
@@ -345,6 +563,10 @@ void dx_app_step(dx_app_t *app)
     uint32_t ticks = dx_plat_ticks();
     dx_event_t ev;
 
+    if (app->asleep) {
+        sleep_step(app);
+        return;
+    }
     app->ctx.now_ms = ticks;
     tick_services(app, ticks);
     if (app->wake_on && dx_ticks_due(ticks, app->wake)) {
@@ -378,7 +600,7 @@ void dx_app_step(dx_app_t *app)
  * same step. */
 static const dx_service_t *const rom_services[] = { &dx_service_radio, &dx_service_hum,
                                                     &dx_service_autosave, &dx_service_uptime,
-                                                    &dx_service_tapes };
+                                                    &dx_service_tapes, &dx_service_volume };
 
 static void remember_tab(int tab)
 {
@@ -394,7 +616,9 @@ int32_t dx_start_volume(void)
 
 void dx_start_levels(int32_t start_master)
 {
-    if (start_master >= 0 && start_master != (int32_t)dx_content_settings()->volume) {
+    /* The kernel's master wins: a wheel turn before the start, or an
+     * edit of PIPOS.SET, reaches both saves once. */
+    if (start_master >= 0 && dx_settings_set_volume(dx_content_settings(), (int)start_master)) {
         dx_autosave_note_levels();
     }
 }

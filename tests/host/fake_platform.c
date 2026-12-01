@@ -75,6 +75,7 @@ void fake_reset(void)
     }
     fake.rate = DX_RATE_LO;
     fake.mode = DX_MODE_ABSENT;
+    fake.screen = DX_SCREEN_ON;
     for (int i = 0; i < FAKE_HANDLES; i++) {
         fake.handle_file[i] = -1;
     }
@@ -141,6 +142,30 @@ int fake_mode(int position)
 int fake_turn(uint32_t dial, int32_t detents)
 {
     fake_push(DX_EV_DIAL, dial, detents);
+    return 1;
+}
+
+int fake_wheel(int detents)
+{
+    int level = (int)fake.volume + 5 * detents;
+
+    level = level < 0 ? 0 : level > 100 ? 100 : level;
+    fake.volume = (uint32_t)level;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_MASTER, level);
+    return 1;
+}
+
+int fake_light(void)
+{
+    fake.screen = fake.screen == DX_SCREEN_LIGHT ? DX_SCREEN_ON : DX_SCREEN_LIGHT;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, fake.screen);
+    return 1;
+}
+
+int fake_power(void)
+{
+    fake.screen = fake.screen == DX_SCREEN_OFF ? DX_SCREEN_ON : DX_SCREEN_OFF;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, fake.screen);
     return 1;
 }
 
@@ -874,6 +899,9 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
     fake.holo_events |= fake.launch_events;
     if (fake.launch_mode_on) {
         fake.mode = fake.launch_mode;
+    }
+    if (fake.launch_volume_on) {
+        fake.volume = fake.launch_volume;
     }
     return fake.launch_rc;
 }

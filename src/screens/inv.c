@@ -167,7 +167,7 @@ static unsigned list_event(const dx_items_t *it, const dx_ui_event_t *ev)
         }
         s.detail = dx_inv_item_at(it, s.cat, l.sel);
         log_line("open=", it->items[s.detail].id, -1);
-        return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
+        return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     r = dx_list_event(&l, ev);
     if (r & DX_UI_HANDLED) {
@@ -189,8 +189,7 @@ static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
 
     if (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT) {
         /* The wheel always pages. Each detent closes the detail and moves
-         * the category, with no LEVEL: the latch would swallow the rest
-         * of the turn. With one category it does nothing and the detail
+         * the category, so every detent of a turn pages. With one category it does nothing and the detail
          * stays: the shell plays the deny tone for a fresh detent. */
         if (it->cat_count < 2) {
             return DX_UI_IGNORED;
@@ -201,7 +200,7 @@ static unsigned detail_event(dx_items_t *it, const dx_ui_event_t *ev)
     if (dx_ui_is_back(ev)) {
         s.detail = -1;
         log_line("back row=", NULL, s.sel[s.cat]);
-        return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
+        return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     if (turn != 0) {
         /* One step per detent. At 0 or 999 the model refuses: the shell
@@ -321,9 +320,9 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
         r = s.detail >= 0 ? detail_event(it, ev) : list_event(it, ev);
     }
     if (!logged && !(r == DX_UI_IGNORED && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT))) {
-        /* A key that changed nothing. A test waits for this line to
-         * know the frame before it is on screen. LEFT or RIGHT that the
-         * screen ignores logs nothing. */
+        /* An event that changed nothing. A test waits for this line
+         * to know the frame before it is on screen. A wheel detent that
+         * the screen ignores logs nothing. */
         log_line("idle", NULL, -1);
     }
     return r;

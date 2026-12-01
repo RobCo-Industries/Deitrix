@@ -145,7 +145,7 @@ static void draw_header(void)
 {
     fill(0, 0, SCREEN_W, 28, 0);
     text(GRID_X, -3, "CULVERT", fg, 2);
-    text(SCREEN_W - GRID_X - text_w("BACK: menu", 1), 5, "BACK: menu", dim, 1);
+    text(SCREEN_W - GRID_X - text_w("HOLD: menu", 1), 5, "HOLD: menu", dim, 1);
     fill(0, 27, SCREEN_W, 1, faint);
 }
 
@@ -214,7 +214,7 @@ static void draw_title(const cv_game_t *g)
         draw_item(140 + i * 22, 192, item_text(g, cv_menu_item(g, i), buf, sizeof buf),
                   i == g->menu);
     }
-    text_center(218, "UP/DOWN: choose  SELECT: confirm", dim, 1);
+    text_center(218, "TURN: choose  PUSH: confirm", dim, 1);
 }
 
 static void draw_box(int w, int h)
@@ -252,7 +252,7 @@ static void draw_done(const cv_game_t *g)
     pip_snprintf(line, sizeof line, "Level %u done in %s move%s", (unsigned)g->lv.level, num,
                  g->moves == 1 ? "" : "s");
     text_center(y + 10, line, fg, 1);
-    text_center(y + 32, "SELECT: next level", dim, 1);
+    text_center(y + 32, "PUSH: next level", dim, 1);
 }
 
 static void draw_play(const cv_game_t *g, uint32_t now)

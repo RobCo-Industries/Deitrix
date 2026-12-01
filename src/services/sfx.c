@@ -173,19 +173,119 @@ int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds)
 /* One wait at most this long: a short step keeps the end close. */
 #define DRAIN_STEP_MS 10u
 
-void dx_sfx_drain(int played)
+/* The kinds the wait keeps. Master and mode are states, so only the
+ * newest event of each matters. Screen events are not: off then light
+ * keeps a sleeping ROM asleep, so each one is kept, in order. */
+enum { KEPT_SCREEN, KEPT_MASTER, KEPT_MODE };
+_Static_assert(DX_SFX_KEPT_MAX == DX_SFX_SCREEN_MAX + 2,
+               "the screen slots, then one slot for master and one for mode");
+
+/* The kept events in the order they came, oldest first. */
+static dx_event_t kept[DX_SFX_KEPT_MAX];
+static int kept_count;
+static int kept_next;
+/* 1 when the wait saw a screen off: the tape must not start. */
+static int kept_held;
+
+/* The kind of an event the wait keeps, or -1. */
+static int kept_kind(const dx_event_t *ev)
+{
+    if (ev->type == DX_EV_MODE) {
+        return KEPT_MODE;
+    }
+    if (ev->type != DX_EV_SYSTEM) {
+        return -1;
+    }
+    return ev->code == DX_SYSEV_SCREEN ? KEPT_SCREEN
+         : ev->code == DX_SYSEV_MASTER ? KEPT_MASTER : -1;
+}
+
+int dx_sfx_keeps(const dx_event_t *ev)
+{
+    return kept_kind(ev) >= 0;
+}
+
+/* Drops the kept event at i, the later ones move up. */
+static void drop_kept(int i)
+{
+    for (; i + 1 < kept_count; i++) {
+        kept[i] = kept[i + 1];
+    }
+    kept_count--;
+}
+
+/* Keeps ev last. A master or mode event drops the one of its kind kept
+ * before. A screen event drops nothing, but when the screen slots are
+ * full it takes the place of the newest one: a person clicks only a few
+ * times in the sound, and the last state is never lost. */
+static void keep(const dx_event_t *ev)
+{
+    int kind = kept_kind(ev);
+    int same = 0;
+    int last = -1;
+    int i;
+
+    if (kind < 0) {
+        return; /* keys and dials drop, as the tape's start would */
+    }
+    for (i = 0; i < kept_count; i++) {
+        if (kept_kind(&kept[i]) == kind) {
+            same++;
+            last = i;
+        }
+    }
+    if (last >= 0 && (kind != KEPT_SCREEN || same == DX_SFX_SCREEN_MAX)) {
+        drop_kept(last);
+    }
+    kept[kept_count++] = *ev;
+    if (kind == KEPT_SCREEN && ev->value == DX_SCREEN_OFF) {
+        kept_held = 1;
+    }
+}
+
+int dx_sfx_drain(int played)
 {
     uint32_t start = dx_plat_ticks();
     uint32_t waited = 0;
     unsigned n;
+    dx_event_t ev;
 
+    kept_count = 0;
+    kept_next = 0;
+    kept_held = 0;
     for (n = 0; dx_sfx_wait_more(played, dx_plat_audio_status(), waited, n); n++) {
         uint32_t left = DX_SFX_DRAIN_MS - waited;
-        dx_event_t ev;
 
-        dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS);
+        if (dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS)) {
+            keep(&ev);
+            if (kept_held) {
+                break; /* power off: the wait ends at once */
+            }
+        }
         waited = dx_ticks_since(start, dx_plat_ticks());
     }
+    /* Read what the queue still holds, with no wait, so the tape's start
+     * clears no state. The kernel's queue holds 32 events: the cap only
+     * stops a stream that never ends. */
+    if (played) {
+        for (n = 0; n < DX_SFX_TAIL_MAX && dx_plat_wait(&ev, 0); n++) {
+            keep(&ev);
+        }
+    }
+    /* Any off holds the tape, whatever follows it: the wait ended before
+     * the sound did. The replay puts the ROM in the state the events give. */
+    return kept_held;
+}
+
+int dx_sfx_kept(dx_event_t *ev)
+{
+    if (kept_next >= kept_count) {
+        kept_count = 0;
+        kept_next = 0;
+        return 0;
+    }
+    *ev = kept[kept_next++];
+    return 1;
 }
 
 int dx_sfx_weep(void)
@@ -265,6 +365,11 @@ static void hum_init(uint32_t now_ms)
     hum.next = 0;
     /* The first top-up comes one period late, after the weep. */
     due = dx_ticks_add(now_ms, DX_HUM_POLL_MS);
+}
+
+void dx_hum_resume(uint32_t now_ms)
+{
+    due = now_ms;
 }
 
 static uint32_t hum_tick(uint32_t now_ms, unsigned *flags)

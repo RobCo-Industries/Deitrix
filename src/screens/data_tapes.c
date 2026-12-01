@@ -214,6 +214,8 @@ static const char *result_text(int32_t rc, int kind)
         return "Tape not found.";
     case DX_ENODEV:
         return "Tape pulled while running.";
+    case DX_ECANCELED:
+        return "Tape ended by the mode selector.";
     default:
         return "The tape could not start.";
     }
@@ -251,7 +253,14 @@ static unsigned launch(void)
      * Pip-OS would cut it at the launch. */
     if (dx_ui_sound_play(DX_SFX_ID_TAPE_START)) {
         sounded = DX_UI_SOUNDED;
-        dx_sfx_drain(1);
+        if (dx_sfx_drain(1)) {
+            /* Power off in the wait: no tape, even when an on came
+             * after it, since the off cut the start sound short. The
+             * shell replays the kept events after this: standby, or the
+             * tapes page again. */
+            dx_plat_log("deitrix: tape held for power off\n");
+            return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
+        }
     }
     log_rc("launch ", file, 0);
     rc = dx_plat_holo_launch(file, "");
@@ -279,8 +288,8 @@ unsigned dx_data_tapes_event(const dx_ui_event_t *ev)
 
     sync();
     if (ev->type == DX_UI_SELECT) {
-        /* One launch per press. A SELECT still held when a tape returns
-         * sends only repeats: Pip-OS empties the queue at the tape's end. */
+        /* One launch per fresh push. A repeat of SELECT does nothing,
+         * and Pip-OS empties the queue at the tape's end. */
         return tapes.list.count > 0 && !ev->repeat ? launch() : DX_UI_IGNORED;
     }
     r = dx_list_event(&tapes.list, ev);

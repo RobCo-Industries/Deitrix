@@ -14,6 +14,7 @@ _Static_assert(CV_K_LONG == PIP_EV_LONG && CV_K_CLICK == PIP_EV_CLICK, "press");
 _Static_assert(CV_K_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 _Static_assert(CV_K_DIAL_LIST == PIP_DIAL_LIST && CV_K_DIAL_SUB == PIP_DIAL_SUB, "dials");
 _Static_assert(CV_K_DIAL_TUNE == PIP_DIAL_TUNE, "dials");
+_Static_assert(CV_K_EV_MODE == PIP_EV_MODE, "event types");
 
 static cv_game_t game;
 

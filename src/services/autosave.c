@@ -201,6 +201,37 @@ static uint32_t earlier(uint32_t now_ms, uint32_t a, uint32_t b)
     return dx_ticks_since(now_ms, a) <= dx_ticks_since(now_ms, b) ? a : b;
 }
 
+uint32_t dx_autosave_poll(uint32_t now_ms)
+{
+    return run(now_ms, 0);
+}
+
+/* Sets the mark to whether a change is off the card, with its line. */
+static void settle_mark(void)
+{
+    int late = dirty != 0;
+
+    if (late != marked) {
+        marked = late;
+        dx_plat_log(late ? "deitrix: unsaved mark on\n" : "deitrix: unsaved mark off\n");
+    }
+}
+
+void dx_autosave_resume(uint32_t now_ms)
+{
+    run(now_ms, 1); /* a change that waits goes to the card now */
+    settle_mark();
+    if (dirty == 0) {
+        return;
+    }
+    stalled = 0;
+    if (failures == 0) {
+        failures = 1; /* run() then reads retry_ms, not first_ms and last_ms */
+    }
+    retry_ms = now_ms;
+    dirty_ms = (now_ms - DX_SAVE_MARK_MS) & DX_TICKS_MASK;
+}
+
 /* Writes as run() says, then follows the unsaved mark: on once changes
  * stay unsaved for DX_SAVE_MARK_MS, off once they reach the card. A
  * change of the mark asks for a redraw and logs a line. */

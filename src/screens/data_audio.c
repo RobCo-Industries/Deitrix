@@ -8,11 +8,13 @@
  * step sets one at once with dx_plat_level_set. Pip-OS also owns the
  * master, which the volume wheel moves by itself: the page keeps no copy
  * of it and reads dx_plat_master for each frame and each step, or the
- * settings' copy before ABI 1.6. The autosave stores the levels later;
- * the page never writes the card. A push on a gauge row starts adjusting
- * it, and the list knob then steps its level. A push on UI sounds steps
- * that setting. Each event the page takes logs one "deitrix: audio ..."
- * line before the redraw, so the QEMU tests can follow it.
+ * settings' copy before ABI 1.6. A wheel turn marks the shell's frame
+ * dirty, so the Volume row follows it in the same step. The autosave
+ * stores the levels later; the page never writes the card. A push on a
+ * gauge row starts adjusting it, and the list knob then steps its level.
+ * A push on UI sounds steps that setting. Each event the page takes logs
+ * one "deitrix: audio ..." line before the redraw, so the QEMU tests can
+ * follow it.
  */
 #include "screens/data_view.h"
 

@@ -83,10 +83,9 @@ typedef struct dx_ui_event {
  *   the shell shows the tab at the selector's position.
  * - The tuner sends DX_UI_TUNE_DOWN and DX_UI_TUNE_UP, one per detent.
  *   Only RADIO takes them. Elsewhere a fresh one plays the deny tone.
- * A screen returns DX_UI_LEVEL with an event that opens or closes a
- * level; the shell then swallows the further detents of that turn
- * (ui/latch.h). A screen with levels tests dx_ui_is_back(), so the long
- * push and the QEMU console's Backspace work the same.
+ * A screen opens or closes a nested view on a fresh SELECT or BACK
+ * only. A screen with levels tests dx_ui_is_back(), so the long push
+ * and the QEMU console's Backspace work the same.
  */
 
 /* 1 for DX_UI_BACK, further detents too, else 0. */
@@ -116,10 +115,6 @@ int dx_ui_translate(const dx_event_t *ev, dx_ui_event_t *out);
 #define DX_UI_IGNORED 0u
 #define DX_UI_HANDLED 1u
 #define DX_UI_DIRTY   2u
-/* Set with DX_UI_HANDLED when the event opened or closed a nested view.
- * The shell then swallows the further detents of that turn: see
- * ui/latch.h. */
-#define DX_UI_LEVEL   4u
 /* Set with DX_UI_HANDLED when the highlighted row of a list moved. With
  * UI sounds on FULL the shell then plays the scroll table. */
 #define DX_UI_ROW_MOVED 8u

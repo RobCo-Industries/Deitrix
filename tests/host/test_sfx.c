@@ -443,13 +443,246 @@ TEST(sfx_drain_stops_at_the_limit_and_without_a_sound)
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(1);
     CHECK_INT(dx_plat_audio_status(), 1);
-    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS);
+    /* 500 ms, then the fake's clock moves at the last read of the queue. */
+    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS + 10);
     /* No sound started: no wait at all, even with the voice busy. */
     setup();
     fake.tick_step = 10;
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(0);
     CHECK_INT(fake.waits, 0);
+}
+
+TEST(sfx_drain_keeps_the_system_events)
+{
+    static const dx_note_t long_note[] = { { 440, 2000 } };
+    dx_event_t ev;
+    int i;
+
+    /* Keys and dials drop, a mode and a wheel stay, in order. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    fake_push(DX_EV_BUTTON, 0, 1);
+    fake_mode(3);
+    fake_turn(DX_DIAL_LIST, 1);
+    fake_wheel(1);
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_MODE);
+    CHECK_INT(ev.value, 3);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_SYSTEM);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    /* A power off ends the wait at once and says so. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    /* One round, then one read of the empty queue with no wait. */
+    CHECK_INT(fake.waits, 2);
+    CHECK_INT(fake.last_timeout, 0);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    /* Many wheel events keep one, the newest, and the wait goes on. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    for (i = 0; i < 12; i++) {
+        fake_wheel(-1);
+    }
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(fake.ticks >= DX_SFX_DRAIN_MS, 1);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(ev.value, (int32_t)fake.volume);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+}
+
+TEST(sfx_drain_sees_a_power_off_after_twelve_wheel_events)
+{
+    static const dx_note_t long_note[] = { { 440, 2000 } };
+    dx_event_t ev;
+    int i;
+
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    for (i = 0; i < 12; i++) {
+        fake_wheel(-1);
+    }
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+}
+
+TEST(sfx_drain_reads_the_queue_to_the_end)
+{
+    dx_event_t ev;
+
+    /* Off then on: the wait ends at the off, the on still comes out of
+     * the queue, both replay in order, and the off holds the tape. */
+    setup();
+    fake.tick_step = 10;
+    dx_ui_sound_enable(DX_UI_SOUND_FULL);
+    CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
+    fake_power();
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(fake.event_next, fake.event_count);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_ON);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    /* A mode behind the off is read too, and replays after it. */
+    setup();
+    fake.tick_step = 10;
+    dx_ui_sound_enable(DX_UI_SOUND_FULL);
+    CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
+    fake_power();
+    fake_mode(2);
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(fake.event_next, fake.event_count);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_MODE);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+TEST(sfx_drain_keeps_the_newest_of_each_kind_in_forty_events)
+{
+    dx_event_t ev;
+    uint32_t t0;
+    int i;
+
+    /* Forty events, every kind mixed with keys: the newest master and
+     * mode at their last place, the screen events in order. */
+    setup();
+    fake.tick_step = 10;
+    dx_ui_sound_enable(DX_UI_SOUND_FULL);
+    t0 = fake.ticks;
+    CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
+    for (i = 0; i < 10; i++) {
+        fake_mode(i % 5);
+        fake_wheel(1);
+        fake_light();
+        fake_turn(DX_DIAL_LIST, 1);
+    }
+    fake_mode(4);
+    CHECK_INT(fake.event_count, 41);
+    CHECK_INT(dx_sfx_drain(1), 0);
+    /* No power off: the wait lasts the sound. */
+    CHECK_INT(dx_plat_audio_status(), 0);
+    CHECK(fake.ticks - t0 >= DX_SFX_TAPE_START_LEN * 1000u / 37500u);
+    CHECK_INT(fake.event_next, fake.event_count);
+    /* The first seven lights keep their places, the eighth slot takes
+     * the newest. */
+    for (i = 0; i < DX_SFX_SCREEN_MAX - 1; i++) {
+        CHECK_INT(dx_sfx_kept(&ev), 1);
+        CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+        CHECK_INT(ev.value, i % 2 ? DX_SCREEN_ON : DX_SCREEN_LIGHT);
+    }
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(ev.value, (int32_t)fake.volume);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+    CHECK_INT(ev.value, DX_SCREEN_ON);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_MODE);
+    CHECK_INT(ev.value, 4);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+/* Starts the tape start sound for a drain, the clock at 10 ms a wait. */
+static void start_tape_sound(void)
+{
+    setup();
+    fake.tick_step = 10;
+    dx_ui_sound_enable(DX_UI_SOUND_FULL);
+    CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
+}
+
+/* The screen values kept, in order, into out. Returns their count, and
+ * checks no other kind came out. */
+static int kept_screens(int32_t *out, int max)
+{
+    dx_event_t ev;
+    int n = 0;
+
+    while (dx_sfx_kept(&ev)) {
+        CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+        if (n < max) {
+            out[n] = ev.value;
+        }
+        n++;
+    }
+    return n;
+}
+
+TEST(sfx_drain_keeps_every_screen_event_in_order)
+{
+    int32_t v[16];
+    int i;
+
+    /* Off then light: both kept, the off holds the tape. */
+    start_tape_sound();
+    fake_power();
+    fake_light();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), 2);
+    CHECK_INT(v[0], DX_SCREEN_OFF);
+    CHECK_INT(v[1], DX_SCREEN_LIGHT);
+    /* Light then off: held. */
+    start_tape_sound();
+    fake_light();
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), 2);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    CHECK_INT(v[1], DX_SCREEN_OFF);
+    /* The light alone does not hold the tape, and the wait lasts. */
+    start_tape_sound();
+    fake_light();
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(dx_plat_audio_status(), 0);
+    CHECK_INT(kept_screens(v, 16), 1);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    /* Ten events ending on off: eight slots, the last one the off. */
+    start_tape_sound();
+    for (i = 0; i < 9; i++) {
+        fake_light();
+    }
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), DX_SFX_SCREEN_MAX);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    CHECK_INT(v[DX_SFX_SCREEN_MAX - 1], DX_SCREEN_OFF);
+    /* Ten events ending on on after an earlier off: held, the last on. */
+    start_tape_sound();
+    fake_power();
+    fake_power();
+    for (i = 0; i < 8; i++) {
+        fake_light();
+    }
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), DX_SFX_SCREEN_MAX);
+    CHECK_INT(v[0], DX_SCREEN_OFF);
+    CHECK_INT(v[DX_SFX_SCREEN_MAX - 1], DX_SCREEN_ON);
+    dx_ui_sound_enable(DX_UI_SOUND_ON);
 }
 
 TEST(sfx_drain_counts_time_not_rounds)
@@ -465,8 +698,9 @@ TEST(sfx_drain_counts_time_not_rounds)
     t0 = fake.ticks;
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(1);
-    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS);
-    CHECK_INT(fake.waits, DX_SFX_DRAIN_MS);
+    /* The fake's clock moves at the last read of the queue too. */
+    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS + 1);
+    CHECK_INT(fake.waits, DX_SFX_DRAIN_MS + 1);
     /* The status turns 0 within a burst: the wait ends then. */
     setup();
     fake.tick_step = 1;
@@ -485,13 +719,13 @@ TEST(sfx_drain_counts_time_not_rounds)
     t0 = fake.ticks;
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(1);
-    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS);
+    CHECK_INT(fake.ticks - t0, DX_SFX_DRAIN_MS + 10);
     /* A clock that stands still: the round cap ends the wait. */
     setup();
     fake.tick_step = 0;
     CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
     dx_sfx_drain(1);
-    CHECK_INT(fake.waits, DX_SFX_DRAIN_ROUNDS);
+    CHECK_INT(fake.waits, DX_SFX_DRAIN_ROUNDS + 1); /* and the last read */
 }
 
 /* ---- The tuning state ---------------------------------------------------- */

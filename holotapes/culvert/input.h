@@ -13,6 +13,7 @@
  * SDK's header. */
 #define CV_K_EV_BUTTON 1
 #define CV_K_EV_DIAL   2
+#define CV_K_EV_MODE   4
 #define CV_K_RELEASE   0
 #define CV_K_PRESS     1
 #define CV_K_LONG      2
@@ -38,7 +39,8 @@ typedef struct {
  * then left as it was. A turn of the list knob is UP or DOWN, of the
  * submenu wheel LEFT or RIGHT, once per detent and at most CV_TURN_MAX.
  * A turn of the tuner is the game's dial event, once. The click of the
- * push is SELECT, its long push BACK. A press and a release give 0.
+ * push is SELECT, its long push BACK. A mode event of any position is
+ * the game's mode event, once. A press and a release give 0.
  */
 int cv_input_map(const cv_kernel_event_t *kev, cv_input_t *out);
 
