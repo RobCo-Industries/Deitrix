@@ -64,6 +64,8 @@ The seam passes Pip-OS's events through as they are: `DX_EV_BUTTON`, `DX_EV_DIAL
 
 `dx_plat_mode()` reads the mode selector with `pip_read_mode()` and hands the result to `dx_mode_from()` with the `hw_flags` of `sys_info`. It gives one of three answers. A read of 0 or more is the position, as it is: the shell judges a position past the last tab. A failed read is `DX_MODE_NONE` when `hw_flags` has `DX_HW_CONTROLS`, so a selector is there and gave no position yet. Without that bit it is `DX_MODE_ABSENT`. Pip-OS sets `DX_HW_CONTROLS` when the control expander answered at boot. QEMU has no expander unless a test adds one, so there the read answers absent before the first mode key since boot.
 
+`dx_plat_holo_open()` opens an item of a tape by name with `holo_open`, at byte 0 of its file. Pip-OS looks on the tape first, then on the boot card. `dx_plat_file_seek()` sets the position of the next read with `file_seek`. A handle of an item of the tape goes dead when the tape leaves: `dx_plat_file_read()` and the seek then answer `DX_ENODEV`, and every other error stays `DX_FILE_ERROR`. A read of no byte answers `DX_ENODEV` on a dead handle and 0 on a live one. The ROM does not ask the kernel whether it has the two calls. A Pip-OS without them answers `DX_ENOSYS`.
+
 The host fake gives a recorder instead. Each call becomes one line of a draw list, for example `text 8 4 "STAT" fg none s1`. Colours that match the theme print as `fg`, `dim`, `faint` or `bg`.
 
 ### The theme

@@ -28,6 +28,7 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                    DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
+_Static_assert(DX_ENOMEM == -PIP_ENOMEM, "errors");
 _Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 /* A held power button halts Pip-OS with no event first. A change made
@@ -178,7 +179,20 @@ int32_t dx_plat_file_read(int32_t handle, uint8_t *buf, uint32_t size)
 {
     int32_t n = pip_file_read(handle, buf, size);
 
+    if (n == -PIP_ENODEV) {
+        return DX_ENODEV;
+    }
     return n < 0 ? DX_FILE_ERROR : n;
+}
+
+int32_t dx_plat_file_seek(int32_t handle, uint32_t offset)
+{
+    int32_t rc = pip_file_seek(handle, offset);
+
+    if (rc == -PIP_ENODEV) {
+        return DX_ENODEV;
+    }
+    return rc < 0 ? DX_FILE_ERROR : 0;
 }
 
 void dx_plat_file_close(int32_t handle)
@@ -394,11 +408,17 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
     return pip_holo_launch(file, args);
 }
 
+int32_t dx_plat_holo_open(const char *file)
+{
+    return pip_holo_open(file);
+}
+
 uint32_t dx_plat_holo_events(void)
 {
     int32_t bits = pip_holo_eject_event();
 
-    /* Bits 3 to 31 are 0; a later minor may add some: ignore them. */
+    /* Bit 3 marks a card that was in at boot. The ROM drops it with every
+     * other bit above 2. */
     return bits > 0 ? (uint32_t)bits & (DX_HOLO_EV_INSERTED | DX_HOLO_EV_REMOVED | DX_HOLO_EV_BAD)
                     : 0;
 }

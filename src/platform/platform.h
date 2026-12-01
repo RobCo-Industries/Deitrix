@@ -134,9 +134,14 @@ int32_t dx_plat_read_file(const char *path, uint8_t *buf, uint32_t limit);
 /* An open file for streaming: a handle 0 to 7, or a negative error. */
 #define DX_EBUSY (-16) /* -PIP_EBUSY */
 int32_t dx_plat_file_open(const char *path);
-/* Bytes read, 0 at the end, or a negative error. */
+/* Bytes read, 0 at the end, DX_ENODEV for a file of a tape that left, or
+ * DX_FILE_ERROR. */
 int32_t dx_plat_file_read(int32_t handle, uint8_t *buf, uint32_t size);
 void dx_plat_file_close(int32_t handle);
+/* Sets the position of the next dx_plat_file_read on an open file, in
+ * bytes from its start, 0 to the size of the file. 0, DX_ENODEV for a
+ * file of a tape that left, or DX_FILE_ERROR. */
+int32_t dx_plat_file_seek(int32_t handle, uint32_t offset);
 
 #define DX_NAME83_SIZE 13 /* an 8.3 name and its NUL */
 
@@ -244,6 +249,7 @@ int dx_plat_sysinfo(dx_sysinfo_t *out);
 #define DX_EPERM   (-1)
 #define DX_ENOENT  (-2)
 #define DX_EIO     (-5)
+#define DX_ENOMEM  (-12)
 #define DX_EFAULT  (-14)
 #define DX_EINVAL  (-22)
 #define DX_ENOSPC  (-28)
@@ -295,6 +301,16 @@ int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max);
  * selector ended it. The ROM's drawing state comes back, but the back buffer holds what the tape drew.
  */
 int32_t dx_plat_holo_launch(const char *file, const char *args);
+
+/*
+ * Opens the item `file` for reading, at byte 0 of its file. Pip-OS looks
+ * on the tape first, then on the boot card, as for a launch. Returns a
+ * handle 0 to 7 for dx_plat_file_read, dx_plat_file_seek and
+ * dx_plat_file_close, or a negative kernel code: DX_ENOENT, DX_ENOEXEC,
+ * DX_ENOMEM, DX_EIO, or DX_ENOSYS on a Pip-OS without the call. A handle
+ * of an item of the tape answers DX_ENODEV once the tape left.
+ */
+int32_t dx_plat_holo_open(const char *file);
 
 /* holo_eject_event's bits, since ABI 1.4. */
 #define DX_HOLO_EV_INSERTED (1u << 0) /* a card came in and is mounted */
