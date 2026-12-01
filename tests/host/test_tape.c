@@ -352,3 +352,20 @@ TEST(crc_of_an_item)
     buf[300] ^= 1;
     CHECK_INT(dx_tape_crc_ok(buf, sizeof(buf)), 0);
 }
+
+TEST(results_have_their_lines)
+{
+    char status[32];
+
+    CHECK_STR(dx_tape_result(42, status, sizeof(status)), "Tape ended, status 42.");
+    CHECK_STR(status, "Tape ended, status 42.");
+    CHECK_STR(dx_tape_result(0, status, sizeof(status)), "Tape ended, status 0.");
+    CHECK_STR(dx_tape_result(DX_EFAULT, status, sizeof(status)), "Tape was stopped by the system.");
+    CHECK_STR(dx_tape_result(DX_ENOEXEC, status, sizeof(status)), "Not a holotape.");
+    CHECK_STR(dx_tape_result(DX_EIO, status, sizeof(status)), "Card error.");
+    CHECK_STR(dx_tape_result(DX_ENOENT, status, sizeof(status)), "Tape not found.");
+    CHECK_STR(dx_tape_result(DX_ENODEV, status, sizeof(status)), "Tape pulled while running.");
+    CHECK_STR(dx_tape_result(DX_ECANCELED, status, sizeof(status)),
+              "Tape ended by the mode selector.");
+    CHECK_STR(dx_tape_result(-99, status, sizeof(status)), "The tape could not start.");
+}

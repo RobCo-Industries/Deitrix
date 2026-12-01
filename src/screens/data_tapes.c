@@ -312,52 +312,6 @@ void dx_data_tapes_leave(void)
     forget_tape();
 }
 
-static void log_rc(const char *what, const char *file, int32_t rc)
-{
-    char line[LOG_SIZE];
-    dx_sb_t sb;
-
-    dx_sb_init(&sb, line, sizeof(line));
-    dx_sb_str(&sb, "deitrix: data ");
-    dx_sb_str(&sb, what);
-    if (file != NULL) {
-        dx_sb_str(&sb, file);
-    } else {
-        dx_sb_int(&sb, rc);
-    }
-    dx_sb_char(&sb, '\n');
-    dx_plat_log(line);
-}
-
-static const char *result_text(int32_t rc)
-{
-    dx_sb_t sb;
-
-    if (rc >= 0) {
-        dx_sb_init(&sb, tapes.status, sizeof(tapes.status));
-        dx_sb_str(&sb, "Tape ended, status ");
-        dx_sb_int(&sb, rc);
-        dx_sb_char(&sb, '.');
-        return tapes.status;
-    }
-    switch (rc) {
-    case DX_EFAULT:
-        return "Tape was stopped by the system.";
-    case DX_ENOEXEC:
-        return "Not a holotape.";
-    case DX_EIO:
-        return "Card error.";
-    case DX_ENOENT:
-        return "Tape not found.";
-    case DX_ENODEV:
-        return "Tape pulled while running.";
-    case DX_ECANCELED:
-        return "Tape ended by the mode selector.";
-    default:
-        return "The tape could not start.";
-    }
-}
-
 /* A push on an audio item: pause the one that plays, else play it. */
 static unsigned audio_push(const dx_holo_t *h)
 {
@@ -381,7 +335,8 @@ static unsigned launch(void)
     const dx_holo_t *h = &tapes.holos[tapes.list.sel];
     char file[DX_NAME83_SIZE];
     unsigned sounded = 0;
-    int32_t rc;
+    int32_t rc = 0;
+    int st;
 
     if (h->kind == DX_HOLO_AUDIO) {
         return audio_push(h);
@@ -392,49 +347,25 @@ static unsigned launch(void)
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     dx_str_cut(file, sizeof(file), h->file, dx_str_len(h->file));
-    /* Save first. A failed write stops the first press: the user learns
-     * the changes are not safe. A second press runs the tape anyway, so a
-     * bad card never blocks every tape. */
-    if (dx_autosave_flush(dx_plat_ticks()) != 0 && !tapes.armed) {
+    st = dx_tapes_run(file, tapes.armed, &rc, &sounded);
+    if (st == DX_RUN_UNSAVED) {
+        /* The user learns the changes are not safe. A second press runs
+         * the tape anyway, so a bad card never blocks every tape. */
         tapes.armed = 1;
         tapes.result = "Save failed. Push again runs it.";
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     tapes.armed = 0;
-    /* Pip-OS stops the sound when a tape starts: the radio must know. An
-     * audio item pauses and stays paused after the program. */
-    dx_radio_stop();
-    /* Pip-OS stops the hum too. The tape sounds play plain, so the wait
-     * below ends with the start sound, and the hum comes back after the
-     * stop sound. */
-    dx_hum_halt();
-    /* With UI sounds on Full the tape start sound plays out first, since
-     * Pip-OS would cut it at the launch. */
-    if (dx_ui_sound_play(DX_SFX_ID_TAPE_START)) {
-        sounded = DX_UI_SOUNDED;
-        if (dx_sfx_drain(1)) {
-            /* Power off in the wait: no tape, even when an on came
-             * after it, since the off cut the start sound short. The
-             * shell replays the kept events after this: standby, or the
-             * tapes page again. */
-            dx_plat_log("deitrix: tape held for power off\n");
-            return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
-        }
+    if (st == DX_RUN_HELD) {
+        /* The shell replays the kept events after this: standby, or the
+         * tapes page again. */
+        return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
     }
-    log_rc("launch ", file, 0);
-    rc = dx_plat_holo_launch(file, "");
-    log_rc("tape rc=", NULL, rc);
-    if (rc >= 0 && dx_ui_sound_play(DX_SFX_ID_TAPE_STOP)) {
-        sounded = DX_UI_SOUNDED;
-    }
-    /* The ABI asks for the slot changes after each launch: the queue
-     * was emptied around it, so no PIP_EV_TAPE tells of a pull. */
-    dx_tapes_poll(dx_plat_ticks());
     read_list();
     /* The line tells how this press ended, so it shows even when the
      * tape left, as "Tape pulled while running.": it goes with the next
      * change of the selected tape. */
-    tapes.result = result_text(rc);
+    tapes.result = dx_tape_result(rc, tapes.status, sizeof(tapes.status));
     /* The back buffer holds what the tape drew: the frame redraws all. */
     dx_data_log_reset();
     /* The mode selector may have moved while the tape ran. */

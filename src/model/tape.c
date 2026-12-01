@@ -222,3 +222,32 @@ int dx_tape_label_parse(dx_tape_label_t *out, const char *text, uint32_t len)
     }
     return 1;
 }
+
+const char *dx_tape_result(int32_t rc, char *status, int cap)
+{
+    dx_sb_t sb;
+
+    if (rc >= 0) {
+        dx_sb_init(&sb, status, (uint32_t)cap);
+        dx_sb_str(&sb, "Tape ended, status ");
+        dx_sb_int(&sb, rc);
+        dx_sb_char(&sb, '.');
+        return status;
+    }
+    switch (rc) {
+    case DX_EFAULT:
+        return "Tape was stopped by the system.";
+    case DX_ENOEXEC:
+        return "Not a holotape.";
+    case DX_EIO:
+        return "Card error.";
+    case DX_ENOENT:
+        return "Tape not found.";
+    case DX_ENODEV:
+        return "Tape pulled while running.";
+    case DX_ECANCELED:
+        return "Tape ended by the mode selector.";
+    default:
+        return "The tape could not start.";
+    }
+}

@@ -62,4 +62,8 @@ int dx_tape_crc_ok(uint8_t *file, uint32_t file_size);
  * key repeats, its last value counts. */
 int dx_tape_label_parse(dx_tape_label_t *out, const char *text, uint32_t len);
 
+/* The line of a launch result: "Tape ended, status <n>." built in `status`
+ * for a result of 0 or more, else the line of the kernel's error. */
+const char *dx_tape_result(int32_t rc, char *status, int cap);
+
 #endif

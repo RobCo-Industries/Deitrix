@@ -448,4 +448,19 @@ const dx_tape_label_t *dx_tapes_label(void);
 /* Counts the tapes that went in. TAPES moves its selection when it moved. */
 uint32_t dx_tapes_inserts(void);
 
+/* How dx_tapes_run ended. */
+enum { DX_RUN_ENDED, DX_RUN_UNSAVED, DX_RUN_HELD };
+
+/*
+ * Runs the program `file` as a push on its row does: writes every save,
+ * stops the radio or pauses the audio item, halts the hum, plays the tape
+ * start sound to its end, launches, plays the tape stop sound and asks
+ * for the slot changes.
+ * DX_RUN_UNSAVED: a save failed and `anyway` is 0. Nothing else happened.
+ * DX_RUN_HELD: a power off came in the start sound. No launch.
+ * DX_RUN_ENDED: *rc holds what dx_plat_holo_launch returned.
+ * *sounded gets DX_UI_SOUNDED when a tape sound played, else 0.
+ */
+int dx_tapes_run(const char *file, int anyway, int32_t *rc, unsigned *sounded);
+
 #endif

@@ -232,6 +232,62 @@ uint32_t dx_tapes_inserts(void)
     return inserts;
 }
 
+static void log_rc(const char *what, const char *file, int32_t rc)
+{
+    char line[128];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, sizeof(line));
+    dx_sb_str(&sb, "deitrix: data ");
+    dx_sb_str(&sb, what);
+    if (file != NULL) {
+        dx_sb_str(&sb, file);
+    } else {
+        dx_sb_int(&sb, rc);
+    }
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
+int dx_tapes_run(const char *file, int anyway, int32_t *rc, unsigned *sounded)
+{
+    *rc = 0;
+    *sounded = 0;
+    /* Save first. A failed write stops the run unless `anyway`: a tape
+     * that crashes the device then loses nothing. */
+    if (dx_autosave_flush(dx_plat_ticks()) != 0 && !anyway) {
+        return DX_RUN_UNSAVED;
+    }
+    /* Pip-OS stops the sound when a tape starts: the radio must know. An
+     * audio item pauses and stays paused after the program. */
+    dx_radio_stop();
+    /* Pip-OS stops the hum too. The tape sounds play plain, so the wait
+     * below ends with the start sound, and the hum comes back after the
+     * stop sound. */
+    dx_hum_halt();
+    /* With UI sounds on Full the tape start sound plays out first, since
+     * Pip-OS would cut it at the launch. */
+    if (dx_ui_sound_play(DX_SFX_ID_TAPE_START)) {
+        *sounded = DX_UI_SOUNDED;
+        if (dx_sfx_drain(1)) {
+            /* Power off in the wait: no tape, even when an on came
+             * after it, since the off cut the start sound short. */
+            dx_plat_log("deitrix: tape held for power off\n");
+            return DX_RUN_HELD;
+        }
+    }
+    log_rc("launch ", file, 0);
+    *rc = dx_plat_holo_launch(file, "");
+    log_rc("tape rc=", NULL, *rc);
+    if (*rc >= 0 && dx_ui_sound_play(DX_SFX_ID_TAPE_STOP)) {
+        *sounded = DX_UI_SOUNDED;
+    }
+    /* The ABI asks for the slot changes after each launch: the queue
+     * was emptied around it, so no PIP_EV_TAPE tells of a pull. */
+    dx_tapes_poll(dx_plat_ticks());
+    return DX_RUN_ENDED;
+}
+
 /* Moves the notice queue on: 1 when the footer changed. */
 static int advance(uint32_t now_ms)
 {
