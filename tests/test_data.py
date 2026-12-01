@@ -428,8 +428,8 @@ def add_items(card, tmp_path, items):
 
 
 def test_data_tape_kinds(board, kernel_image, card, tmp_path, need_mtools, tapes):
-    """An item of each kind on the boot card: TAPES names four, hides two
-    and runs the program alone."""
+    """An item of each kind on the boot card: TAPES names four, hides two,
+    plays the audio item and runs the program."""
     add_tapes(card, tapes, ["linetest"])
     add_items(card, tmp_path, {
         "VOICE.HTP": rimg.data_item(b"\x80" * 8000, 3, "VOICE", title="Field recording"),
@@ -445,7 +445,12 @@ def test_data_tape_kinds(board, kernel_image, card, tmp_path, need_mtools, tapes
         assert (n, files.split()) == \
             ("4", ["LINETEST.HTP", "VOICE.HTP", "NOTE.HTP", "LATER.HTP"]), vm.serial
         golden(settled(vm, tmp_path), "data_tapes_kinds")
-        for row in ("1", "2", "3"):
+        # The audio item plays, and a long push stops it. See
+        # tests/test_tape_audio.py.
+        assert key(vm, controls.down, TAPES_LINE) == ("1", "0", "4", "")
+        assert key(vm, controls.select, TAPES_LINE)[3].startswith("Playing "), vm.serial
+        assert key(vm, controls.back, TAPES_LINE) == ("1", "0", "4", "")
+        for row in ("2", "3"):
             assert key(vm, controls.down, TAPES_LINE) == (row, "0", "4", "")
             assert key(vm, controls.select, TAPES_LINE) == (row, "0", "4", NEWER)
         quiet(vm, TAPE_RC)
