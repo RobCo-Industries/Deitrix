@@ -33,7 +33,9 @@ static struct {
 static uint32_t inserts;
 static dx_holo_t rows[DX_HOLO_MAX];      /* the listing at the last insert */
 static uint8_t file_buf[LABEL_FILE_MAX];
-static char loaded[32];                  /* "Tape loaded. <n> items." */
+/* "Tape loaded. <n> items.", one text per count: the notice queue keeps
+ * the pointer, so a text never changes once it is queued. */
+static char loaded[DX_HOLO_MAX + 1][32];
 
 int dx_tapes_slot(void)
 {
@@ -129,11 +131,14 @@ static const char *loaded_text(int items)
     if (items <= 0) {
         return DX_TAPES_IN;
     }
-    dx_sb_init(&sb, loaded, sizeof(loaded));
+    if (items > DX_HOLO_MAX) {
+        items = DX_HOLO_MAX;
+    }
+    dx_sb_init(&sb, loaded[items], sizeof(loaded[items]));
     dx_sb_str(&sb, "Tape loaded. ");
     dx_sb_int(&sb, items);
     dx_sb_str(&sb, items == 1 ? " item." : " items.");
-    return loaded;
+    return loaded[items];
 }
 
 static void tape_out(void)

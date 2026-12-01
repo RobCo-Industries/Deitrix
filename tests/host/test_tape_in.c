@@ -90,6 +90,24 @@ TEST(the_count_in_the_notice)
     CHECK_INT(fake.holo_open_count, 0);
 }
 
+/* Two tapes in a row inside the notice time: each notice keeps its own
+ * count, the one on screen and the one that waits. */
+TEST(each_notice_keeps_its_count)
+{
+    start();
+    fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "S");
+    slot_change(DX_HOLO_EV_INSERTED);
+    CHECK_STR(dx_tapes_notice(), "Tape loaded. 1 item.");
+    fake_add_slot_holo("T.HTP", DX_HOLO_GAME, "T");
+    fake.holo_events = DX_HOLO_EV_REMOVED | DX_HOLO_EV_INSERTED;
+    tick(1000);
+    CHECK_STR(dx_tapes_notice(), "Tape loaded. 1 item.");
+    tick(3000);
+    CHECK_STR(dx_tapes_notice(), "Tape slot: card removed.");
+    tick(6000);
+    CHECK_STR(dx_tapes_notice(), "Tape loaded. 2 items.");
+}
+
 TEST(hidden_items_are_not_counted)
 {
     start();
