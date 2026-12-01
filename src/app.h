@@ -114,7 +114,8 @@ void dx_app_step(dx_app_t *app);
  * `light` from its value: DX_SCREEN_LIGHT turns it on and logs
  * "deitrix: light on", DX_SCREEN_ON or DX_SCREEN_OFF turns it off, logs
  * "deitrix: light off" and redraws. DX_SCREEN_OFF then starts standby: it
- * stops the radio, the hum and every other sound, writes the saves with
+ * stops the radio, pauses an audio item, stops the hum and every other
+ * sound, writes the saves with
  * dx_autosave_flush, logs "deitrix: power off" and sets `asleep`. A
  * value that changes nothing or is out of range does nothing. Every
  * other system event does nothing. Asleep it drops every event:

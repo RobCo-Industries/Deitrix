@@ -226,6 +226,9 @@ static uint32_t tick(void *st, uint32_t now_ms, unsigned *flags)
 {
     (void)st;
     setup();
+    if (data.subs.active == SUB_TAPES) {
+        return dx_data_tapes_tick(now_ms, flags);
+    }
     if (data.subs.active != SUB_CLOCK) {
         return 0;
     }

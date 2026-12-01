@@ -1,7 +1,9 @@
 /*
  * The DATA tab's TAPES sub-tab: the items of the tapes Pip-OS lists,
- * less the two kinds the list hides, the selected one's icon, and a
- * launcher for programs. A push on an item that is no program starts
+ * less the two kinds the list hides, the selected one's icon, a
+ * launcher for programs and the controls of an audio item. A push on an
+ * audio item plays, pauses or resumes it in the voice service, and a long
+ * push stops it. A push on another item that is no program starts
  * nothing and says so. Before a launch the autosave
  * writes what waits, so a tape that crashes the device loses nothing,
  * then the radio stops. A failed write asks for a second press. After
@@ -26,6 +28,7 @@
 #define ICON_SIZE 32
 #define RESULT_H  18 /* the result row and its gap */
 #define LOG_SIZE  128
+#define TAPES_TICK_MS 250u /* as the clock page: a frame only when the second changed */
 
 /* What each field belongs to:
  * - the screen: ready.
@@ -47,6 +50,8 @@ typedef struct tapes_state {
     int armed;          /* a failed save was shown: the next SELECT runs */
     char status[32];    /* "Tape ended, status <n>." */
     uint32_t gen;       /* dx_tapes_gen() at the last listing */
+    char now[32];       /* "Playing 02:14 of 05:30" or "Paused 02:14" */
+    uint32_t shown_s;   /* the second of the place on screen */
 } tapes_state_t;
 
 static tapes_state_t tapes;
@@ -98,6 +103,59 @@ static int32_t hide(dx_holo_t *h, int32_t n)
     return kept;
 }
 
+/* The kind word of a row. The current audio item says what it does. */
+static const char *row_word(const dx_holo_t *h, int slot)
+{
+    if (h->kind == DX_HOLO_AUDIO && dx_voice_is(h)) {
+        if (dx_voice_state() == DX_VOICE_PLAYING) {
+            return slot ? "SLOT PLAYING" : "PLAYING";
+        }
+        return slot ? "SLOT PAUSED" : "PAUSED";
+    }
+    return kind_mark(h->kind, slot);
+}
+
+static void two(dx_sb_t *sb, uint32_t v)
+{
+    if (v < 10) {
+        dx_sb_char(sb, '0');
+    }
+    dx_sb_uint(sb, v);
+}
+
+static void minutes(dx_sb_t *sb, uint32_t s)
+{
+    two(sb, s / 60);
+    dx_sb_char(sb, ':');
+    two(sb, s % 60);
+}
+
+/* "Playing 02:14 of 05:30", "Paused 02:14", or NULL with no current item. */
+static const char *now_line(void)
+{
+    int st = dx_voice_state();
+    dx_sb_t sb;
+
+    if (st == DX_VOICE_NONE) {
+        return NULL;
+    }
+    dx_sb_init(&sb, tapes.now, sizeof(tapes.now));
+    dx_sb_str(&sb, st == DX_VOICE_PLAYING ? "Playing " : "Paused ");
+    minutes(&sb, dx_voice_place_s());
+    if (st == DX_VOICE_PLAYING) {
+        dx_sb_str(&sb, " of ");
+        minutes(&sb, dx_voice_length_s());
+    }
+    return tapes.now;
+}
+
+/* The line under the list: the result of the selected row wins over the
+ * now playing line. NULL for none. */
+static const char *line_text(void)
+{
+    return tapes.result != NULL ? tapes.result : now_line();
+}
+
 static const char *label(const dx_holo_t *h)
 {
     return h->title[0] != '\0' ? h->title : h->file;
@@ -108,7 +166,7 @@ static void tape_row(void *user, int i, dx_row_t *out)
     (void)user;
     out->label = label(&tapes.holos[i]);
     /* Without a slot in hw_flags, nothing says "slot". */
-    out->value = kind_mark(tapes.holos[i].kind, tapes.holos[i].slot && dx_tapes_slot());
+    out->value = row_word(&tapes.holos[i], tapes.holos[i].slot && dx_tapes_slot());
     out->flags = 0;
 }
 
@@ -194,17 +252,34 @@ static void read_list(void)
     dx_list_select(&tapes.list, sel);
 }
 
-/* Reads the listing again when the slot changed since the last one. */
+/* Reads the listing again when the slot changed since the last one. An
+ * item that stopped by itself sets the line. A pull may not be counted
+ * yet, so the page asks the slot first, and sets the line after the new
+ * listing, which drops the line of a tape that left. */
 static void sync(void)
 {
+    int why;
+
     setup();
+    why = dx_voice_reason();
+    if (why != DX_VOICE_OK) {
+        dx_tapes_poll(dx_plat_ticks());
+    }
     if (tapes.gen != dx_tapes_gen()) {
         read_list();
+    }
+    if (why == DX_VOICE_PULLED) {
+        tapes.result = "Tape pulled while playing.";
+    } else if (why == DX_VOICE_UNREADABLE) {
+        tapes.result = "The item could not be read.";
     }
 }
 
 void dx_data_tapes_enter(void)
 {
+    /* What happened while another page showed has no line here: the
+     * footer notice of the slot told it. */
+    (void)dx_voice_reason();
     read_list();
 }
 
@@ -259,6 +334,24 @@ static const char *result_text(int32_t rc)
     }
 }
 
+/* A push on an audio item: pause the one that plays, else play it. */
+static unsigned audio_push(const dx_holo_t *h)
+{
+    int rc;
+
+    if (dx_voice_is(h) && dx_voice_state() == DX_VOICE_PLAYING) {
+        dx_voice_pause();
+        return DX_UI_HANDLED | DX_UI_DIRTY;
+    }
+    /* The item takes the voice from the hum, as a station does. */
+    dx_hum_halt();
+    rc = dx_voice_play(h);
+    tapes.result = rc == 0 ? NULL
+                 : rc == DX_VOICE_NEWER ? "This item needs a newer system."
+                                        : "The item could not be read.";
+    return DX_UI_HANDLED | DX_UI_DIRTY;
+}
+
 static unsigned launch(void)
 {
     const dx_holo_t *h = &tapes.holos[tapes.list.sel];
@@ -266,6 +359,9 @@ static unsigned launch(void)
     unsigned sounded = 0;
     int32_t rc;
 
+    if (h->kind == DX_HOLO_AUDIO) {
+        return audio_push(h);
+    }
     /* Only a program runs. This ROM has no player for another kind. */
     if (!program(h->kind)) {
         tapes.result = "This item needs a newer system.";
@@ -281,7 +377,8 @@ static unsigned launch(void)
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     tapes.armed = 0;
-    /* Pip-OS stops the sound when a tape starts: the radio must know. */
+    /* Pip-OS stops the sound when a tape starts: the radio must know. An
+     * audio item pauses and stays paused after the program. */
     dx_radio_stop();
     /* Pip-OS stops the hum too. The tape sounds play plain, so the wait
      * below ends with the start sound, and the hum comes back after the
@@ -330,6 +427,16 @@ unsigned dx_data_tapes_event(const dx_ui_event_t *ev)
          * and Pip-OS empties the queue at the tape's end. */
         return tapes.list.count > 0 && !ev->repeat ? launch() : DX_UI_IGNORED;
     }
+    if (dx_ui_is_back(ev)) {
+        /* A long push stops the selected row's item, when it is the
+         * current one. */
+        if (ev->repeat || tapes.list.count == 0 ||
+            !dx_voice_is(&tapes.holos[tapes.list.sel])) {
+            return DX_UI_IGNORED;
+        }
+        dx_voice_stop();
+        return DX_UI_HANDLED | DX_UI_DIRTY;
+    }
     r = dx_list_event(&tapes.list, ev);
     if (r != DX_UI_IGNORED) {
         forget_tape();
@@ -340,10 +447,12 @@ unsigned dx_data_tapes_event(const dx_ui_event_t *ev)
 void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
 {
     const dx_holo_t *h;
+    const char *text;
     char line[LOG_SIZE];
     dx_sb_t sb;
 
     sync();
+    text = line_text();
     dx_sb_init(&sb, line, sizeof(line));
     dx_sb_str(&sb, "deitrix: data tapes sel=");
     dx_sb_int(&sb, tapes.list.sel);
@@ -352,11 +461,11 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
     dx_sb_str(&sb, " count=");
     dx_sb_int(&sb, tapes.listed);
     dx_sb_str(&sb, " | ");
-    dx_sb_str(&sb, tapes.result != NULL ? tapes.result : "");
+    dx_sb_str(&sb, text != NULL ? text : "");
     dx_sb_char(&sb, '\n');
     dx_data_log(line);
-    if (tapes.result != NULL) {
-        ctx->gfx->text(r.x + 4, r.y - DX_GRID_BAND_H + DX_GRID_STATUS_DY, tapes.result,
+    if (text != NULL) {
+        ctx->gfx->text(r.x + 4, r.y - DX_GRID_BAND_H + DX_GRID_STATUS_DY, text,
                        ctx->theme.dim,
                        DX_COLOR_NONE, 1);
     }
@@ -382,10 +491,39 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
 
 const char *dx_data_tapes_hint(void)
 {
+    const dx_holo_t *h;
+
     sync();
     if (tapes.list.count == 0) {
         return DX_HINT_PAGE;
     }
-    return program(tapes.holos[tapes.list.sel].kind) ? "TURN: move  PUSH: run tape"
-                                                     : "TURN: move";
+    h = &tapes.holos[tapes.list.sel];
+    if (program(h->kind)) {
+        return "TURN: move  PUSH: run tape";
+    }
+    if (h->kind != DX_HOLO_AUDIO) {
+        return "TURN: move";
+    }
+    if (!dx_voice_is(h)) {
+        return "TURN: move  PUSH: play";
+    }
+    return dx_voice_state() == DX_VOICE_PLAYING ? "PUSH: pause  HOLD: stop"
+                                                : "PUSH: resume  HOLD: stop";
+}
+
+/* While an audio item plays: wakes every TAPES_TICK_MS and asks for a
+ * frame when the second of its place changed. 0 when none plays. */
+uint32_t dx_data_tapes_tick(uint32_t now_ms, unsigned *flags)
+{
+    uint32_t s;
+
+    if (dx_voice_state() != DX_VOICE_PLAYING) {
+        return 0;
+    }
+    s = dx_voice_place_s();
+    if (s != tapes.shown_s) {
+        tapes.shown_s = s;
+        *flags |= DX_UI_DIRTY;
+    }
+    return dx_ticks_add(now_ms, TAPES_TICK_MS);
 }

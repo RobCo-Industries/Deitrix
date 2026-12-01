@@ -333,7 +333,7 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 }
 
 /* The screen went off: the ROM stops every sound, writes what waits and
- * sleeps. A failed write stays counted: the autosave tries again at the
+ * sleeps. An audio item pauses and keeps its place. A failed write stays counted: the autosave tries again at the
  * wake. The volume bar and the tape notice end here, since nobody sees
  * them: no deadline of theirs outlives the standby. */
 static void standby(dx_app_t *app)
