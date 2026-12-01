@@ -33,12 +33,11 @@ static int count_in_log(const char *what)
     return n;
 }
 
-/* A kernel of ABI 1.6 whose master and save both hold `level`, with the
+/* A kernel whose master and save both hold `level`, with the
  * autosave and the volume service started at T0. */
 static void boot(uint32_t level)
 {
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.ticks = T0;
     fake.volume = level;
     dx_ui_sound_block(0);
@@ -216,10 +215,11 @@ TEST(sync_reads_the_master)
     CHECK_INT(saved_volume(), 60);
     CHECK_INT(dx_volume_sync(), 0);
     /* A master that cannot be read changes nothing. */
-    fake.sysinfo.abi_version = DX_ABI_1_5;
+    fake.level_rc = DX_EIO;
     fake.volume = 30;
     CHECK_INT(dx_volume_sync(), 0);
     CHECK_INT(dx_content_settings()->volume, 60);
+    fake.level_rc = 0;
 }
 
 /* ---- Through the shell ---------------------------------------------------- */
@@ -319,7 +319,6 @@ TEST(a_wheel_event_through_the_shell)
 TEST(the_footer_order)
 {
     shell_start();
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.sysinfo.hw_flags = DX_HW_TAPE;
     /* The tape service reads the slot at its init: start it again. */
     dx_service_tapes.init(fake.ticks);
@@ -575,13 +574,12 @@ static void note_live(int hint, int master, uint32_t t)
 {
     fake.ticks = t;
     if (master >= 0) {
-        fake.sysinfo.abi_version = DX_ABI_1_6;
         fake.volume = (uint32_t)master;
     } else {
-        fake.sysinfo.abi_version = DX_ABI_1_5;
+        fake.level_rc = DX_EIO;
     }
     dx_volume_note(hint, t);
-    fake.sysinfo.abi_version = DX_ABI_1_6;
+    fake.level_rc = 0;
     flags = 0;
     dx_service_autosave.tick(t, &flags);
 }

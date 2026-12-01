@@ -1043,13 +1043,13 @@ int32_t dx_plat_volume(uint32_t level)
     return (int32_t)prev;
 }
 
-/* Answers by the fake kernel's ABI, and logs nothing. */
+/* Fails with level_rc as a level read does, and logs nothing. */
 int32_t dx_plat_master(void)
 {
-    return fake.sysinfo.abi_version >= DX_ABI_1_6 ? (int32_t)fake.volume : -1;
+    return fake.level_rc != 0 ? fake.level_rc : (int32_t)fake.volume;
 }
 
-/* The level calls answer by the fake kernel's ABI and log no audio. */
+/* The level calls log no audio. */
 static uint32_t *level_of(uint32_t which)
 {
     return which == DX_LEVEL_MASTER ? &fake.volume : &fake.levels[which];
@@ -1058,9 +1058,6 @@ static uint32_t *level_of(uint32_t which)
 int32_t dx_plat_level(uint32_t which)
 {
     fake.level_calls++;
-    if (fake.sysinfo.abi_version < DX_ABI_1_6) {
-        return DX_ENOSYS;
-    }
     if (which > DX_LEVEL_MASTER) {
         return DX_EINVAL;
     }
@@ -1075,9 +1072,6 @@ int32_t dx_plat_level_set(uint32_t which, uint32_t level)
     uint32_t prev;
 
     fake.level_calls++;
-    if (fake.sysinfo.abi_version < DX_ABI_1_6) {
-        return DX_ENOSYS;
-    }
     if (which > DX_LEVEL_MASTER || level > 100) {
         return DX_EINVAL;
     }
@@ -1099,9 +1093,6 @@ int32_t dx_plat_level_set(uint32_t which, uint32_t level)
 int32_t dx_plat_levels_store(void)
 {
     fake.level_calls++;
-    if (fake.sysinfo.abi_version < DX_ABI_1_6) {
-        return DX_ENOSYS;
-    }
     if (fake.store_fail > 0) {
         fake.store_fail--;
         return fake.store_rc;

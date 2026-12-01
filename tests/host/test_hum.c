@@ -48,7 +48,6 @@ static void setup(int level)
 
     fake_reset();
     fake.ticks = 1000;
-    fake.sysinfo.abi_version = DX_ABI_1_5;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_block(0);
     dx_ui_sound_enable(level);

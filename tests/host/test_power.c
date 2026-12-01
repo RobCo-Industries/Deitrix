@@ -53,7 +53,6 @@ static void boot(dx_app_t *app, int tab, int sound)
     fake_add_fill("/PIPBOY/DATA/RADIO/HEARTH.PCM", PCM_SIZE, 128);
     fake_add_fill("/PIPBOY/DATA/RADIO/DRIFT.PCM", PCM_SIZE, 128);
     fake.ticks = T0;
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     fake.volume = 80;
     dx_ui_sound_block(0);

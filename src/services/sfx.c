@@ -16,24 +16,24 @@
 _Static_assert(DX_WEEP_RATE == DX_RATE_HI, "the weep's rate");
 _Static_assert(DX_SFX_RATE_HZ == DX_RATE_HI, "the tables' rate");
 
-int dx_sfx_mid(uint32_t abi_version, uint32_t hw_flags)
+int dx_sfx_mid(uint32_t hw_flags)
 {
     const uint32_t need = DX_HW_AUDIO | DX_HW_AUDIO_MID;
 
-    return abi_version >= DX_ABI_1_5 && (hw_flags & need) == need;
+    return (hw_flags & need) == need;
 }
 
-int dx_sfx_weep_allowed(int ui_sound_on, int radio_on, uint32_t abi_version, uint32_t hw_flags)
+int dx_sfx_weep_allowed(int ui_sound_on, int radio_on, uint32_t hw_flags)
 {
-    return ui_sound_on && !radio_on && dx_sfx_mid(abi_version, hw_flags);
+    return ui_sound_on && !radio_on && dx_sfx_mid(hw_flags);
 }
 
 int dx_sfx_full(void)
 {
     dx_sysinfo_t si;
 
-    dx_plat_sysinfo(&si); /* zeroed on failure: no ABI, no flags */
-    return dx_sfx_mid(si.abi_version, si.hw_flags);
+    dx_plat_sysinfo(&si); /* zeroed on failure: no flags */
+    return dx_sfx_mid(si.hw_flags);
 }
 
 /* The tables dx_sfx_play knows, by DX_SFX_ID_*. */
@@ -292,9 +292,9 @@ int dx_sfx_weep(void)
 {
     dx_sysinfo_t si;
 
-    dx_plat_sysinfo(&si); /* zeroed on failure: no ABI, no flags */
+    dx_plat_sysinfo(&si); /* zeroed on failure: no flags */
     if (!dx_sfx_weep_allowed(dx_ui_sound_enabled(), dx_radio_state() != DX_RADIO_OFF,
-                             si.abi_version, si.hw_flags)) {
+                             si.hw_flags)) {
         return 0;
     }
     return play_plain(dx_weep, DX_WEEP_LEN);
