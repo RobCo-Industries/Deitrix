@@ -1026,3 +1026,118 @@ TEST(the_tuner_with_no_stations)
     CHECK_STR(last_log(), "deitrix: radio idle");
     CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
 }
+
+/* ---- An audio item ------------------------------------------------------ */
+
+/* Plays `file`, an audio item of six seconds on the boot card. */
+static void play_item(const char *file, const char *title)
+{
+    int i;
+
+    fake_add_item(file, DX_HOLO_AUDIO, title, 0, DX_RATE_LO, 0, 48000);
+    for (i = 0; i < fake.holo_count; i++) {
+        if (strcmp(fake.holos[i].file, file) == 0) {
+            CHECK_INT(dx_voice_play(&fake.holos[i]), 0);
+        }
+    }
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+}
+
+TEST(an_item_shows_as_playing_tape)
+{
+    const fake_text_t *f;
+
+    load(SMALL);
+    draw();
+    play_item("VOICE.HTP", "Field recording");
+    draw();
+    f = fake_find_text("Playing tape");
+    CHECK(f != NULL && f->y == 134 && f->fg == fake.theme.fg);
+    f = fake_find_text("Field recording");
+    CHECK(f != NULL && f->y == 150 && f->fg == fake.theme.dim);
+    CHECK(!has_text("ON AIR"));
+    CHECK(!has_text("Radio off."));
+    CHECK(inside_body());
+    CHECK(strstr(fake.log, "deitrix: radio shows Playing tape VOICE.HTP\n") != NULL);
+    check_hint("TURN: move  TUNER: tune  PUSH: play");
+    dx_voice_pause();
+    draw();
+    CHECK(has_text("Radio off."));
+    CHECK_STR(last_log(), "deitrix: radio shows Off");
+    dx_voice_stop();
+}
+
+TEST(a_long_title_shows_cut)
+{
+    static const char title[] =
+        "A field recording with a title that runs on past the row's end.";
+    int i;
+
+    CHECK_INT((int)strlen(title), 63);
+    load(SMALL);
+    play_item("LONG.HTP", title);
+    draw();
+    CHECK(has_text("Playing tape"));
+    for (i = 0; i < fake.text_count; i++) {
+        if (fake.texts[i].y == 150) {
+            CHECK((int)strlen(fake.texts[i].text) <= 38);
+        }
+    }
+    CHECK(inside_body());
+    dx_voice_stop();
+}
+
+TEST(a_push_on_a_station_pauses_the_item)
+{
+    const char *pause, *station;
+
+    load(SMALL);
+    draw();
+    play_item("VOICE.HTP", "Field recording");
+    fake.log[0] = '\0';
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
+    pause = strstr(fake.log, "deitrix: item pause VOICE.HTP");
+    station = strstr(fake.log, "deitrix: radio station=1\n");
+    /* The station's line goes out first, then dx_radio_stop pauses. */
+    CHECK(pause != NULL && station != NULL && station < pause);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    dx_radio_stop();
+}
+
+TEST(the_tuner_pauses_the_item)
+{
+    const char *pause, *station;
+    uint32_t t0;
+
+    load(SMALL);
+    draw();
+    play_item("VOICE.HTP", "Field recording");
+    fake.log[0] = '\0';
+    t0 = fake.ticks;
+    CHECK_INT(tune(1), DX_UI_HANDLED | DX_UI_DIRTY);
+    pause = strstr(fake.log, "deitrix: item pause VOICE.HTP");
+    station = strstr(fake.log, "deitrix: radio station=2\n");
+    /* The station's line goes out first, then dx_radio_stop pauses. */
+    CHECK(pause != NULL && station != NULL && station < pause);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    tick_at(t0, DX_RADIO_TUNING_MS);
+    CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    dx_radio_stop();
+}
+
+TEST(another_item_logs_again)
+{
+    load(SMALL);
+    draw();
+    play_item("A.HTP", "Alpha");
+    draw();
+    CHECK(strstr(fake.log, "deitrix: radio shows Playing tape A.HTP\n") != NULL);
+    play_item("B.HTP", "Bravo");
+    draw();
+    CHECK_STR(last_log(), "deitrix: radio shows Playing tape B.HTP");
+    CHECK(has_text("Bravo"));
+    dx_voice_stop();
+}
