@@ -305,7 +305,8 @@ After a tape, one line under the list says how it ended:
 | `Card error.` | The card failed while Pip-OS read the tape |
 | `Tape not found.` | The file is no longer on the card |
 | `Tape pulled while running.` | You pulled the slot card while its tape ran. Pip-OS stopped the tape. |
-| `The tape could not start.` | Any other error. A tape the mode selector ended gives this line too, when the selector is back on DATA by then. |
+| `Tape ended by the mode selector.` | You moved the mode selector while the tape ran, and the tape did not leave within one second. Pip-OS stopped it. The line shows when the selector is back on DATA by then. Culvert leaves by itself, so it ends with status 0 unless its save takes too long. |
+| `The tape could not start.` | Any other error |
 
 The line goes away when you move the selection or leave TAPES.
 
@@ -447,7 +448,7 @@ The status row at the bottom shows the level, the moves and the time as `m:ss`.
 
 Each quarter turn counts as one move. Four quarters bring a tile back, so a fast spin of the tuner turns only the detents left over after whole turns. A spin of 5 detents turns one quarter.
 
-Culvert needs BACK to pause or quit. On the device that is a long push of the list knob. In QEMU it is Backspace. Culvert's own screens still name the old keys.
+Culvert needs BACK to pause or quit. On the device that is a long push of the list knob. In QEMU it is Backspace. Culvert's own hints name the device: `TURN`, `PUSH` and `HOLD`. A move of the mode selector writes Culvert's save and leaves the tape at once, on any screen. A level in play is not saved.
 
 ### Levels
 

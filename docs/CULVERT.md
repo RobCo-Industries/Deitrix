@@ -4,7 +4,7 @@ Culvert is a pipe-turning puzzle. It ships on the Deitrix card as the holotape `
 
 ## Start it
 
-In Deitrix, go to DATA, then TAPES. Pick "Culvert" and press SELECT. Deitrix stops the radio and writes its saves first. When you quit, Deitrix shows TAPES again with "Tape ended, status 0." under the list.
+In Deitrix, go to DATA, then TAPES. Pick "Culvert" and push the list knob. Deitrix stops the radio and writes its saves first. When you quit, Deitrix shows TAPES again with "Tape ended, status 0." under the list.
 
 The title screen offers "New game" and "Quit". After you solve a level, it also offers "Continue (level N)", where N is the next level you have not solved.
 
@@ -18,7 +18,7 @@ Levels are not stored. The level number alone sets the puzzle, so level 12 is th
 
 ## Controls
 
-Culvert takes the controls of the device. Its screens still name the old keys: UP, DOWN, LEFT, RIGHT, SELECT and BACK.
+Culvert takes the controls of the device. Its hints name them: `TURN` is a turn of the list knob, `PUSH` a push and `HOLD` a long push.
 
 | Control | Key on the serial console | Play | Menus |
 |---|---|---|---|
@@ -27,18 +27,19 @@ Culvert takes the controls of the device. Its screens still name the old keys: U
 | Radio tuner | `[`, `]` | Turn the tile one quarter per detent, in the tuner's direction | Move the bar |
 | List knob, a push | Enter | Turn the tile a quarter turn clockwise | Choose |
 | List knob, a long push | Backspace, or Escape alone | Open the pause menu | Title: quit. Pause menu: resume. |
+| Mode selector | `1` to `5` | Write the save and leave | Write the save and leave |
 
 No control repeats. Culvert takes at most eight detents of the list knob or the wheel from one turn.
 
 Each quarter turn counts as one move. A tuner turn of several detents turns the tile one quarter at a time. If a quarter solves the level, the turn stops there and the other detents are dropped. Four quarters bring a tile back, so a fast spin applies only its detent count modulo 4, in the tuner's direction. A spin of 5 detents turns one quarter and counts one move. A spin of 8 detents does nothing. In the menus, the tuner moves the bar one item per detent. Like the list knob, it stops at the first and last item and does not wrap. A turn of 2 detents from the first item reaches the third.
 
-Culvert does nothing with the mode selector. A move of it while Culvert runs makes Pip-OS end the tape one second later. In a level Culvert ends by itself, one to two seconds after the turn. On the title, the pause menu and the solved screen it ends at the first control used after that second. A level that was not solved is not saved. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
+A move of the mode selector ends Culvert at once, on every screen. It writes its save and leaves with status 0, and Deitrix shows the tab at the selector's position. A level that was not solved is not saved. Pip-OS gives a tape one second to leave after the move. If the save takes longer, Pip-OS ends the tape, and TAPES shows "Tape ended by the mode selector." when you come back to DATA. The status row shows the level, the moves and the time as `m:ss`. The clock stops while the pause menu is open.
 
-When the level is solved, the network flashes and a short tune plays. Then the screen shows "Level N done in M moves". SELECT starts the next level, and BACK opens the pause menu.
+When the level is solved, the network flashes and a short tune plays. Then the screen shows "Level N done in M moves". A push starts the next level, and a long push opens the pause menu.
 
 ## The pause menu
 
-UP, DOWN or the tuner move the bar. SELECT chooses. BACK resumes.
+A turn of the list knob or the tuner moves the bar. A push chooses. A long push resumes.
 
 - Resume: back to the level.
 - Restart level: the same level from the start, with no moves and the clock at 0:00.
@@ -46,7 +47,7 @@ UP, DOWN or the tuner move the bar. SELECT chooses. BACK resumes.
 
 ## What is saved
 
-Culvert keeps one save, `CULVERT.SAV`, in `/PIPBOY/SAVE`. It holds the highest level you reached and, for each grid size, the fewest moves you solved a level of that size in. It is written each time you solve a level. A missing or damaged save starts fresh, with no message.
+Culvert keeps one save, `CULVERT.SAV`, in `/PIPBOY/SAVE`. It holds the highest level you reached and, for each grid size, the fewest moves you solved a level of that size in. It is written each time you solve a level, and when the mode selector ends Culvert. A missing or damaged save starts fresh, with no message.
 
 ## Sound
 
