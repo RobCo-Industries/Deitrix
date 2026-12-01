@@ -267,6 +267,11 @@ static void hum_init(uint32_t now_ms)
     due = dx_ticks_add(now_ms, DX_HUM_POLL_MS);
 }
 
+void dx_hum_resume(uint32_t now_ms)
+{
+    due = now_ms;
+}
+
 static uint32_t hum_tick(uint32_t now_ms, unsigned *flags)
 {
     (void)flags;

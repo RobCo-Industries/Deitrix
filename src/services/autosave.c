@@ -201,6 +201,19 @@ static uint32_t earlier(uint32_t now_ms, uint32_t a, uint32_t b)
     return dx_ticks_since(now_ms, a) <= dx_ticks_since(now_ms, b) ? a : b;
 }
 
+void dx_autosave_resume(uint32_t now_ms)
+{
+    if (dirty == 0) {
+        return;
+    }
+    stalled = 0;
+    if (failures == 0) {
+        failures = 1; /* run() then reads retry_ms, not first_ms and last_ms */
+    }
+    retry_ms = now_ms;
+    dirty_ms = (now_ms - DX_SAVE_MARK_MS) & DX_TICKS_MASK;
+}
+
 /* Writes as run() says, then follows the unsaved mark: on once changes
  * stay unsaved for DX_SAVE_MARK_MS, off once they reach the card. A
  * change of the mark asks for a redraw and logs a line. */

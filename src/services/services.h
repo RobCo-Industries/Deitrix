@@ -104,6 +104,12 @@ int dx_autosave_unsaved(void);
  * logs "deitrix: unsaved mark on" or "off", and asks for a redraw. */
 int dx_autosave_marked(void);
 
+/* The wake after standby. A save not on the card is due at the next
+ * tick, even one the retries gave up on, and the unsaved mark counts as
+ * late: the write at power-off failed. No deadline from before the
+ * standby is kept, since the tick counter may have wrapped since. */
+void dx_autosave_resume(uint32_t now_ms);
+
 /* ---- Volume ------------------------------------------------------------ */
 
 /*
@@ -136,6 +142,10 @@ int dx_volume_shown(void);
  * no indicator and no tone. Returns 1 when it changed the copy. Does
  * nothing when the master cannot be read. */
 int dx_volume_sync(void);
+
+/* Hides the indicator at once, with no redraw asked: the screen went
+ * off. */
+void dx_volume_hide(void);
 
 /* ---- Uptime ------------------------------------------------------------ */
 
@@ -296,6 +306,9 @@ extern const dx_service_t dx_service_hum;
 /* The hum's state, for the host tests. */
 dx_hum_t *dx_hum_state(void);
 
+/* The wake after standby: the next top-up is due at now_ms. */
+void dx_hum_resume(uint32_t now_ms);
+
 /* ---- Tape slot ---------------------------------------------------------- */
 
 /* The footer notices of the slot changes. */
@@ -319,6 +332,10 @@ uint32_t dx_tapes_poll(uint32_t now_ms);
 
 /* The notice the footer shows, or NULL. */
 const char *dx_tapes_notice(void);
+
+/* The screen went off: drops every notice, the one shown and the ones
+ * that wait, and logs "deitrix: notice -" when one showed. */
+void dx_tapes_hide(void);
 
 /* Back to the state before init, for the host tests. */
 void dx_tapes_reset(void);

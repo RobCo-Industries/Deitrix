@@ -522,36 +522,35 @@ TEST(a_bar_that_ran_out_in_standby_is_gone_at_the_wake)
     CHECK_INT(fake.tone_count, 0);
 }
 
-TEST(a_bar_that_did_not_run_out_keeps_its_rest)
+/* Nobody sees the bar while the screen is off: it ends at power-off,
+ * even with time left. Its "hidden" line comes with the wake's frame. */
+TEST(a_bar_with_time_left_ends_at_power_off)
 {
     dx_app_t app;
-    uint32_t shown, at = 0;
-    int i;
+    const char *hidden, *on;
 
     boot(&app, STAT, DX_UI_SOUND_ON);
-    shown = bar_up(&app);
+    bar_up(&app);
     fake.ticks += 500;
     sleep_now(&app);
+    CHECK_INT(dx_volume_shown(), -1);
     fake.ticks += 500;
     fake_power();
     dx_app_step(&app);
     CHECK_INT(app.asleep, 0);
-    CHECK(fake_find_text("VOLUME") != NULL);
-    fake.log[0] = '\0';
-    for (i = 0; i < 20 && strstr(fake.log, "deitrix: volume hidden\n") == NULL; i++) {
-        at = fake.ticks;
-        wait_step(&app);
-    }
-    CHECK(strstr(fake.log, "deitrix: volume hidden\n") != NULL);
-    CHECK_INT(at, dx_ticks_add(shown, DX_VOLUME_SHOW_MS));
+    CHECK(fake_find_text("VOLUME") == NULL);
+    hidden = strstr(fake.log, "deitrix: volume hidden\n");
+    on = strstr(fake.log, "deitrix: power on\n");
+    CHECK(hidden != NULL && on != NULL && hidden < on);
 }
 
-/* A tape notice that ran out in standby is gone from the first frame;
- * its line comes before "deitrix: power on", and none after. */
-TEST(a_notice_that_ran_out_in_standby_is_gone_at_the_wake)
+/* A tape notice ends at power-off, with its line before "deitrix: power
+ * off", even with time left. The wake's frame has none, and no notice
+ * line follows "deitrix: power on". */
+TEST(a_notice_ends_at_power_off)
 {
     dx_app_t app;
-    const char *gone, *on;
+    const char *gone, *off_line, *on;
     int i;
 
     boot(&app, STAT, DX_UI_SOUND_ON);
@@ -562,8 +561,16 @@ TEST(a_notice_that_ran_out_in_standby_is_gone_at_the_wake)
     dx_app_step(&app); /* takes the hint */
     dx_app_step(&app); /* the notice */
     CHECK(fake_find_text(DX_TAPES_IN) != NULL);
-    sleep_now(&app);
-    fake.ticks += DX_NOTICE_MS + 1000;
+    fake.log[0] = '\0';
+    off(&app);
+    CHECK_INT(app.asleep, 1);
+    CHECK(dx_tapes_notice() == NULL);
+    gone = strstr(fake.log, "deitrix: notice -\n");
+    off_line = strstr(fake.log, "deitrix: power off\n");
+    CHECK(gone != NULL && off_line != NULL && gone < off_line);
+    fake.log[0] = '\0';
+    fake_clear_draws();
+    fake.ticks += 500;
     fake_power();
     dx_app_step(&app);
     CHECK_INT(app.asleep, 0);
@@ -572,12 +579,9 @@ TEST(a_notice_that_ran_out_in_standby_is_gone_at_the_wake)
         wait_step(&app);
     }
     CHECK(fake_find_text(DX_TAPES_IN) == NULL);
-    gone = strstr(fake.log, "deitrix: notice -\n");
     on = strstr(fake.log, "deitrix: power on\n");
-    CHECK(gone != NULL && on != NULL && gone < on);
-    if (on != NULL) {
-        CHECK(strstr(on, "notice") == NULL);
-    }
+    CHECK(on != NULL);
+    CHECK(strstr(fake.log, "notice") == NULL);
 }
 
 TEST(a_hand_built_event_asleep_is_dropped)
@@ -595,4 +599,179 @@ TEST(a_hand_built_event_asleep_is_dropped)
     CHECK_INT(fake.presents, 0);
     CHECK_INT(fake.tone_count, 0);
     CHECK_STR(fake.log, "");
+}
+
+/* ---- Deadlines across a long standby -----------------------------------
+ * The tick counter wraps at 2^31 ms, about 24.8 days, and dx_ticks_due
+ * reads a deadline more than 2^30 ms back as a future one. No deadline
+ * set before the standby may wait that long after the wake. */
+
+#define DAY_MS 86400000ull
+
+/* Asleep for `ms`, in steps of at most the wait the shell asks for. */
+static void standby_for(dx_app_t *app, uint64_t ms)
+{
+    while (ms > 0) {
+        uint32_t step;
+
+        dx_app_step(app);
+        step = fake.last_timeout;
+        if (step == DX_WAIT_FOREVER || step > DX_UPTIME_SAMPLE_MS) {
+            step = DX_UPTIME_SAMPLE_MS;
+        }
+        if ((uint64_t)step > ms) {
+            step = (uint32_t)ms;
+        }
+        fake.ticks = (fake.ticks + step) & DX_TICKS_MASK;
+        ms -= step;
+    }
+}
+
+/* Steps until `ms` passed since the wake or `done` holds. */
+#define STEP_FOR(app, wake, ms, done)                                                         \
+    do {                                                                                      \
+        int n_;                                                                               \
+        for (n_ = 0; n_ < 1000 && !(done) && dx_ticks_since((wake), fake.ticks) <= (ms);      \
+             n_++) {                                                                          \
+            wait_step(app);                                                                   \
+        }                                                                                     \
+    } while (0)
+
+TEST(a_failed_save_is_tried_at_the_wake_after_13_days)
+{
+    dx_app_t app;
+    uint32_t wake;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 1000;
+    off(&app);
+    CHECK(fake_find_save(DX_INV_NAME) == NULL);
+    fake.save_fail = 0;
+    standby_for(&app, 13 * DAY_MS);
+    fake_power();
+    wake = fake.ticks;
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    STEP_FOR(&app, wake, DX_SAVE_RETRY_MS, fake_find_save(DX_INV_NAME) != NULL);
+    CHECK(fake_find_save(DX_INV_NAME) != NULL);
+}
+
+/* The retries gave up before the click, and the write at power-off
+ * failed too: the wake still tries again. */
+TEST(a_save_that_gave_up_is_tried_at_the_wake)
+{
+    dx_app_t app;
+    uint32_t wake;
+    int i;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 1000;
+    for (i = 0; i < 400 && strstr(fake.log, "deitrix: save gave up\n") == NULL; i++) {
+        wait_step(&app);
+    }
+    CHECK(strstr(fake.log, "deitrix: save gave up\n") != NULL);
+    off(&app);
+    fake.save_fail = 0;
+    fake.ticks += 1000;
+    fake_power();
+    wake = fake.ticks;
+    dx_app_step(&app);
+    STEP_FOR(&app, wake, DX_SAVE_RETRY_MS, fake_find_save(DX_INV_NAME) != NULL);
+    CHECK(fake_find_save(DX_INV_NAME) != NULL);
+}
+
+/* A standby of exactly 2^31 ms puts the clock back where it was: the
+ * save still fails, so the unsaved mark shows soon after the wake, not
+ * DX_SAVE_MARK_MS later. */
+TEST(the_unsaved_mark_shows_after_a_wrap_long_standby)
+{
+    dx_app_t app;
+    uint32_t wake;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 100000;
+    off(&app);
+    CHECK_INT(dx_autosave_marked(), 0);
+    standby_for(&app, (uint64_t)DX_TICKS_MASK + 1);
+    fake_power();
+    wake = fake.ticks;
+    dx_app_step(&app);
+    STEP_FOR(&app, wake, DX_SAVE_RETRY_MS, dx_autosave_marked());
+    CHECK_INT(dx_autosave_marked(), 1);
+}
+
+TEST(a_bar_up_at_power_off_is_gone_after_13_days)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    bar_up(&app);
+    sleep_now(&app);
+    standby_for(&app, 13 * DAY_MS);
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK(fake_find_text("VOLUME") == NULL);
+    for (i = 0; i < 10; i++) {
+        fake_clear_draws();
+        fake.ticks += 500;
+        app.dirty = 1;
+        dx_app_step(&app);
+        CHECK(fake_find_text("VOLUME") == NULL);
+    }
+    CHECK_INT(dx_volume_shown(), -1);
+}
+
+/* The notice counts its time with dx_ticks_since: a standby of exactly
+ * 2^31 ms reads as no time at all. */
+TEST(a_notice_up_at_power_off_is_gone_after_a_wrap_long_standby)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    fake.sysinfo.hw_flags |= DX_HW_TAPE;
+    dx_service_tapes.init(fake.ticks);
+    fake.holo_events = DX_HOLO_EV_INSERTED;
+    fake_push(DX_EV_TAPE, 0, 0);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK(fake_find_text(DX_TAPES_IN) != NULL);
+    sleep_now(&app);
+    standby_for(&app, (uint64_t)DX_TICKS_MASK + 1);
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    for (i = 0; i < 10; i++) {
+        fake_clear_draws();
+        fake.ticks += 500;
+        app.dirty = 1;
+        dx_app_step(&app);
+        CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    }
+    CHECK(dx_tapes_notice() == NULL);
+}
+
+/* The hum's top-up time: it starts again within a second of the wake. */
+TEST(the_hum_comes_back_after_13_days)
+{
+    dx_app_t app;
+    uint32_t wake;
+
+    boot(&app, STAT, DX_UI_SOUND_FULL_HUM);
+    STEP_FOR(&app, fake.ticks, 2000, dx_hum_running());
+    CHECK_INT(dx_hum_running(), 1);
+    sleep_now(&app);
+    CHECK_INT(dx_hum_running(), 0);
+    standby_for(&app, 13 * DAY_MS);
+    fake_power();
+    wake = fake.ticks;
+    dx_app_step(&app);
+    STEP_FOR(&app, wake, 1000, dx_hum_running());
+    CHECK_INT(dx_hum_running(), 1);
 }

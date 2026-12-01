@@ -73,6 +73,11 @@ void dx_volume_note(int hint, uint32_t now_ms)
     end_ms = dx_ticks_add(now_ms, DX_VOLUME_SHOW_MS);
 }
 
+void dx_volume_hide(void)
+{
+    up = 0;
+}
+
 int dx_volume_shown(void)
 {
     return up ? live() : -1;

@@ -93,6 +93,16 @@ uint32_t dx_tapes_poll(uint32_t now_ms)
     return bits;
 }
 
+void dx_tapes_hide(void)
+{
+    int shown = dx_notice_current(&notices) != NULL;
+
+    dx_notice_clear(&notices);
+    if (shown) {
+        log_notice(NULL);
+    }
+}
+
 void dx_tapes_reset(void)
 {
     slot = 0;

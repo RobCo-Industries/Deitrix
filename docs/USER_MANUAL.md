@@ -95,9 +95,9 @@ On a board, the four encoders sit on GPIO: the list knob with its push, the subm
 
 ### Standby
 
-A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, and writes every save that waits. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
+A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, writes every save that waits, and hides the volume bar and any tape notice. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
 
-The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays.
+The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. A save that failed at power-off is tried again at once, and the header shows the [unsaved mark](#the-unsaved-mark) while it still fails. This holds after a standby of any length.
 
 The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent.
 

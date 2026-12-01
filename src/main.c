@@ -333,8 +333,9 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 }
 
 /* The screen went off: the ROM stops every sound, writes what waits and
- * sleeps. A failed write stays counted: the autosave tries again after
- * the wake. */
+ * sleeps. A failed write stays counted: the autosave tries again at the
+ * wake. The volume bar and the tape notice end here, since nobody sees
+ * them: no deadline of theirs outlives the standby. */
 static void standby(dx_app_t *app)
 {
     app->asleep = 1;
@@ -344,27 +345,9 @@ static void standby(dx_app_t *app)
     /* A station in the tuning state leaves its tuner sound to play. */
     dx_plat_audio_stop();
     dx_autosave_flush(dx_plat_ticks());
+    dx_volume_hide();
+    dx_tapes_hide();
     dx_plat_log("deitrix: power off\n");
-}
-
-/* The services that show something in the footer for a while tick at
- * the wake's time, so what ran out in standby is gone from the first
- * frame and what did not keeps the rest of its time. The others wait
- * for the next step: the hum would sound and the autosave would log
- * before "deitrix: power on". */
-static void expire_shown(dx_app_t *app, uint32_t ticks)
-{
-    int i;
-
-    for (i = 0; i < app->service_count; i++) {
-        const dx_service_t *svc = app->services[i];
-
-        if (svc == &dx_service_volume || svc == &dx_service_tapes) {
-            unsigned flags = 0;
-
-            svc->tick(ticks, &flags);
-        }
-    }
 }
 
 /* The screen came on: the master and the selector may have moved. The
@@ -384,7 +367,10 @@ static void wake(dx_app_t *app)
     follow_mode(app, DX_MODE_NONE);
     ticks = dx_plat_ticks();
     app->ctx.now_ms = ticks;
-    expire_shown(app, ticks);
+    /* The tick counter may have wrapped in standby: the deadlines kept
+     * from before it start again from the wake. */
+    dx_autosave_resume(ticks);
+    dx_hum_resume(ticks);
     wake_services(app);
     s = active(app);
     app->wake_on = s->tick != NULL;
