@@ -263,14 +263,18 @@ An open note shows its title, a rule, then its text. A very long note ends with 
 
 ### TAPES
 
-A holotape is a program on the card, in `/PIPBOY/HOLO/`, with the extension `.HTP`. TAPES lists them. Each row shows the tape's title and its kind at the right: `GAME`, `UTIL` or `DATA`. The selected tape's icon shows at the top right when it has one. The default card holds one tape, Culvert.
+TAPES lists the items of the card, in `/PIPBOY/HOLO/`, with the extension `.HTP`. An item is a game, a tool, a recording or a text. Each row shows the item's title and its kind at the right: `GAME`, `UTIL`, `AUDIO`, `TEXT`, or `?` for a kind this Deitrix does not know. Two kinds have no row: the data a program keeps beside it, and the label of a tape. The selected item's icon shows at the top right when it has one. The default card holds one item, the game Culvert.
 
 ![The TAPES list with Culvert](../tests/golden/culvert_tapes.png)
+
+![TAPES with a game, a recording, a text and an unknown kind](../tests/golden/data_tapes_kinds.png)
+
+This Deitrix plays no recording and shows no text: only a game or a tool runs. The kinds ran in QEMU and on the host, not on a board.
 
 | Key | What it does |
 |---|---|
 | TURN | Move the selection |
-| PUSH | Runs the tape |
+| PUSH | Runs a game or a tool. On a recording, a text or a `?` item it starts nothing and says `This item needs a newer system.` |
 
 A tape takes the whole screen while it runs. When it ends, Deitrix comes back on TAPES. When you turn the mode selector while a tape runs, Pip-OS ends a tape that still runs one second later, and Deitrix shows the selector's tab.
 
@@ -278,9 +282,9 @@ When you push the list knob, Deitrix does this:
 
 ```mermaid
 flowchart TD
-    A[PUSH on a tape] --> B{Data tape?}
-    B -- yes --> C["Data tapes cannot be started."]
-    B -- no --> D[Write every change not on the card yet]
+    A[PUSH on an item] --> B{A program?}
+    B -- no --> C["This item needs a newer system."]
+    B -- yes --> D[Write every change not on the card yet]
     D -- write failed --> E["Save failed. Push again runs it."]
     E -- PUSH again --> F
     D -- written --> F[Stop the radio]
@@ -300,7 +304,7 @@ After a tape, one line under the list says how it ended:
 |---|---|
 | `Tape ended, status N.` | The tape ended by itself. N is the number it returned, and the tape decides what it means. Culvert always returns 0. |
 | `Tape was stopped by the system.` | The tape crashed and Pip-OS stopped it |
-| `Data tapes cannot be started.` | The tape holds data only |
+| `This item needs a newer system.` | The item is no program, and this Deitrix has no player for it. Nothing started. |
 | `Not a holotape.` | The file failed Pip-OS's checks |
 | `Card error.` | The card failed while Pip-OS read the tape |
 | `Tape not found.` | The file is no longer on the card |
@@ -312,14 +316,14 @@ The line goes away when you move the selection or leave TAPES.
 
 | Message | Meaning |
 |---|---|
-| `No holotapes on the card.` | `/PIPBOY/HOLO/` holds no holotape |
+| `No holotapes on the card.` | `/PIPBOY/HOLO/` holds no item that TAPES shows |
 | `The holotapes could not be read.` | Pip-OS could not list the tapes |
 
 #### The tape slot
 
 Some Pip-Boys have a holotape slot: a second card that goes in and out while Deitrix runs. Pip-OS turns it on with `[holotape] slot = on` in `PIPOS.CFG`. Deitrix uses it only when Pip-OS reports a slot. With no slot, or on a Pip-OS older than ABI 1.4, nothing on the screen mentions one.
 
-Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come first in TAPES, and their kind reads `SLOT GAME` or `SLOT UTIL`. When a slot tape has the same file name as a tape on the boot card, TAPES shows only the slot tape. Pull the card and the boot card's tape comes back.
+Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come first in TAPES, and their kind reads `SLOT GAME`, `SLOT UTIL`, `SLOT AUDIO`, `SLOT TEXT` or `SLOT ?`. When a slot tape has the same file name as a tape on the boot card, TAPES shows only the slot tape. Pull the card and the boot card's tape comes back.
 
 ![TAPES with a slot tape first](../tests/golden/data_tapes_slot.png)
 
@@ -605,7 +609,7 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `Save failed. Push again runs it.` | The card cannot be written | Check the card. A second push runs the tape without the save. |
 | `Tape was stopped by the system.` | The tape crashed | Report it to the tape's author |
 | `Not a holotape.` | The file is damaged or not a holotape | Copy the tape again |
-| `Data tapes cannot be started.` | The tape holds data only | Nothing to do: it is not a program |
+| `This item needs a newer system.` | The item is a recording, a text or a kind this Deitrix does not know, and it has no player for it | Nothing to do: only a game or a tool runs |
 | Culvert starts at level 1 again | Its save `CULVERT.SAV` was missing or damaged | Nothing to fix. The next solved level writes a new save. |
 | `No map on the card.` | `MAP.INI` is missing, broken or holds no valid map | Read the line under it. Run `tools/check_content.py`. |
 | `No stations on the card.` | `RADIO.INI` is missing or broken | Read the line under it. Run `tools/check_content.py`. |
