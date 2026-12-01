@@ -572,16 +572,17 @@ TEST(the_light_ends_by_the_off_state)
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
     dx_app_step(&app);
     CHECK_INT(app.light, 0);
-    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\n");
+    /* The flush before the power off stores the sound levels too. */
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: save PIPOS.SET ok\ndeitrix: power off\n");
     /* A second off changes nothing. */
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
     dx_app_step(&app);
     CHECK_INT(app.light, 0);
-    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\n");
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: save PIPOS.SET ok\ndeitrix: power off\n");
     /* Input reaches the screen again after the wake. */
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_ON);
     dx_app_step(&app);
-    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\ndeitrix: power on\n");
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: save PIPOS.SET ok\ndeitrix: power off\ndeitrix: power on\n");
     input(&app, DX_EV_DIAL, DX_DIAL_LIST, 1);
     CHECK_STR(pa.trace, "enter D ");
 }

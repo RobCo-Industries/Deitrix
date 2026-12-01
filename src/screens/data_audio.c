@@ -8,7 +8,7 @@
  * step sets one at once with dx_plat_level_set. Pip-OS also owns the
  * master, which the volume wheel moves by itself: the page keeps no copy
  * of it and reads dx_plat_master for each frame and each step, or the
- * settings' copy before ABI 1.6. A wheel turn marks the shell's frame
+ * settings' copy when that read fails. A wheel turn marks the shell's frame
  * dirty, so the Volume row follows it in the same step. The autosave
  * stores the levels later; the page never writes the card. A push on a
  * gauge row starts adjusting it, and the list knob then steps its level.
@@ -77,7 +77,7 @@ static void log_line(const char *a, const char *b, const char *sep, int32_t n)
     dx_plat_log(line);
 }
 
-/* The master in force: Pip-OS's from ABI 1.6, else the settings' copy. */
+/* The master in force: Pip-OS's, or the settings' copy when the read fails. */
 static int32_t master(void)
 {
     int32_t v = dx_plat_master();
@@ -89,7 +89,7 @@ int dx_data_audio_there(void)
 {
     dx_sysinfo_t si;
 
-    return dx_plat_sysinfo(&si) == 0 && si.abi_version >= DX_ABI_1_6;
+    return dx_plat_sysinfo(&si) == 0;
 }
 
 int dx_data_audio_is_open(void)

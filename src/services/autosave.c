@@ -35,8 +35,8 @@ void dx_autosave_note_levels(void)
 {
     dx_sysinfo_t si;
 
-    if (dx_plat_sysinfo(&si) != 0 || si.abi_version < DX_ABI_1_6) {
-        return; /* no stored levels before ABI 1.6 */
+    if (dx_plat_sysinfo(&si) != 0) {
+        return; /* no answer from sys_info */
     }
     level_changes++;
 }

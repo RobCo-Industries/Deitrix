@@ -33,7 +33,7 @@ from test_model import wait_line
 from test_slot import OUT, holo, insert, slot_card, slot_on, wait_list, wait_notice
 from test_slot import boot as slot_boot
 from test_sound_kinds import STOCK, fields
-from test_stat import count, settled, wait_count
+from test_stat import settled
 import controls
 import test_radio_tab
 
@@ -110,11 +110,21 @@ def wait_frame(vm, at, want):
     return wait_for(vm, find)
 
 
-def tapes_key(vm, verb):
-    """Taps a key on TAPES and returns the next frame line."""
-    before = count(vm, TAPES_LINE)
+def tapes_key(vm, verb, sel, line=None):
+    """Taps a key on TAPES and returns the first frame after it that shows
+    selection `sel`, and `line` when given. While an item plays, TAPES
+    logs a frame once a second: the frame after the key can be one of
+    those, with the old selection or line, so the test waits for the
+    key's effect, not for one more frame."""
+    mark = len(vm.serial)
     verb(vm)
-    return wait_count(vm, TAPES_LINE, before + 1)[-1]
+
+    def find():
+        for m in TAPES_LINE.finditer(vm.serial, mark):
+            if m[1] == str(sel) and (line is None or m[4] == line):
+                return m.groups()
+        return None
+    return wait_for(vm, find)
 
 
 def pcm_after(vm, t_ms):
@@ -217,9 +227,9 @@ def test_item_meets_the_radio(board, kernel_image, card, tmp_path, need_mtools):
         assert pause[2] == "MUSIC.HTP", pause[0]
         wait_line(vm, "deitrix: radio shows Playing Morning")
         # Back on TAPES the line is empty: the item is not current.
-        before = count(vm, TAPES_LINE)
+        mark = len(vm.serial)
         controls.to_tab(vm, "DATA")
-        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "1", "")
+        assert wait_frame(vm, mark, lambda line: True).groups() == ("0", "0", "1", "")
         mark = len(vm.serial)
         controls.select(vm)
         play = wait_item(vm, mark, "play")
@@ -261,16 +271,14 @@ def test_item_standby_and_launch(board, kernel_image, card, tmp_path, need_mtool
         assert wait_item(vm, mark, "play")[4] == str(p)
         wait_pcm(vm, mark, "pcm")
         # A program launch pauses it, and it stays paused after.
-        assert tapes_key(vm, controls.down)[:3] == ("1", "0", "2")
+        assert tapes_key(vm, controls.down, 1)[:3] == ("1", "0", "2")
         mark = len(vm.serial)
         controls.select(vm)
         pause = wait_item(vm, mark, "pause")
         wait_line(vm, 'linetest: ready args ""')
         assert pause.start() < vm.serial.index("linetest: ready", mark), vm.serial[mark:]
         p = int(pause[4])
-        before = count(vm, TAPES_LINE)
-        controls.select(vm)
-        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
+        assert tapes_key(vm, controls.select, 1, "Tape ended, status 42.") == \
             ("1", "0", "2", "Tape ended, status 42.")
         mark = len(vm.serial)
         controls.up(vm)
@@ -340,16 +348,16 @@ def test_playing_shows_on_another_row(board, kernel_image, card, tmp_path, need_
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         assert to_tapes(vm) == ("0", "0", "4", "")
-        assert tapes_key(vm, controls.down)[0] == "1"
+        assert tapes_key(vm, controls.down, 1)[0] == "1"
         mark = len(vm.serial)
         controls.select(vm)
         wait_item(vm, mark, "play")
-        assert tapes_key(vm, controls.down)[0] == "2"
-        assert tapes_key(vm, controls.down)[0] == "3"
-        assert tapes_key(vm, controls.select) == ("3", "0", "4", NEWER)
+        assert tapes_key(vm, controls.down, 2)[0] == "2"
+        assert tapes_key(vm, controls.down, 3)[0] == "3"
+        assert tapes_key(vm, controls.select, 3, NEWER) == ("3", "0", "4", NEWER)
         golden(settled(vm, tmp_path), "data_tapes_playing")
-        assert tapes_key(vm, controls.up)[0] == "2"
-        assert tapes_key(vm, controls.up)[0] == "1"
+        assert tapes_key(vm, controls.up, 2)[0] == "2"
+        assert tapes_key(vm, controls.up, 1)[0] == "1"
         mark = len(vm.serial)
         controls.back(vm)
         wait_item(vm, mark, "stop")

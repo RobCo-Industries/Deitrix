@@ -32,7 +32,6 @@ static void setup(int level)
     dx_radio_stop();
     fake_reset();
     fake.ticks = 1000;
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_block(0);
     dx_ui_sound_enable(level);
@@ -243,20 +242,19 @@ TEST(fake_refuses_an_unknown_kind)
 
 /* ---- The master at start ------------------------------------------------ */
 
-TEST(start_volume_reads_the_master_on_1_6)
+TEST(start_volume_reads_the_master)
 {
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.volume = 70;
     CHECK_INT(dx_start_volume(), 70);
     CHECK_INT(fake.audio_count, 0);
     CHECK_INT(fake.volume, 70);
 }
 
-TEST(start_volume_sets_100_to_read_before_1_6)
+TEST(start_volume_sets_100_when_the_master_read_fails)
 {
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_5;
+    fake.level_rc = DX_EIO;
     fake.volume = 70;
     CHECK_INT(dx_start_volume(), 70);
     CHECK_INT(fake.audio_count, 1);

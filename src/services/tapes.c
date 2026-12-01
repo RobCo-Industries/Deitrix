@@ -271,10 +271,8 @@ static void init(uint32_t now_ms)
 
     (void)now_ms;
     dx_tapes_reset();
-    /* The flag alone is not enough: before 1.3 the field was reserved,
-     * and a slot needs the 1.4 calls. */
-    slot = dx_plat_sysinfo(&si) == 0 && si.abi_version >= DX_ABI_1_4 &&
-           (si.hw_flags & DX_HW_TAPE) != 0;
+    /* A slot needs an answer from sys_info and the tape flag. */
+    slot = dx_plat_sysinfo(&si) == 0 && (si.hw_flags & DX_HW_TAPE) != 0;
     dx_plat_log(slot ? "deitrix: tape slot on\n" : "deitrix: tape slot off\n");
     dx_plat_log(dx_content_settings()->tape_autorun ? "deitrix: tape autorun on\n"
                                                     : "deitrix: tape autorun off\n");

@@ -160,14 +160,14 @@ typedef struct fake_platform {
     uint32_t au_bytes;
     int seq_count;       /* play_seq calls */
     uint32_t seq_ms;     /* the length of the last sequence */
-    /* The levels of ABI 1.6, by kind; volume is the master. Each is
-     * 100 at reset. While level_rc is not 0, a read and a set return it
-     * and change nothing. The calls answer DX_ENOSYS below DX_ABI_1_6. */
+    /* The levels, by kind; volume is the master. Each is 100 at reset.
+     * While level_rc is not 0, a read and a set return it and change
+     * nothing, and dx_plat_master returns it too. */
     uint32_t levels[4];
     int32_t level_rc;
     fake_level_set_t level_sets[FAKE_MAX_LEVEL_SETS]; /* past the cap: dropped */
     int level_set_count;
-    int level_calls;     /* every call of the three, on every kernel */
+    int level_calls;     /* every call of the three */
     /* The store: the next store_fail stores return store_rc. A store that
      * works copies the four levels by kind, then the master. */
     int store_fail;

@@ -153,7 +153,7 @@ int dx_autosave_flush(uint32_t now_ms);
 
 /* Counts one change of the device's sound levels, the master included.
  * The service then stores them with dx_plat_levels_store under the rules
- * of a save. Does nothing before ABI 1.6. */
+ * of a save. Does nothing when sys_info gives no answer. */
 void dx_autosave_note_levels(void);
 
 /* 1 while the service plans to write a change. 0 after it gave up. */
@@ -243,11 +243,10 @@ void dx_uptime_reset(uint32_t now_ms);
 
 /*
  * 1 when the weep may play: UI sounds on, the radio not holding the
- * voice, ABI 1.5 or later for sample_rate, and hw_flags with DX_HW_AUDIO
- * and DX_HW_AUDIO_MID. With the output resting low a sample starts and
+ * voice, and hw_flags with DX_HW_AUDIO and DX_HW_AUDIO_MID. With the output resting low a sample starts and
  * ends with a thump, so the weep stays silent there.
  */
-int dx_sfx_weep_allowed(int ui_sound_on, int radio_on, uint32_t abi_version, uint32_t hw_flags);
+int dx_sfx_weep_allowed(int ui_sound_on, int radio_on, uint32_t hw_flags);
 
 /*
  * Plays the weep, a short rising chirp, at DX_RATE_HI, then sets the
@@ -257,9 +256,9 @@ int dx_sfx_weep_allowed(int ui_sound_on, int radio_on, uint32_t abi_version, uin
  */
 int dx_sfx_weep(void);
 
-/* 1 when a table may play on this kernel: ABI 1.5 or later, and
- * hw_flags with DX_HW_AUDIO and DX_HW_AUDIO_MID. */
-int dx_sfx_mid(uint32_t abi_version, uint32_t hw_flags);
+/* 1 when a table may play on this device: hw_flags with DX_HW_AUDIO
+ * and DX_HW_AUDIO_MID. */
+int dx_sfx_mid(uint32_t hw_flags);
 
 /* dx_sfx_mid for the running kernel. The "UI sounds" row offers "Full"
  * only when it is 1. */
@@ -418,7 +417,7 @@ void dx_hum_resume(uint32_t now_ms);
 
 extern const dx_service_t dx_service_tapes;
 
-/* 1 when the kernel reports a slot: ABI 1.4 or later and DX_HW_TAPE.
+/* 1 when the kernel reports a slot: sys_info answers with DX_HW_TAPE.
  * With 0 nothing about a slot shows anywhere. */
 int dx_tapes_slot(void);
 

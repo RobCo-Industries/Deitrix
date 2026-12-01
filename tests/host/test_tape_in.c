@@ -30,7 +30,6 @@ static uint32_t tick(uint32_t now)
 static void start(void)
 {
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_4;
     fake.sysinfo.hw_flags = DX_HW_TAPE;
     dx_service_tapes.init(0);
 }

@@ -254,9 +254,9 @@ static int tapes_audio(void)
     return ok;
 }
 
-/* On a Pip-OS of ABI 1.6 DATA's SETTINGS opens the audio page with six
- * rows. This sees the SETTINGS hint, the hints of a level row, of
- * adjusting it, and of the UI sounds row, the last one. */
+/* DATA's SETTINGS opens the audio page with six rows. This sees the
+ * SETTINGS hint, the hints of a level row, of adjusting it, and of the
+ * UI sounds row, the last one. */
 static int data_audio(void)
 {
     static const int keys_in[] = { DX_UI_PAGE_PREV, DX_UI_SELECT, DX_UI_SELECT, DX_UI_SELECT,
@@ -266,7 +266,6 @@ static int data_audio(void)
     int i, ok = 1;
 
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     dx_content_load();
     reset_screens();
     if (dx_app_init(&app, dx_rom_screens, dx_rom_screen_count) != 0) {
