@@ -347,6 +347,26 @@ static void standby(dx_app_t *app)
     dx_plat_log("deitrix: power off\n");
 }
 
+/* The services that show something in the footer for a while tick at
+ * the wake's time, so what ran out in standby is gone from the first
+ * frame and what did not keeps the rest of its time. The others wait
+ * for the next step: the hum would sound and the autosave would log
+ * before "deitrix: power on". */
+static void expire_shown(dx_app_t *app, uint32_t ticks)
+{
+    int i;
+
+    for (i = 0; i < app->service_count; i++) {
+        const dx_service_t *svc = app->services[i];
+
+        if (svc == &dx_service_volume || svc == &dx_service_tapes) {
+            unsigned flags = 0;
+
+            svc->tick(ticks, &flags);
+        }
+    }
+}
+
 /* The screen came on: the master and the selector may have moved. The
  * view stays as it was unless the selector moved, and no sound plays.
  * "deitrix: power on" follows the frame's present. */
@@ -354,6 +374,7 @@ static void wake(dx_app_t *app)
 {
     const dx_screen_t *s;
     uint32_t now = 0;
+    uint32_t ticks;
     int valid;
 
     /* A wheel turn that waits is counted: the autosave writes it. */
@@ -361,10 +382,21 @@ static void wake(dx_app_t *app)
     app->store_wait = 0;
     dx_volume_sync();
     follow_mode(app, DX_MODE_NONE);
+    ticks = dx_plat_ticks();
+    app->ctx.now_ms = ticks;
+    expire_shown(app, ticks);
     wake_services(app);
     s = active(app);
     app->wake_on = s->tick != NULL;
-    app->wake = dx_plat_ticks();
+    app->wake = ticks;
+    if (app->wake_on) {
+        /* As a step: the screen ticks at the wake's time, then draws. */
+        unsigned flags = 0;
+        uint32_t next = s->tick(s->st, ticks, &flags);
+
+        app->wake_on = next != 0;
+        app->wake = next;
+    }
     app->dirty = 1;
     valid = dx_plat_time(&now);
     draw(app, dx_clock_minute(valid, now));

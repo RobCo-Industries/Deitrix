@@ -451,6 +451,135 @@ TEST(the_uptime_survives_a_long_standby)
     CHECK_INT(dx_uptime_s(fake.ticks, NULL) - before, 30u * 24u * 3600u);
 }
 
+/* ABOUT open through a standby past 2^31 ms: the first frame draws the
+ * uptime of the wake, and no later sample counts a wrap that was not. */
+TEST(the_wake_draws_the_uptime_of_the_wake)
+{
+    dx_app_t app;
+    uint32_t before;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    route(&app, DX_UI_PAGE_NEXT);
+    route(&app, DX_UI_PAGE_NEXT);
+    dx_app_step(&app);
+    CHECK(fake_find_text("0d 00:00:02") != NULL);
+    sleep_now(&app);
+    before = dx_uptime_s(fake.ticks, NULL);
+    for (i = 0; i < 30 * 24; i++) {
+        wait_step(&app);
+    }
+    fake_power();
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK(fake_find_text("30d 00:00:02") != NULL);
+    for (i = 0; i < 3; i++) {
+        fake.ticks += 1000;
+        dx_app_step(&app);
+    }
+    CHECK_INT(dx_uptime_s(fake.ticks, NULL) - before, 30u * 24u * 3600u + 3u);
+}
+
+/* The volume bar up, then the click: the time it shows. */
+static uint32_t bar_up(dx_app_t *app)
+{
+    uint32_t at = fake.ticks;
+
+    fake_wheel(-1);
+    dx_app_step(app); /* routes the event */
+    dx_app_step(app); /* draws the bar */
+    CHECK(fake_find_text("VOLUME") != NULL);
+    CHECK(strstr(fake.log, "deitrix: volume shown=75\n") != NULL);
+    return at;
+}
+
+TEST(a_bar_that_ran_out_in_standby_is_gone_at_the_wake)
+{
+    dx_app_t app;
+    const char *on;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    bar_up(&app);
+    sleep_now(&app);
+    fake.ticks += 2000;
+    fake.presents = 0;
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(fake.presents, 1);
+    CHECK(fake_find_text("VOLUME") == NULL);
+    for (i = 0; i < 5; i++) {
+        wait_step(&app);
+    }
+    CHECK(fake_find_text("VOLUME") == NULL);
+    on = strstr(fake.log, "deitrix: power on\n");
+    CHECK(on != NULL);
+    if (on != NULL) {
+        CHECK(strstr(on, "volume") == NULL);
+    }
+    CHECK_INT(fake.tone_count, 0);
+}
+
+TEST(a_bar_that_did_not_run_out_keeps_its_rest)
+{
+    dx_app_t app;
+    uint32_t shown, at = 0;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    shown = bar_up(&app);
+    fake.ticks += 500;
+    sleep_now(&app);
+    fake.ticks += 500;
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK(fake_find_text("VOLUME") != NULL);
+    fake.log[0] = '\0';
+    for (i = 0; i < 20 && strstr(fake.log, "deitrix: volume hidden\n") == NULL; i++) {
+        at = fake.ticks;
+        wait_step(&app);
+    }
+    CHECK(strstr(fake.log, "deitrix: volume hidden\n") != NULL);
+    CHECK_INT(at, dx_ticks_add(shown, DX_VOLUME_SHOW_MS));
+}
+
+/* A tape notice that ran out in standby is gone from the first frame;
+ * its line comes before "deitrix: power on", and none after. */
+TEST(a_notice_that_ran_out_in_standby_is_gone_at_the_wake)
+{
+    dx_app_t app;
+    const char *gone, *on;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    fake.sysinfo.hw_flags |= DX_HW_TAPE;
+    dx_service_tapes.init(fake.ticks);
+    fake.holo_events = DX_HOLO_EV_INSERTED;
+    fake_push(DX_EV_TAPE, 0, 0);
+    dx_app_step(&app); /* takes the hint */
+    dx_app_step(&app); /* the notice */
+    CHECK(fake_find_text(DX_TAPES_IN) != NULL);
+    sleep_now(&app);
+    fake.ticks += DX_NOTICE_MS + 1000;
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    for (i = 0; i < 5; i++) {
+        wait_step(&app);
+    }
+    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    gone = strstr(fake.log, "deitrix: notice -\n");
+    on = strstr(fake.log, "deitrix: power on\n");
+    CHECK(gone != NULL && on != NULL && gone < on);
+    if (on != NULL) {
+        CHECK(strstr(on, "notice") == NULL);
+    }
+}
+
 TEST(a_hand_built_event_asleep_is_dropped)
 {
     dx_app_t app;

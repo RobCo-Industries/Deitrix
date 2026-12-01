@@ -22,7 +22,7 @@ from test_light import BLACK, WHITE, check_colour
 from test_radio_tab import key as radio_key
 from test_radio_tab import walk
 from test_stat import settled
-from test_volume import MASTER, SHOWN, open_volume, wait_saves
+from test_volume import HIDDEN, MASTER, SHOWN, open_volume, turn, wait_after, wait_saves
 import controls
 
 DEITRIX = re.compile(r"^deitrix:", re.M)
@@ -170,6 +170,27 @@ def test_wheel_in_standby_is_stored(board, kernel_image, card, need_mtools):
         assert "value=on" not in vm.serial[end:], vm.serial[end:]
         power_on(vm)
         assert open_volume(vm) == level, vm.serial
+        no_exception(vm)
+
+
+def test_wake_drops_a_volume_bar_that_ran_out(board, kernel_image, card, need_mtools):
+    """The bar shows, standby outlasts its 1.5 s: the first frame after
+    the wake has no bar. Its "volume hidden" line comes with that frame,
+    before "deitrix: power on", and no volume line comes after."""
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        _, at = turn(vm, -1)
+        wait_after(vm, SHOWN, at, "no shown line")
+        end = power_off(vm)
+        # The bar still showed when the screen went off.
+        assert not HIDDEN.search(vm.serial, at, end), vm.serial[at:end]
+        time.sleep(2)
+        on = power_on(vm)
+        hidden = HIDDEN.search(vm.serial, end)
+        assert hidden and hidden.end() < on, vm.serial[end:]
+        time.sleep(QUIET_S)
+        assert not SHOWN.search(vm.serial, on), vm.serial[on:]
+        assert not HIDDEN.search(vm.serial, on), vm.serial[on:]
         no_exception(vm)
 
 
