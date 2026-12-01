@@ -119,11 +119,13 @@ int dx_autosave_marked(void);
  * sets DX_UI_DIRTY then, and returns the end time while it shows. */
 extern const dx_service_t dx_service_volume;
 
-/* The wheel moved the master to `level`, 0 to 100. Sets the settings'
- * copy. When the copy changed, counts one change of the levels and plays
- * the move tone; at a limit, with the copy unchanged, plays the deny
- * tone. Shows the indicator at `level` from now_ms in both cases. */
-void dx_volume_note(int level, uint32_t now_ms);
+/* The wheel moved the master; `hint`, 0 to 100, is the level its event
+ * carries. Reads the live master, and takes `hint` only when the read
+ * fails. Sets the settings' copy to that level. When the copy changed,
+ * counts one change of the levels and plays the move tone; with the copy
+ * unchanged, as at a limit, plays the deny tone. Shows the indicator from
+ * now_ms in both cases. */
+void dx_volume_note(int hint, uint32_t now_ms);
 
 /* The level the footer shows, or -1. */
 int dx_volume_shown(void);

@@ -327,7 +327,8 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev)
     int i;
 
     if (ev->type == DX_EV_SYSTEM) {
-        /* Pip-OS moved the master: show it and keep it. Not routed, so
+        /* Pip-OS moved the master: show it and keep it. The value is a
+         * hint only: the service reads the live master. Not routed, so
          * the notice stays. */
         if (ev->code == DX_SYSEV_MASTER && ev->value >= 0 && ev->value <= 100) {
             dx_volume_note((int)ev->value, dx_plat_ticks());

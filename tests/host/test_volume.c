@@ -89,7 +89,7 @@ TEST(a_turn_shows_and_ends)
 {
     boot(80);
     CHECK_INT(dx_volume_shown(), -1);
-    dx_volume_note(70, T0);
+    note_at(70, T0);
     CHECK_INT(dx_volume_shown(), 70);
     flags = 0;
     CHECK_INT(dx_service_volume.tick(T0 + 1499, &flags), T0 + DX_VOLUME_SHOW_MS);
@@ -103,8 +103,8 @@ TEST(a_turn_shows_and_ends)
 TEST(a_second_turn_restarts_the_time)
 {
     boot(80);
-    dx_volume_note(75, T0);
-    dx_volume_note(70, T0 + 1000);
+    note_at(75, T0);
+    note_at(70, T0 + 1000);
     flags = 0;
     CHECK_INT(dx_service_volume.tick(T0 + 2400, &flags), T0 + 2500);
     CHECK_INT(dx_volume_shown(), 70);
@@ -175,24 +175,24 @@ TEST(a_turn_at_a_limit)
 TEST(the_tone_follows_the_setting)
 {
     boot(80);
-    dx_volume_note(75, T0);
+    note_at(75, T0);
     CHECK_INT(fake.tone_count, 1);
     CHECK_INT(fake.tones[0][0], MOVE_HZ);
     /* UI sounds off. */
     dx_ui_sound_enable(DX_UI_SOUND_OFF);
-    dx_volume_note(70, T0 + 100);
+    note_at(70, T0 + 100);
     CHECK_INT(fake.tone_count, 1);
     /* A station plays: it blocks the UI sounds. */
     dx_ui_sound_enable(DX_UI_SOUND_ON);
     dx_ui_sound_block(1);
-    dx_volume_note(65, T0 + 200);
+    note_at(65, T0 + 200);
     CHECK_INT(fake.tone_count, 1);
     dx_ui_sound_block(0);
     /* Full: still a tone, never a table. */
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     CHECK_INT(dx_sfx_full(), 1);
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
-    dx_volume_note(60, T0 + 300);
+    note_at(60, T0 + 300);
     CHECK_INT(fake.tone_count, 2);
     CHECK_INT(fake.tones[1][0], MOVE_HZ);
     CHECK_INT(fake.au_starts, 0);
@@ -446,4 +446,38 @@ TEST(a_tape_return_syncs_the_master)
     CHECK_INT(fake.stored[4], 60);
     CHECK_INT(saved_volume(), 60);
     CHECK(strstr(fake.log, "deitrix: volume") == NULL);
+}
+
+/* The audio page open on SETTINGS, adjusting its Volume row. */
+static void audio_adjust(void)
+{
+    rom_start();
+    route(DX_UI_PAGE_PREV); /* SETTINGS */
+    route(DX_UI_SELECT);    /* the audio page */
+    route(DX_UI_SELECT);    /* adjust Volume */
+    CHECK(dx_data_audio_adjusting());
+    dx_app_step(&app);
+}
+
+TEST(a_knob_step_ahead_of_a_wheel_event_stores_the_live_master)
+{
+    int32_t live;
+
+    audio_adjust();
+    /* The wheel moves the master at once; its event waits behind the
+     * knob step, which reads the new master and steps it again. */
+    fake.volume = 70;
+    route(DX_UI_DOWN);
+    live = (int32_t)fake.volume;
+    CHECK(live != 70);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_MASTER, 70);
+    dx_app_step(&app);
+    CHECK_INT(dx_content_settings()->volume, live);
+    CHECK_INT(dx_volume_shown(), live);
+    fake.ticks += DX_SAVE_MAX_MS + 100;
+    dx_app_step(&app);
+    CHECK_INT(fake.store_count, 1);
+    CHECK_INT(fake.stored[4], live);
+    CHECK_INT(saved_volume(), live);
+    CHECK_INT(fake.volume, live);
 }

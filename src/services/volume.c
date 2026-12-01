@@ -1,7 +1,9 @@
 /*
  * The volume service. Pip-OS owns the master: the volume wheel moves it
- * and the kernel sends the new level. This service keeps the settings'
- * copy in step, asks the autosave to store both saves, and holds the
+ * and the kernel sends an event. The event's level is only a hint: a
+ * step of the audio page may have moved the master again since. This
+ * service reads the live master, keeps the settings' copy in step with
+ * it, asks the autosave to store both saves, and holds the
  * footer indicator for DX_VOLUME_SHOW_MS after the last wheel event. It
  * never sets the master and never writes the card by itself.
  */
@@ -34,8 +36,11 @@ static uint32_t tick(uint32_t now_ms, unsigned *flags)
 
 const dx_service_t dx_service_volume = { "volume", init, tick, NULL };
 
-void dx_volume_note(int level, uint32_t now_ms)
+void dx_volume_note(int hint, uint32_t now_ms)
 {
+    int32_t read = dx_plat_master();
+    int level = read >= 0 ? (int)read : hint;
+
     if (dx_settings_set_volume(dx_content_settings(), level)) {
         dx_autosave_note_levels();
         dx_ui_sound(DX_SND_MOVE);
