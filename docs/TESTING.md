@@ -308,6 +308,36 @@ Deliberate breaks tried once each, and the tests that failed:
 | A selection that does not follow its file after a pull | `a_pull_keeps_the_selection_on_its_file` in `test_data.c` |
 | A new tape that does not select the first row | `slot_insert_and_pull_while_tapes_shows` in `test_data.c`, `test_slot_insert_and_pull` on `raspi0` |
 
+#### A tape that starts by itself
+
+`tests/test_tape_autorun.py` boots the slot test kernel too. Its tapes are card images built from `rimg.data_item()` items, so a label is the item `TAPE.HTP` of kind 5. The card tool writes the files of a tape in name order, which is then the folder order of the tape. The test kernel also reads a boot record: three little-endian words at `0x04000000`, behind the last card, `0x544F4F42`, the card number and its blocks. It then starts with that card in the slot, and the first slot report carries the boot bit, so `deitrix: tape slot bits=9`. The tests read these lines:
+
+```text
+deitrix: tape in items=<n> label=<none|ok|title> start=<FILE|->
+deitrix: autorun <none|boot|wake|off|text|audio|program> [FILE]
+deitrix: autorun <waits|unsaved|dropped> <FILE>
+```
+
+| Test | Checks |
+|---|---|
+| `test_one_program_starts_on_any_tab` | On STAT a LINETEST tape goes in: bits 1, `autorun program`, the launch, `linetest: ready`; a push ends it with the notice `Tape ended, status 42.` and no tab change; out and in again starts it again |
+| `test_one_recording_plays_on_any_tab` | On MAP an audio tape goes in: `item play` at 0, the notice `Playing Field recording`, the first chunk's CRC, no launch; RADIO shows `Playing tape`; a pull, then the same tape resumes past 0; a long push on its row of TAPES stops it |
+| `test_several_items_open_the_list` | Two audio items: `autorun none`, `Tape loaded. 2 items.`, the list with row 0 selected, no play and no launch after one second |
+| `test_label_heading_order_and_start` | The same three items without a label list in folder order and start nothing; with a label they list in its order, `SIDE_A.HTP` plays and is selected, `golden/data_tapes_label.png` after a long push stops it |
+| `test_text_item_needs_a_newer_system` | A text item alone: `autorun text`, the notice "This item needs a newer system.", no launch and no play |
+| `test_tape_in_at_power_on_starts_nothing` | A tape with a label in at power-on through the boot record: bits 9, `tape in items=1 label=ok`, `autorun boot`, the notice, no launch; TAPES lists it; out and in again starts it |
+| `test_nothing_starts_in_standby_or_at_the_wake` | A tape that goes in during standby makes no bits line; at the wake bits 1, `autorun wake` after `power on`, the notice and no launch |
+| `test_program_waits_for_the_screen` | In the light: `autorun waits` and no launch; the light ends and LINETEST runs. Again in the light, then standby: `autorun dropped` before `power off`, and no launch after the wake |
+
+Deliberate breaks, one at a time on `raspi0`:
+
+| Break | Failed |
+|---|---|
+| The seam's mask drops the boot bit | `test_tape_in_at_power_on_starts_nothing`: the program starts before the first frame, so `deitrix: ready` never comes |
+| `dx_tapes_hide()` does not set the wake flag | `test_nothing_starts_in_standby_or_at_the_wake` |
+| The shell passes 1 as the screen | `test_program_waits_for_the_screen` |
+| `tape_in()` passes no label to `dx_tape_start()` | `test_label_heading_order_and_start` |
+
 The first two tests boot without an RTC, so the header shows `--:--` and the goldens do not depend on the time. The goldens are 640x480 QEMU screenshots, or crops of them, and must match on every board pixel for pixel.
 
 The gallery logs each list and text move before its redraw. To be sure a frame is on screen, the tests send one more key that changes nothing and wait for its line: the shell draws before it takes the next event. On TABS that key is UP, which logs `gallery: sub idle=<n>` with the sub-tab shown.
@@ -360,7 +390,7 @@ The place is a payload offset in bytes. The tests read the kernel's `op=pcm` and
 
 The host test `a_pull_stops_the_sound_within_one_top_up` in `test_voice.c` holds the bound of 250 ms. The QEMU bound of 1000 ms only shows that the queued seconds did not play out. On each board the stop came 5 to 12 ms after the pull.
 
-What no test covers: a real tape, a real card and its read speed, any sound on a speaker, a stream at 37500 Hz on a board, and a pull between the open and the first read.
+What no test covers: a real tape, a real card and its read speed, any sound on a speaker, a stream at 37500 Hz on a board, and a pull between the open and the first read. For a tape that starts by itself: a real slot, a tape in at power-on on a board, a program that starts by itself on `Full` in QEMU, where the host tests cover its start sound, and the time the listing and the label take on a real card while a station plays. The start by itself ran in QEMU and on the host, on cards served from RAM. Nothing ran on a board.
 
 ## The boot sound preview
 
@@ -730,12 +760,14 @@ Culvert's hints name the device. That changed six goldens, each in the box of it
 
 TAPES names the kinds of items. That added `data_tapes_kinds.png`: LINETEST selected with its icon and `GAME`, then `Field recording` with `AUDIO`, `A note` with `TEXT` and `From later` with `?`. No row reads `Level data` or `Field journal`. It was written on `raspi2b` and checked against `data_tapes.png` with `golden_diff.py --allow 0,128,640,224 tests/golden/data_tapes.png tests/golden/data_tapes_kinds.png`, which exits 0 with 3348 changed pixels, all in the body: rows 1 to 3 of the list.
 
-The audio player added two goldens, and none changed. `tests/golden` holds 63 files. Both were written on `raspi2b`:
+The audio player added two goldens, and none changed. Both were written on `raspi2b`:
 
 | Golden | Shows | Check |
 |---|---|---|
 | `radio_tape.png` | RADIO on Morning with `Playing tape` and `Dance band` under the rule | `golden_diff.py --allow 0,268,640,332 tests/golden/radio.png tests/golden/radio_tape.png`: 2760 pixels, all in the body |
 | `data_tapes_playing.png` | TAPES with `Dance band` reading `PLAYING`, `From later` selected, and "This item needs a newer system." under the list | `golden_diff.py --allow 0,96,640,224 --allow 0,394,640,430 --allow footer tests/golden/data_tapes_kinds.png tests/golden/data_tapes_playing.png`: 44216 pixels, 41320 in the body and 2896 in the footer |
+
+A tape that starts by itself added `data_tapes_label.png`: the heading `Field journal`, then `Intro`, `Side A` and `Side B` with `SLOT AUDIO`, `Side A` selected, `Line test tape` with `GAME`, and the hint `TURN: move  PUSH: play`. It was written on `raspi2b` and checked with `golden_diff.py --allow 0,96,640,256 --allow footer tests/golden/data_tapes_slot.png tests/golden/data_tapes_label.png`: 41124 pixels, 38260 in the body and 2864 in the footer, none outside. `tests/golden` holds 64 files.
 
 To prove that a change stayed in one band of the screen, keep the old PNG, write the new one, then compare them:
 

@@ -148,6 +148,14 @@ python3 external/pip-os/external/robco-core/tools/rimg.py data SOUND.U8 -o VOICE
 
 Add `--rate 37500` for the higher rate, and `--loop` for an item that starts again at its end. The input is raw unsigned 8-bit mono at that rate, 8000 Hz without `--rate`. The tool converts nothing. One minute is 480000 bytes at 8000 Hz and 2250000 bytes at 37500 Hz. Copy the item to `/PIPBOY/HOLO/` on the card, or to the root of a tape.
 
+To make a tape with several items, copy the items to the root of the slot card. A label then names the item that starts by itself, the title of the tape and the order of its list. Write the label as INI text in `LABEL.INI` and build it with the same tool:
+
+```sh
+python3 external/pip-os/external/robco-core/tools/rimg.py data LABEL.INI -o TAPE.HTP --kind label --name TAPE --title "Field journal"
+```
+
+The label holds three keys: `version = 1` before any section, `start` in `[tape]` for the item that starts by itself, and `1` to `31` in `[items]` for the order of the list. RobCo-Core's [IMAGE_FORMAT.md](https://github.com/RobCo-Industries/RobCo-Core/blob/cfe925ff13f79bfd5718be1d034ddaa72cc3ca3a/docs/spec/IMAGE_FORMAT.md#the-label-of-a-tape) gives the rules. The file name `TAPE.HTP` is fixed. Copy it to the root of the tape beside the items.
+
 ## Put it on a real card
 
 This follows Pip-OS's [A real card](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/BUILD.md#a-real-card). These steps, with the Mac commands below, produced a card that booted Deitrix on a Pi Zero W 1.1 on 2026-11-24. No other board and no other host has been tried. See [TESTING.md](TESTING.md#real-hardware).

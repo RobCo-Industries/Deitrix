@@ -87,7 +87,7 @@ The rest of this manual names each control by the word the screen shows: TURN fo
 
 Pip-OS handles the volume wheel, the flashlight button and the power button itself. For a turn of the volume wheel, Deitrix shows a `VOLUME` bar in place of the footer hint for 1.5 s after the last detent. The controls still work as the hidden hint says. A turn plays the high tone, and the low tone at 0 or 100, where the level stays. The bar always shows the volume in force: a step of the `Volume` row on the audio page moves it too. The audio page follows the turn at once. While a holotape runs the tape gets the turn, and Deitrix reads the new volume when the tape ends. No bar comes up then, and a bar still shown takes the new volume. Deitrix gets an event for each button too.
 
-While the screen is white, Deitrix drops a turn of the list knob, its push, its long push, a turn of the submenu wheel and a turn of the tuner. They change nothing and play no sound, and the long push does not end the light. The mode selector still changes the tab, and its sound plays. The volume wheel, its bar and its tone work as always. The radio and a recording play on, and the clock, the autosave and the tape slot run on. Deitrix keeps drawing the tab underneath, so the right picture shows at once when the light ends. Two controls end the light: the flashlight button, which turns the screen back on, and a short press of the power button, which turns it off. The light has no time limit.
+While the screen is white, Deitrix drops a turn of the list knob, its push, its long push, a turn of the submenu wheel and a turn of the tuner. They change nothing and play no sound, and the long push does not end the light. The mode selector still changes the tab, and its sound plays. The volume wheel, its bar and its tone work as always. The radio and a recording play on, and the clock, the autosave and the tape slot run on. A tape that goes in during the light starts a recording, and a program waits until the light ends. Deitrix keeps drawing the tab underneath, so the right picture shows at once when the light ends. Two controls end the light: the flashlight button, which turns the screen back on, and a short press of the power button, which turns it off. The light has no time limit.
 
 A holotape gets the flashlight button's event while it runs, and Deitrix does not. If the light is still on when the tape ends, Deitrix takes the screen as on, and the list controls work in the light. One press of the flashlight button ends the light then.
 
@@ -97,7 +97,7 @@ On a board, the four encoders sit on GPIO: the list knob with its push, the subm
 
 A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, pauses a recording that plays and keeps its place, writes every save that waits, and hides the volume bar and any tape notice. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
 
-The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. A paused recording stays paused: a push on it on TAPES resumes it where it stopped. Every change not yet on the card, such as one that failed at power-off or a volume turn made just before, is written at once, before the first frame. The first frame shows the [unsaved mark](#the-unsaved-mark) only when a change is still not on the card. This holds after a standby of any length.
+The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. A tape that went in during standby shows its notice and its list at the wake, and starts nothing. A paused recording stays paused: a push on it on TAPES resumes it where it stopped. Every change not yet on the card, such as one that failed at power-off or a volume turn made just before, is written at once, before the first frame. The first frame shows the [unsaved mark](#the-unsaved-mark) only when a change is still not on the card. This holds after a standby of any length.
 
 The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A detent at the end of the range changes nothing and does not delay the write.
 
@@ -263,7 +263,7 @@ An open note shows its title, a rule, then its text. A very long note ends with 
 
 ### TAPES
 
-TAPES lists the items of the card, in `/PIPBOY/HOLO/`, with the extension `.HTP`. An item is a game, a tool, a recording or a text. Each row shows the item's title and its kind at the right: `GAME`, `UTIL`, `AUDIO`, `TEXT`, or `?` for a kind this Deitrix does not know. Two kinds have no row: the data a program keeps beside it, and the label of a tape. The selected item's icon shows at the top right when it has one. The default card holds one item, the game Culvert.
+A holotape is a cartridge that holds games, tools, recordings and texts. TAPES lists the items of the card, in `/PIPBOY/HOLO/`, with the extension `.HTP`. An item is a game, a tool, a recording or a text. Each row shows the item's title and its kind at the right: `GAME`, `UTIL`, `AUDIO`, `TEXT`, or `?` for a kind this Deitrix does not know. Two kinds have no row: the data a program keeps beside it, and the label of a tape. The selected item's icon shows at the top right when it has one. The default card holds one item, the game Culvert.
 
 ![The TAPES list with Culvert](../tests/golden/culvert_tapes.png)
 
@@ -307,6 +307,8 @@ After a tape, one line under the list says how it ended:
 | `Tape was stopped by the system.` | The tape crashed and Pip-OS stopped it |
 | `This item needs a newer system.` | The item is a text or a kind this Deitrix does not know, or a recording in a format it does not know. Nothing started. |
 | `The item could not be read.` | A recording could not be opened or read, or its file is wrong. It stopped, or did not start. |
+| A tape does not start by itself | It was in at power-on, it went in during standby, `Tape autorun` is off, or it holds several items and its label names none | Pull it and put it back in, turn `Tape autorun` on, or push on the item in TAPES |
+| A tape starts a program you did not want | `Tape autorun` is on | Turn `Tape autorun` off in DATA, SETTINGS |
 | `Tape pulled while playing.` | You pulled the slot card while one of its recordings played. The sound stopped. |
 | `Not a holotape.` | The file failed Pip-OS's checks |
 | `Card error.` | The card failed while Pip-OS read the tape |
@@ -348,7 +350,7 @@ Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come fi
 
 ![TAPES with a slot tape first](../tests/golden/data_tapes_slot.png)
 
-The list follows the slot while you look at it. You stay on TAPES. When a tape goes in, the selection goes to its first item. When you pull a tape, the selection stays on the same tape, and when the selected tape leaves, on the same row.
+The list follows the slot while you look at it. You stay on TAPES. When a tape goes in, the selection goes to the item that starts by itself, else to its first item. When you pull a tape, the selection stays on the same tape, and when the selected tape leaves, on the same row.
 
 A tape can carry a label, the item `TAPE.HTP`. Its title then shows above the list, and the items of the tape come in the label's order.
 
@@ -370,6 +372,16 @@ If you pull the card while one of its tapes runs, Pip-OS stops the tape. Deitrix
 If you pull the card while one of its recordings plays, the sound stops at once, and TAPES shows `Tape pulled while playing.`. On another tab the footer notice tells it. A recording of the boot card plays on. Put the same card back in, and a push on the recording goes on where it stopped. A recording of the slot card reads `SLOT PLAYING` or `SLOT PAUSED`.
 
 Nobody has tried a slot on real hardware yet. The tests use a slot that Pip-OS fakes in memory.
+
+##### When a tape goes in
+
+A tape with one item starts that item by itself. A tape with several items starts the item its label names, or shows its list. A recording plays at once on every tab, and the footer says `Playing` and its title. A game or a tool runs at once on every tab: Deitrix writes the changes first, as before a push. A text starts nothing in this Deitrix, and the footer says `This item needs a newer system.`. An item of a kind this Deitrix does not know never starts. The selection of TAPES goes to the item that started. After a program that started by itself, the footer says how it ended.
+
+Some tapes never start by themselves: a tape that was in at power-on, a tape that went in during standby, and any tape while `Tape autorun` is off. Each shows the notice with the count and the list. In the light a recording starts, and a program waits until the light ends. A waiting program is forgotten when the tape comes out or the screen goes off. When the write of the changes fails, the program does not start by itself: a push on TAPES starts it. The same tape in again starts again, and a recording goes on where it stopped.
+
+![TAPES with the title of a label, its order and its start item](../tests/golden/data_tapes_label.png)
+
+The label of this tape names `Side A` as its start item, so it plays and is selected.
 
 ### CLOCK
 
@@ -402,7 +414,7 @@ The year runs from 2000 to 2099. The setter starts from the current time, or fro
 
 ### SETTINGS
 
-SETTINGS is a list with two rows. PUSH on `Audio` opens the [audio page](#sound-levels), on every Pip-OS. PUSH on `Tape autorun` steps it between `On` and `Off`, and the card keeps it. It starts `On`.
+SETTINGS is a list with two rows. PUSH on `Audio` opens the [audio page](#sound-levels), on every Pip-OS. PUSH on `Tape autorun` steps it between `On` and `Off`, and the card keeps it. It starts `On`. With it `Off`, a tape that goes in starts nothing by itself: the notice with the count and the list still show.
 
 ![SETTINGS](../tests/golden/data_settings.png)
 
