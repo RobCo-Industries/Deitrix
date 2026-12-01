@@ -339,6 +339,7 @@ Each content file has one module in `src/model/`. Each has a `load` function tha
 | `map.c` | MAP.INI | The local and world maps: box, title, up to 64 lines and 24 places each. `dx_map_fit` fits a box into a pixel rectangle |
 | `radio.c` | RADIO.INI and RADIO/ | Up to 6 stations. A tune's notes, parsed once by `dx_tun_parse`. Whether each station can play |
 | `saves.c` | DEITRIX.SAV, INV.SAV | The settings, and the encoding and decoding of both saves |
+| `tape.c` | `TAPE.HTP` on a tape | The rules of a tape: which items are visible, the start item, the label with its `version`, `start` and the keys `1` to `31` of `[items]`, the order of the list, and the checks of the label's data block and CRC |
 | `load.c` | all INI files | The shared INI loading: the size, the parse, the version key, the reason text |
 | `util.c` | | Strings, numbers and names, with no C library |
 
