@@ -173,17 +173,19 @@ int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds)
 /* One wait at most this long: a short step keeps the end close. */
 #define DRAIN_STEP_MS 10u
 
-/* The kinds the wait keeps. Each is a state, so only the newest event of
- * a kind matters. */
+/* The kinds the wait keeps. Master and mode are states, so only the
+ * newest event of each matters. Screen events are not: off then light
+ * keeps a sleeping ROM asleep, so each one is kept, in order. */
 enum { KEPT_SCREEN, KEPT_MASTER, KEPT_MODE };
-_Static_assert(KEPT_MODE + 1 == DX_SFX_KEPT_MAX, "one slot per kind");
+_Static_assert(DX_SFX_KEPT_MAX == DX_SFX_SCREEN_MAX + 2,
+               "the screen slots, then one slot for master and one for mode");
 
-/* The newest event of each kind, and the kinds in the order they last
- * came, oldest first. */
+/* The kept events in the order they came, oldest first. */
 static dx_event_t kept[DX_SFX_KEPT_MAX];
-static int kept_order[DX_SFX_KEPT_MAX];
 static int kept_count;
 static int kept_next;
+/* 1 when the wait saw a screen off: the tape must not start. */
+static int kept_held;
 
 /* The kind of an event the wait keeps, or -1. */
 static int kept_kind(const dx_event_t *ev)
@@ -203,37 +205,42 @@ int dx_sfx_keeps(const dx_event_t *ev)
     return kept_kind(ev) >= 0;
 }
 
-/* Keeps ev in place of the last of its kind, and moves its kind last. */
+/* Drops the kept event at i, the later ones move up. */
+static void drop_kept(int i)
+{
+    for (; i + 1 < kept_count; i++) {
+        kept[i] = kept[i + 1];
+    }
+    kept_count--;
+}
+
+/* Keeps ev last. A master or mode event drops the one of its kind kept
+ * before. A screen event drops nothing, but when the screen slots are
+ * full it takes the place of the newest one: a person clicks only a few
+ * times in the sound, and the last state is never lost. */
 static void keep(const dx_event_t *ev)
 {
     int kind = kept_kind(ev);
+    int same = 0;
+    int last = -1;
     int i;
-    int j = 0;
 
     if (kind < 0) {
         return; /* keys and dials drop, as the tape's start would */
     }
     for (i = 0; i < kept_count; i++) {
-        if (kept_order[i] != kind) {
-            kept_order[j++] = kept_order[i];
+        if (kept_kind(&kept[i]) == kind) {
+            same++;
+            last = i;
         }
     }
-    kept_order[j] = kind;
-    kept_count = j + 1;
-    kept[kind] = *ev;
-}
-
-/* 1 when the newest screen state kept is off. */
-static int kept_off(void)
-{
-    int i;
-
-    for (i = 0; i < kept_count; i++) {
-        if (kept_order[i] == KEPT_SCREEN) {
-            return kept[KEPT_SCREEN].value == DX_SCREEN_OFF;
-        }
+    if (last >= 0 && (kind != KEPT_SCREEN || same == DX_SFX_SCREEN_MAX)) {
+        drop_kept(last);
     }
-    return 0;
+    kept[kept_count++] = *ev;
+    if (kind == KEPT_SCREEN && ev->value == DX_SCREEN_OFF) {
+        kept_held = 1;
+    }
 }
 
 int dx_sfx_drain(int played)
@@ -245,14 +252,16 @@ int dx_sfx_drain(int played)
 
     kept_count = 0;
     kept_next = 0;
+    kept_held = 0;
     for (n = 0; dx_sfx_wait_more(played, dx_plat_audio_status(), waited, n); n++) {
         uint32_t left = DX_SFX_DRAIN_MS - waited;
 
         if (dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS)) {
             keep(&ev);
-            if (kept_off()) {
+            if (kept_held) {
                 break; /* power off: the wait ends at once */
-            }        }
+            }
+        }
         waited = dx_ticks_since(start, dx_plat_ticks());
     }
     /* Read what the queue still holds, with no wait, so the tape's start
@@ -263,7 +272,9 @@ int dx_sfx_drain(int played)
             keep(&ev);
         }
     }
-    return kept_off();
+    /* Any off holds the tape, whatever follows it: the wait ended before
+     * the sound did. The replay puts the ROM in the state the events give. */
+    return kept_held;
 }
 
 int dx_sfx_kept(dx_event_t *ev)
@@ -273,7 +284,7 @@ int dx_sfx_kept(dx_event_t *ev)
         kept_next = 0;
         return 0;
     }
-    *ev = kept[kept_order[kept_next++]];
+    *ev = kept[kept_next++];
     return 1;
 }
 

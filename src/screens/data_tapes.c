@@ -252,8 +252,10 @@ static unsigned launch(void)
     if (dx_ui_sound_play(DX_SFX_ID_TAPE_START)) {
         sounded = DX_UI_SOUNDED;
         if (dx_sfx_drain(1)) {
-            /* Power off in the wait: standby, not a tape behind a black
-             * screen. The shell takes the kept events after this. */
+            /* Power off in the wait: no tape, even when an on came
+             * after it, since the off cut the start sound short. The
+             * shell replays the kept events after this: standby, or the
+             * tapes page again. */
             dx_plat_log("deitrix: tape held for power off\n");
             return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
         }

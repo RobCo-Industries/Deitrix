@@ -529,15 +529,17 @@ TEST(sfx_drain_reads_the_queue_to_the_end)
     dx_event_t ev;
 
     /* Off then on: the wait ends at the off, the on still comes out of
-     * the queue, and the newest state says no power off. */
+     * the queue, both replay in order, and the off holds the tape. */
     setup();
     fake.tick_step = 10;
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
     CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
     fake_power();
     fake_power();
-    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(dx_sfx_drain(1), 1);
     CHECK_INT(fake.event_next, fake.event_count);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
     CHECK_INT(dx_sfx_kept(&ev), 1);
     CHECK_INT(ev.value, DX_SCREEN_ON);
     CHECK_INT(dx_sfx_kept(&ev), 0);
@@ -564,8 +566,8 @@ TEST(sfx_drain_keeps_the_newest_of_each_kind_in_forty_events)
     uint32_t t0;
     int i;
 
-    /* Forty events, every kind mixed with keys: one event per kind, the
-     * newest, in the order the kinds last came. */
+    /* Forty events, every kind mixed with keys: the newest master and
+     * mode at their last place, the screen events in order. */
     setup();
     fake.tick_step = 10;
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
@@ -584,6 +586,13 @@ TEST(sfx_drain_keeps_the_newest_of_each_kind_in_forty_events)
     CHECK_INT(dx_plat_audio_status(), 0);
     CHECK(fake.ticks - t0 >= DX_SFX_TAPE_START_LEN * 1000u / 37500u);
     CHECK_INT(fake.event_next, fake.event_count);
+    /* The first seven lights keep their places, the eighth slot takes
+     * the newest. */
+    for (i = 0; i < DX_SFX_SCREEN_MAX - 1; i++) {
+        CHECK_INT(dx_sfx_kept(&ev), 1);
+        CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+        CHECK_INT(ev.value, i % 2 ? DX_SCREEN_ON : DX_SCREEN_LIGHT);
+    }
     CHECK_INT(dx_sfx_kept(&ev), 1);
     CHECK_INT(ev.code, DX_SYSEV_MASTER);
     CHECK_INT(ev.value, (int32_t)fake.volume);
@@ -594,6 +603,85 @@ TEST(sfx_drain_keeps_the_newest_of_each_kind_in_forty_events)
     CHECK_INT(ev.type, DX_EV_MODE);
     CHECK_INT(ev.value, 4);
     CHECK_INT(dx_sfx_kept(&ev), 0);
+    dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+/* Starts the tape start sound for a drain, the clock at 10 ms a wait. */
+static void start_tape_sound(void)
+{
+    setup();
+    fake.tick_step = 10;
+    dx_ui_sound_enable(DX_UI_SOUND_FULL);
+    CHECK_INT(dx_ui_sound_play(DX_SFX_ID_TAPE_START), 1);
+}
+
+/* The screen values kept, in order, into out. Returns their count, and
+ * checks no other kind came out. */
+static int kept_screens(int32_t *out, int max)
+{
+    dx_event_t ev;
+    int n = 0;
+
+    while (dx_sfx_kept(&ev)) {
+        CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+        if (n < max) {
+            out[n] = ev.value;
+        }
+        n++;
+    }
+    return n;
+}
+
+TEST(sfx_drain_keeps_every_screen_event_in_order)
+{
+    int32_t v[16];
+    int i;
+
+    /* Off then light: both kept, the off holds the tape. */
+    start_tape_sound();
+    fake_power();
+    fake_light();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), 2);
+    CHECK_INT(v[0], DX_SCREEN_OFF);
+    CHECK_INT(v[1], DX_SCREEN_LIGHT);
+    /* Light then off: held. */
+    start_tape_sound();
+    fake_light();
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), 2);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    CHECK_INT(v[1], DX_SCREEN_OFF);
+    /* The light alone does not hold the tape, and the wait lasts. */
+    start_tape_sound();
+    fake_light();
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(dx_plat_audio_status(), 0);
+    CHECK_INT(kept_screens(v, 16), 1);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    /* Ten events ending on off: eight slots, the last one the off. */
+    start_tape_sound();
+    for (i = 0; i < 9; i++) {
+        fake_light();
+    }
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), DX_SFX_SCREEN_MAX);
+    CHECK_INT(v[0], DX_SCREEN_LIGHT);
+    CHECK_INT(v[DX_SFX_SCREEN_MAX - 1], DX_SCREEN_OFF);
+    /* Ten events ending on on after an earlier off: held, the last on. */
+    start_tape_sound();
+    fake_power();
+    fake_power();
+    for (i = 0; i < 8; i++) {
+        fake_light();
+    }
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(kept_screens(v, 16), DX_SFX_SCREEN_MAX);
+    CHECK_INT(v[0], DX_SCREEN_OFF);
+    CHECK_INT(v[DX_SFX_SCREEN_MAX - 1], DX_SCREEN_ON);
     dx_ui_sound_enable(DX_UI_SOUND_ON);
 }
 

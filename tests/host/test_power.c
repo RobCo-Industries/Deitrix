@@ -1113,18 +1113,23 @@ TEST(twelve_mode_events_then_a_light_in_the_tape_wait)
     check_wake_is_active(&app);
 }
 
-TEST(off_then_on_in_the_tape_wait_starts_the_tape)
+TEST(off_then_on_in_the_tape_wait_holds_the_tape)
 {
     dx_app_t app;
 
-    /* Two clicks: the screen is on, so the tape plays. */
+    /* Two clicks: the off held the tape, the on wakes the ROM on TAPES,
+     * and no launch cut the start sound. */
     boot_tape(&app);
     fake_power();
     fake_power();
     route(&app, DX_UI_SELECT);
-    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK(strstr(fake.log, "deitrix: tape held for power off\n") != NULL);
     CHECK_INT(app.asleep, 0);
-    CHECK(strstr(fake.log, "deitrix: power off\n") == NULL);
+    CHECK_INT(app.tab, DATA);
+    /* A second push starts the tape. */
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
     /* Light on then off: no light. */
     boot_tape(&app);
     fake_light();
@@ -1132,6 +1137,71 @@ TEST(off_then_on_in_the_tape_wait_starts_the_tape)
     route(&app, DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
     CHECK_INT(app.light, 0);
+}
+
+TEST(off_then_light_in_the_tape_wait_stays_asleep)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_power();
+    fake_light();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK(strstr(fake.log, "deitrix: tape held for power off\n") != NULL);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(app.light, 0);
+    ten_steps(&app);
+    CHECK_INT(app.asleep, 1);
+    /* The next light click turns the screen on: awake, no light. */
+    fake_light();
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(app.light, 0);
+    CHECK_INT(app.tab, DATA);
+}
+
+TEST(light_then_off_in_the_tape_wait_stays_asleep)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_light();
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(app.light, 0);
+}
+
+TEST(ten_screen_events_in_the_tape_wait)
+{
+    dx_app_t app;
+    int i;
+
+    /* Ending on off: asleep, held. */
+    boot_tape(&app);
+    for (i = 0; i < 9; i++) {
+        fake_light();
+    }
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(app.light, 0);
+    /* Ending on on after an earlier off: held, awake. */
+    boot_tape(&app);
+    fake_power();
+    fake_power();
+    for (i = 0; i < 8; i++) {
+        fake_light();
+    }
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(app.light, 0);
+    CHECK_INT(app.tab, DATA);
 }
 
 TEST(a_mode_in_the_light_in_the_tape_wait)
