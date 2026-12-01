@@ -313,8 +313,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     }
     if (s->event != NULL) {
         result = s->event(s->st, ev);
-        /* Before the resync: the live reads come last. */
-        take_kept(app);
     }
     if (result & DX_UI_DIRTY) {
         app->dirty = 1;
@@ -333,6 +331,10 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     dx_latch_note(&app->latch, ev, result, changed);
     dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
     wake_services(app);
+    /* Last: a kept event may change the tab, start the light or standby.
+     * Every value above came from the screen of `ev`, so none is written
+     * after the replay. */
+    take_kept(app);
 }
 
 /* The screen went off: the ROM stops every sound, writes what waits and

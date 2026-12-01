@@ -971,3 +971,113 @@ TEST(the_mode_in_the_tape_wait_reaches_the_shell)
     CHECK_INT(app.tab, MAP);
     CHECK_INT(dx_content_settings()->last_tab, MAP);
 }
+
+/* Ten steps 100 ms apart: no screen's tick may run unless it has one. */
+static void ten_steps(dx_app_t *app)
+{
+    int i;
+
+    for (i = 0; i < 10; i++) {
+        fake.ticks += 100;
+        dx_app_step(app);
+    }
+}
+
+/* The wake state belongs to the screen on show. */
+static void check_wake_is_active(const dx_app_t *app)
+{
+    if (app->screens[app->tab]->tick == NULL) {
+        CHECK_INT(app->wake_on, 0);
+    }
+}
+
+TEST(a_mode_to_a_tab_with_no_tick_in_the_tape_wait)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_mode(MAP);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.tab, MAP);
+    CHECK(app.screens[MAP]->tick == NULL);
+    CHECK_INT(app.wake_on, 0);
+    ten_steps(&app);
+    CHECK_INT(app.tab, MAP);
+    CHECK_INT(app.drawn_tab, MAP);
+    CHECK(strstr(fake.log, "deitrix: tab=MAP\n") != NULL);
+}
+
+TEST(a_mode_to_a_tab_with_a_tick_in_the_tape_wait)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_mode(STAT);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.tab, STAT);
+    /* STAT's enter starts its tick at once. */
+    CHECK_INT(app.wake_on, 1);
+    ten_steps(&app);
+    CHECK_INT(app.drawn_tab, STAT);
+    CHECK(strstr(fake.log, "deitrix: tab=STAT\n") != NULL);
+}
+
+TEST(a_mode_then_a_power_off_in_the_tape_wait)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_mode(MAP);
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(app.tab, MAP);
+    check_wake_is_active(&app);
+    ten_steps(&app);
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(app.tab, MAP);
+    check_wake_is_active(&app);
+    ten_steps(&app);
+    CHECK_INT(app.drawn_tab, MAP);
+}
+
+TEST(a_power_off_then_a_mode_in_the_tape_wait)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_power();
+    fake_mode(MAP);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    ten_steps(&app);
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(app.tab, MAP);
+    check_wake_is_active(&app);
+    ten_steps(&app);
+    CHECK_INT(app.drawn_tab, MAP);
+}
+
+TEST(a_mode_in_the_light_in_the_tape_wait)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_light();
+    fake_mode(MAP);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.light, 1);
+    CHECK_INT(app.tab, MAP);
+    check_wake_is_active(&app);
+    ten_steps(&app);
+    CHECK_INT(app.tab, MAP);
+}
