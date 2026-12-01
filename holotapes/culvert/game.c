@@ -95,6 +95,14 @@ static void quit(cv_game_t *g)
     g->log = CV_LOG_EXIT;
 }
 
+/* The mode selector moved. The save gets the record of the last solve
+ * again; a level in play is not saved. */
+static void leave(cv_game_t *g)
+{
+    quit(g);
+    g->fx |= CV_FX_SAVE;
+}
+
 static void solved(cv_game_t *g, uint32_t now)
 {
     int cls = cv_class(g->lv.level);
@@ -172,7 +180,7 @@ static int move_menu(cv_game_t *g, int d)
     return 1;
 }
 
-/* The dial moves the bar one item per step, like UP and DOWN, and stops
+/* The tuner moves the bar one item per step, like UP and DOWN, and stops
  * at the first and last item. A turn past an end stops there. */
 static void dial_menu(cv_game_t *g, int32_t value)
 {
@@ -330,6 +338,10 @@ void cv_game_event(cv_game_t *g, const cv_input_t *ev, uint32_t now)
     g->log = CV_LOG_NONE;
     g->px = g->cx;
     g->py = g->cy;
+    if (ev->type == CV_EV_MODE) {
+        leave(g);
+        return;
+    }
     if (ev->type == CV_EV_DIAL) {
         if (g->st == CV_ST_PLAY && ev->value != 0) {
             /* One quarter per detent. Four quarters bring the tile back,
@@ -352,12 +364,7 @@ void cv_game_event(cv_game_t *g, const cv_input_t *ev, uint32_t now)
     if (ev->type != CV_EV_BUTTON || ev->value == CV_RELEASE) {
         return;
     }
-    /* Only the arrows repeat. */
-    if (ev->value == CV_REPEAT && ev->code > CV_KEY_RIGHT) {
-        return;
-    }
-    /* The dial push acts as SELECT everywhere. */
-    code = ev->code == CV_KEY_DIAL ? CV_KEY_SELECT : ev->code;
+    code = ev->code;
     switch (g->st) {
     case CV_ST_TITLE:
         title_key(g, code, now);

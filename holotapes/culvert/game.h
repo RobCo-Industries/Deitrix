@@ -13,15 +13,14 @@
 /* The game's own inputs. input.c maps the kernel's events to them. */
 #define CV_EV_BUTTON  1
 #define CV_EV_DIAL    2
+#define CV_EV_MODE    3   /* the mode selector moved: leave */
 #define CV_RELEASE    0
 #define CV_PRESS      1
-#define CV_REPEAT     2
 #define CV_KEY_UP     0
 #define CV_KEY_DOWN   1
 #define CV_KEY_LEFT   2
 #define CV_KEY_RIGHT  3
 #define CV_KEY_SELECT 4
-#define CV_KEY_DIAL   5
 #define CV_KEY_BACK   6
 
 typedef struct {
