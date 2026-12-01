@@ -459,6 +459,21 @@ static void audio_adjust(void)
     dx_app_step(&app);
 }
 
+/* 1 when a text call shows `text` in the footer, or above it with
+ * `body` set. */
+static int shows(const char *text, int body)
+{
+    int i;
+
+    for (i = 0; i < fake.text_count; i++) {
+        if (strcmp(fake.texts[i].text, text) == 0 &&
+            (body ? fake.texts[i].y < DX_FOOTER_RULE : fake.texts[i].y > DX_FOOTER_RULE)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 TEST(a_knob_step_ahead_of_a_wheel_event_stores_the_live_master)
 {
     int32_t live;
@@ -480,4 +495,47 @@ TEST(a_knob_step_ahead_of_a_wheel_event_stores_the_live_master)
     CHECK_INT(fake.stored[4], live);
     CHECK_INT(saved_volume(), live);
     CHECK_INT(fake.volume, live);
+}
+
+TEST(the_indicator_follows_a_tape_that_moved_the_master)
+{
+    rom_start();
+    fake_add_holo("TOOL.HTP", DX_HOLO_UTILITY, "Tool", NULL);
+    route(DX_UI_PAGE_NEXT); /* TAPES */
+    dx_app_step(&app);
+    fake_wheel(-1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(dx_volume_shown(), 75);
+    fake.launch_volume_on = 1;
+    fake.launch_volume = 60;
+    route(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(dx_content_settings()->volume, 60);
+    CHECK_INT(dx_volume_shown(), 60);
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK(fake_find_text("VOLUME") != NULL);
+    CHECK(shows("60", 0));
+    CHECK(!shows("75", 0));
+}
+
+TEST(the_audio_row_and_the_indicator_agree_after_a_knob_step)
+{
+    char want[8];
+
+    audio_adjust();
+    fake_wheel(-1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(dx_volume_shown(), 75);
+    route(DX_UI_DOWN);
+    CHECK(fake.volume != 75);
+    tfmt(want, sizeof(want), "%d", (int)fake.volume);
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK_INT(dx_volume_shown(), (int)fake.volume);
+    CHECK(shows(want, 1));
+    CHECK(shows(want, 0));
+    CHECK(!shows("75", 0));
 }

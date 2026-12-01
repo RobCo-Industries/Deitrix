@@ -127,7 +127,8 @@ extern const dx_service_t dx_service_volume;
  * now_ms in both cases. */
 void dx_volume_note(int hint, uint32_t now_ms);
 
-/* The level the footer shows, or -1. */
+/* While the indicator shows, the live master, or the settings' copy when
+ * it cannot be read; else -1. */
 int dx_volume_shown(void);
 
 /* Reads the master from Pip-OS, as after a tape. A level that differs
