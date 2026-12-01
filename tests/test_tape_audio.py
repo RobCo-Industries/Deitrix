@@ -295,7 +295,7 @@ def test_item_pulled_while_it_plays(board, holotest_kernel, card, tmp_path, need
         assert to_tapes(vm) == ("0", "0", "1", "")
         insert(vm, 0)
         wait_list(vm, ["VOICE.HTP*", "LINETEST.HTP"])
-        assert tapes_key(vm, controls.up)[0] == "0"
+        # The tape went in: the selection is on its item already.
         mark = len(vm.serial)
         controls.select(vm)
         play = wait_item(vm, mark, "play")
@@ -319,8 +319,7 @@ def test_item_pulled_while_it_plays(board, holotest_kernel, card, tmp_path, need
         insert(vm, 0)
         listing = serial_line(re.escape("deitrix: tapes list n=2 VOICE.HTP* LINETEST.HTP"))
         found = wait_for(vm, lambda: listing.search(vm.serial, mark))
-        wait_for(vm, lambda: TAPES_LINE.search(vm.serial, found.end()))
-        assert tapes_key(vm, controls.up)[0] == "0"
+        assert wait_for(vm, lambda: TAPES_LINE.search(vm.serial, found.end()))[1] == "0"
         mark = len(vm.serial)
         controls.select(vm)
         play = wait_item(vm, mark, "play")

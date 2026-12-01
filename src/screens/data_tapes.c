@@ -12,11 +12,16 @@
  *
  * With a tape slot, ABI 1.4, the list follows the slot: the tape
  * service counts each change, and the list reads the holotapes again
- * when the count moved, on the next frame. The selection stays on the
- * same file, or on the same row when the file left. A slot tape shows
+ * when the count moved, on the next frame. After a pull the selection
+ * stays on the same file, or on the same row when the file left. When a
+ * tape went in, the selection goes to the first row. A slot tape shows
  * SLOT before its kind. A tape is its file name and its source, slot or
  * boot card: a slot tape that shadows a boot card tape of that name is
  * another tape, so the state of the selected tape goes.
+ *
+ * A tape with a label shows the label's title in a row above the list,
+ * and its items come in the label's order. The list is one row shorter
+ * under the heading.
  */
 #include "model/util.h"
 #include "screens/data_view.h"
@@ -27,6 +32,7 @@
 #define ICON_COL  40 /* the icon column at the right of the list */
 #define ICON_SIZE 32
 #define RESULT_H  18 /* the result row and its gap */
+#define HEAD_H    DX_ROW_H /* the heading row of a tape with a label */
 #define LOG_SIZE  128
 #define TAPES_TICK_MS 250u /* as the clock page: a frame only when the second changed */
 
@@ -34,13 +40,16 @@
  * - the screen: ready.
  * - the list: holos, the rows: the items the list shows, with each one's
  *   title, kind and icon, read again at each listing so none outlives its
- *   item; listed, the count of rows; list.count; gen.
- * - the user's input: list.sel and list.top, kept on the same file.
+ *   item, in the order of the tape's label; listed, the count of rows;
+ *   list.count; gen; heading, the title of the tape's label or NULL;
+ *   inserts, dx_tapes_inserts() at the last listing.
+ * - the user's input: list.sel and list.top, kept on the same file, or
+ *   on the first row when a tape went in.
  * - the selected tape: result, status and armed. forget_tape() clears
  *   them when the selected tape's identity changes, the selection moves
  *   or the sub-tab is left.
- * The tape slot service holds nothing of a tape: the slot flag, the
- * change count and the footer notices. */
+ * The tape slot service holds the slot flag, the change count, the
+ * footer notices and the tape in the slot with its label. */
 typedef struct tapes_state {
     int ready;
     dx_holo_t holos[DX_HOLO_MAX];
@@ -52,6 +61,8 @@ typedef struct tapes_state {
     uint32_t gen;       /* dx_tapes_gen() at the last listing */
     char now[32];       /* "Playing 02:14 of 05:30" or "Paused 02:14" */
     uint32_t shown_s;   /* the second of the place on screen */
+    const char *heading; /* the title of the tape's label, or NULL */
+    uint32_t inserts;    /* dx_tapes_inserts() at the last listing */
 } tapes_state_t;
 
 static tapes_state_t tapes;
@@ -77,13 +88,13 @@ static const char *kind_mark(int kind, int slot)
  * ROM does not know shows. */
 static int shown(int kind)
 {
-    return kind != DX_HOLO_DATA && kind != DX_HOLO_LABEL;
+    return dx_tape_shown(kind);
 }
 
 /* 1 for a kind Pip-OS runs. */
 static int program(int kind)
 {
-    return kind == DX_HOLO_GAME || kind == DX_HOLO_UTILITY;
+    return dx_tape_program(kind);
 }
 
 /* Drops the entries the list hides and closes the gaps. Returns the
@@ -170,13 +181,15 @@ static void tape_row(void *user, int i, dx_row_t *out)
     out->flags = 0;
 }
 
+/* The height of the list with no heading. */
+#define LIST_H (DX_BODY_H - 20 - DX_DATA_LIST_DY - RESULT_H) /* 20: the sub-tab row */
+
 static void setup(void)
 {
-    int h = DX_BODY_H - 20 - DX_DATA_LIST_DY - RESULT_H; /* 20: the sub-tab row */
-
     if (!tapes.ready) {
         tapes.ready = 1;
-        dx_list_init(&tapes.list, 0, h / DX_ROW_H, tape_row, NULL, "No holotapes on the card.");
+        dx_list_init(&tapes.list, 0, LIST_H / DX_ROW_H, tape_row, NULL,
+                     "No holotapes on the card.");
     }
 }
 
@@ -215,10 +228,11 @@ static void forget_tape(void)
     tapes.status[0] = '\0';
 }
 
-/* Reads the listing again. The selection stays on the same file when
- * it is still there, else on the same row, or the last one. When the
- * selected tape is not the same, by file name and source, its state
- * goes. */
+/* Reads the listing again, in the order of the tape's label. The
+ * selection stays on the same file when it is still there, else on the
+ * same row, or the last one. When a tape went in, it goes to the first
+ * row. When the selected tape is not the same, by file name and source,
+ * its state goes. */
 static void read_list(void)
 {
     char keep[DX_NAME83_SIZE];
@@ -236,7 +250,10 @@ static void read_list(void)
     tapes.listed = dx_plat_holo_list(tapes.holos, DX_HOLO_MAX);
     if (tapes.listed > 0) {
         tapes.listed = hide(tapes.holos, tapes.listed);
+        dx_tape_order(tapes.holos, tapes.listed, dx_tapes_label());
     }
+    tapes.heading = dx_tapes_heading();
+    tapes.list.visible = (LIST_H - (tapes.heading != NULL ? HEAD_H : 0)) / DX_ROW_H;
     tapes.list.count = tapes.listed > 0 ? tapes.listed : 0;
     for (i = 0; i < tapes.list.count && !found; i++) {
         if (dx_str_eq(tapes.holos[i].file, keep)) {
@@ -244,6 +261,13 @@ static void read_list(void)
             found = 1;
             same = (tapes.holos[i].slot != 0) == keep_slot;
         }
+    }
+    if (tapes.inserts != dx_tapes_inserts()) {
+        /* A tape went in: its first row, and the item selected before
+         * counts as another one. */
+        tapes.inserts = dx_tapes_inserts();
+        sel = 0;
+        same = 0;
     }
     log_list();
     if (!same) {
@@ -450,6 +474,7 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
     const char *text;
     char line[LOG_SIZE];
     dx_sb_t sb;
+    int icon_y = r.y + DX_DATA_LIST_DY; /* the icon keeps its place under a heading */
 
     sync();
     text = line_text();
@@ -469,6 +494,13 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
                        ctx->theme.dim,
                        DX_COLOR_NONE, 1);
     }
+    if (tapes.heading != NULL) {
+        dx_text_cut(ctx, r.x + 4, r.y + DX_DATA_LIST_DY, tapes.heading,
+                    (r.w - ICON_COL - 8) / DX_FONT_W, ctx->theme.dim, DX_COLOR_NONE);
+        /* The list, its empty message and the listing error start under it. */
+        r.y += HEAD_H;
+        r.h -= HEAD_H;
+    }
     if (tapes.listed < 0) {
         dx_data_message(ctx, r, "The holotapes could not be read.", NULL);
         return;
@@ -484,7 +516,7 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
                               r.h - DX_DATA_LIST_DY - RESULT_H });
     h = &tapes.holos[tapes.list.sel];
     if (h->has_icon) {
-        ctx->gfx->blit1(r.x + r.w - 4 - ICON_SIZE, r.y + DX_DATA_LIST_DY, ICON_SIZE, ICON_SIZE,
+        ctx->gfx->blit1(r.x + r.w - 4 - ICON_SIZE, icon_y, ICON_SIZE, ICON_SIZE,
                         h->icon, ICON_SIZE / 8, ctx->theme.fg, DX_COLOR_NONE);
     }
 }

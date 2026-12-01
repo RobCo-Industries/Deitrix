@@ -348,7 +348,9 @@ Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come fi
 
 ![TAPES with a slot tape first](../tests/golden/data_tapes_slot.png)
 
-The list follows the slot while you look at it. You stay on TAPES, and the selection stays on the same tape. When the selected tape leaves, the selection stays on the same row.
+The list follows the slot while you look at it. You stay on TAPES. When a tape goes in, the selection goes to its first item. When you pull a tape, the selection stays on the same tape, and when the selected tape leaves, on the same row.
+
+A tape can carry a label, the item `TAPE.HTP`. Its title then shows above the list, and the items of the tape come in the label's order.
 
 Each change shows a notice in the footer for 3 seconds, on any tab. The keys keep working while it shows.
 

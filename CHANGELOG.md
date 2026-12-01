@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- TAPES shows the title of a tape's label in a row above the list, and lists the items of the tape in the label's order. Under a heading the list has 8 rows. When a tape goes in, the selection goes to the first row. After a pull it stays on its file, as before.
 - The slot service reads a tape when it goes in. It lists its items, opens the label with `holo_open`, checks its data block and its CRC, and parses it. A label that fails keeps its title and nothing else. The notice of a tape that went in reads `Tape loaded.` with the count of its visible items, or `Tape loaded. No items.`, where it read `Tape slot: card loaded.`. The service logs `deitrix: tape in items=<n> label=<none|ok|title> start=<FILE|->`.
 - `src/model/tape.c` holds the rules of a tape as pure code: which items are visible, the start item, the label `TAPE.HTP` with its `version`, `start` and the keys `1` to `31`, the order of the list, and the checks of the label's data block and CRC.
 - SETTINGS has a second row, `Tape autorun`, with `On` and `Off`. A push steps it. `DEITRIX.SAV` keeps it in the first of its four reserved bytes, where 0 means on: the save keeps its 20 bytes and its version, and a save of an older Deitrix reads as on. The start log says `deitrix: tape autorun on` or `off`. The hints of SETTINGS are `TURN: move  PUSH: open` and `TURN: move  PUSH: change`. Nothing starts by itself yet.

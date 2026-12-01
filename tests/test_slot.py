@@ -119,8 +119,8 @@ def boot(kernel, board, card, cards):
 
 def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtools, tapes):
     """A card goes in while TAPES shows: the list follows, the selection
-    stays on its tape, a notice shows; goldens of both. Then the same
-    on another tab."""
+    goes to the first row, a notice shows; goldens of both. Then the
+    same on another tab."""
     add_tapes(card, tapes, ["linetest"])
     slot_on(card)
     cards = {0: slot_card(tmp_path, 0, {"FAULT.HTP": tapes["fault"]})}
@@ -132,12 +132,13 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
         before = count(vm, TAPES_LINE)
         insert(vm, 0)
         assert wait_bits(vm, 1) == 1
-        # LINETEST stays selected, now on the second row.
-        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("1", "0", "2", "")
+        # A tape went in: the selection goes to the first row.
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "2", "")
         assert last_list(vm) == (2, ["FAULT.HTP*", "LINETEST.HTP"])
         wait_notice(vm, IN)
         golden(settled(vm, tmp_path), "data_tapes_slot_notice")
         # A key works while the notice shows.
+        assert key(vm, controls.down, TAPES_LINE) == ("1", "0", "2", "")
         assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         wait_notice(vm, "-")
         golden(settled(vm, tmp_path), "data_tapes_slot")
@@ -235,8 +236,7 @@ def test_slot_tape_pulled_while_it_runs(board, holotest_kernel, card, tmp_path, 
         insert(vm, 0)
         wait_bits(vm, 1)
         wait_list(vm, ["LINETEST.HTP*", "FAULT.HTP"])
-        # FAULT kept the selection: up to the slot tape.
-        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
+        # The tape went in: the selection is on the slot tape already.
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         wait_line(vm, 'linetest: ready args ""')

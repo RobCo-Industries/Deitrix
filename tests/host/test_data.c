@@ -896,6 +896,8 @@ static void boot_slot(uint32_t abi, uint32_t hw)
     fake.sysinfo.hw_flags = hw;
     CHECK(fake_load_tree("content", "") > 0);
     boot();
+    /* These tests are about the slot: nothing starts by itself. */
+    dx_content_settings()->tape_autorun = 0;
     dx_radio_attach(dx_content_radio());
     dx_autosave_attach(dx_content_settings(), dx_content_items());
     CHECK_INT(dx_app_start_services(&app, slot_services, 3), 0);
@@ -940,14 +942,15 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     boot_slot(DX_ABI_1_4, DX_HW_TAPE);
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
-    /* A card with S goes in: S comes first, B stays selected. */
+    /* A card with S goes in: S comes first and takes the selection. */
     fake.holo_count = 0;
     fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "Slot game");
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
     fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
     slot_change(DX_HOLO_EV_INSERTED);
     CHECK_STR(last_list(), "deitrix: tapes list n=3 S.HTP* A.HTP B.HTP");
-    CHECK_STR(last_log(), "deitrix: data tapes sel=2 top=0 count=3 | ");
+    /* A tape went in: the selection goes to the first row. */
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=3 | ");
     CHECK_INT(app.tab, DATA_TAB);
     /* The notice takes the footer, in fg; the hint is gone meanwhile. */
     t = fake_find_text("Tape loaded. 1 item.");
@@ -957,8 +960,8 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     CHECK(fake_find_text("SLOT GAME") != NULL);
     CHECK(fake_find_text("UTIL") != NULL);
     CHECK(body_inside());
-    /* It does not take a key: UP moves the selection to A. */
-    key(DX_UI_UP);
+    /* It does not take a key: DOWN moves the selection to A. */
+    key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=3 | ");
     CHECK(fake_find_text("Tape loaded. 1 item.") != NULL);
     /* It goes after DX_NOTICE_MS and the hint comes back. */
@@ -983,6 +986,111 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     CHECK(fake_find_text(DX_TAPES_OUT) != NULL);
     draw_body();
     CHECK(fake_find_text("SLOT GAME") == NULL);
+}
+
+/* A pull leaves the selection on its file. */
+TEST(a_pull_keeps_the_selection_on_its_file)
+{
+    fake_reset();
+    fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "Slot game");
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
+    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    key(DX_UI_DOWN);
+    key(DX_UI_DOWN);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=2 top=0 count=3 | ");
+    fake.holo_count = 0;
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
+    slot_change(DX_HOLO_EV_REMOVED);
+    CHECK_STR(last_list(), "deitrix: tapes list n=2 A.HTP B.HTP");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
+}
+
+static const char LABEL[] = "version = 1\n"
+                            "\n"
+                            "[tape]\n"
+                            "start = INTRO.HTP\n"
+                            "\n"
+                            "[items]\n"
+                            "1 = INTRO.HTP\n"
+                            "2 = SIDE_A.HTP\n"
+                            "3 = SIDE_B.HTP\n";
+
+/* BEACON.HTP on the boot card, then a tape goes in: the label `ini`,
+ * then SIDE_B, SIDE_A and INTRO in that folder order. */
+static void label_tape(const char *ini)
+{
+    fake_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    fake.holo_count = 0;
+    fake_add_label("Field journal", ini);
+    fake_add_item("SIDE_B.HTP", DX_HOLO_AUDIO, "Side B", 1, DX_RATE_LO, 0, 8000);
+    fake_add_item("SIDE_A.HTP", DX_HOLO_AUDIO, "Side A", 1, DX_RATE_LO, 0, 8000);
+    fake_add_item("INTRO.HTP", DX_HOLO_AUDIO, "Intro", 1, DX_RATE_LO, 0, 8000);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    slot_change(DX_HOLO_EV_INSERTED);
+}
+
+TEST(a_label_gives_the_heading_and_the_order)
+{
+    label_tape(LABEL);
+    CHECK_STR(last_list(), "deitrix: tapes list n=4 INTRO.HTP* SIDE_A.HTP* SIDE_B.HTP* BEACON.HTP");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=4 | ");
+    draw_body();
+    CHECK(strstr(fake.draws, "text 4 48 \"Field journal\" dim none s1\n") != NULL);
+    CHECK(strstr(fake.draws, "text 12 64 \"Intro\" bg fg s1\n") != NULL);
+    CHECK(body_inside());
+}
+
+TEST(names_the_label_leaves_out_follow_in_folder_order)
+{
+    label_tape("version = 1\n[items]\n1 = SIDE_A.HTP\n");
+    CHECK_STR(last_list(), "deitrix: tapes list n=4 SIDE_A.HTP* SIDE_B.HTP* INTRO.HTP* BEACON.HTP");
+}
+
+TEST(the_heading_takes_one_row)
+{
+    static const char *const games[] = { "G1.HTP", "G2.HTP", "G3.HTP", "G4.HTP", "G5.HTP",
+                                         "G6.HTP", "G7.HTP", "G8.HTP", "G9.HTP" };
+    int with, i;
+
+    for (with = 1; with >= 0; with--) {
+        fake_reset();
+        boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+        if (with) {
+            fake_add_label("Field journal", LABEL);
+        }
+        for (i = 0; i < 9; i++) {
+            fake_add_slot_holo(games[i], DX_HOLO_GAME, games[i]);
+        }
+        slot_change(DX_HOLO_EV_INSERTED);
+        for (i = 0; i < 8; i++) {
+            key(DX_UI_DOWN);
+        }
+        CHECK_STR(last_log(), with ? "deitrix: data tapes sel=8 top=1 count=9 | "
+                                   : "deitrix: data tapes sel=8 top=0 count=9 | ");
+    }
+}
+
+TEST(the_heading_goes_with_the_tape)
+{
+    label_tape(LABEL);
+    fake.holo_count = 0;
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    slot_change(DX_HOLO_EV_REMOVED);
+    draw_body();
+    CHECK(fake_find_text("Field journal") == NULL);
+    CHECK(strstr(fake.draws, "text 12 48 \"Beacon\" bg fg s1\n") != NULL);
+}
+
+TEST(a_bad_label_shows_its_title_and_the_folder_order)
+{
+    label_tape("version = 2\n[tape]\nstart = INTRO.HTP\n[items]\n1 = INTRO.HTP\n");
+    CHECK_STR(last_list(), "deitrix: tapes list n=4 SIDE_B.HTP* SIDE_A.HTP* INTRO.HTP* BEACON.HTP");
+    draw_body();
+    CHECK(strstr(fake.draws, "text 4 48 \"Field journal\" dim none s1\n") != NULL);
 }
 
 TEST(slot_last_row_pulled_moves_up)
