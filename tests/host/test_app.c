@@ -420,18 +420,182 @@ TEST(input_tuner_routes_each_detent)
     CHECK_INT(fake.tone_count, 2);
 }
 
-TEST(input_screen_and_unknown_system_events_do_nothing)
+TEST(input_unknown_system_events_do_nothing)
 {
     dx_app_t app;
 
     probe_start(&app);
     app.notice = "NOTICE";
-    input(&app, DX_EV_SYSTEM, DX_SYSEV_SCREEN, 1);
     input(&app, DX_EV_SYSTEM, 9, 50);
     CHECK_STR(pa.trace, "enter ");
     CHECK_INT(fake.tone_count, 0);
     CHECK_INT(app.dirty, 0);
     CHECK_STR(app.notice, "NOTICE");
+}
+
+/* ---- The flashlight ------------------------------------------------------ */
+
+/* The probe table, its first frame drawn, the log and the draws cleared. */
+static void light_start(dx_app_t *app)
+{
+    probe_start(app);
+    dx_app_step(app);
+    fake.log[0] = '\0';
+    fake_clear_draws();
+}
+
+/* The flashlight button turns the light on, and the ROM takes it. */
+static void light_on(dx_app_t *app)
+{
+    fake_light();
+    dx_app_step(app);
+    fake.log[0] = '\0';
+    fake_clear_draws();
+}
+
+TEST(the_light_follows_the_screen_event)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    CHECK_INT(app.light, 0);
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    CHECK_STR(fake.log, "deitrix: light on\n");
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 0);
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(app.light, 0);
+    CHECK_STR(fake.log, "deitrix: light on\ndeitrix: light off\n");
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 1);
+    /* A state the ROM already has: no line, no frame. */
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_ON);
+    dx_app_step(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 0);
+    CHECK_INT(fake.presents, 1);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_LIGHT);
+    dx_app_step(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_LIGHT);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    CHECK_INT(fake.presents, 1);
+    CHECK_STR(fake.log, "deitrix: light on\ndeitrix: light off\ndeitrix: light on\n");
+}
+
+TEST(the_light_drops_the_list_controls)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    app.notice = "NOTICE";
+    light_on(&app);
+    /* The long push first: it does not end the light either. */
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 1);
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, -2);
+    input(&app, DX_EV_DIAL, DX_DIAL_SUB, 1);
+    input(&app, DX_EV_DIAL, DX_DIAL_TUNE, -1);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    input(&app, DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    CHECK_STR(pa.trace, "enter ");
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(fake.presents, 0);
+    CHECK_STR(app.notice, "NOTICE");
+    CHECK_STR(fake.log, "");
+}
+
+TEST(a_hand_built_event_is_dropped_too)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    app.notice = "NOTICE";
+    light_on(&app);
+    route(&app, DX_UI_SELECT, 0);
+    dx_app_step(&app);
+    CHECK_STR(pa.trace, "enter ");
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(fake.presents, 0);
+    CHECK_STR(app.notice, "NOTICE");
+}
+
+TEST(the_mode_applies_under_the_light)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    light_on(&app);
+    fake_tab(&app, 1);
+    dx_app_step(&app); /* takes the mode event */
+    dx_app_step(&app); /* draws */
+    CHECK_INT(app.tab, 1);
+    CHECK_STR(pa.trace, "enter leave ");
+    CHECK_STR(pb.trace, "enter ");
+    CHECK_INT(fake.presents, 1);
+    /* The frame of any tab: one clear to the background, no white. */
+    CHECK_INT(fake.clears, 1);
+    CHECK(strncmp(fake.draws, "clear bg\n", 9) == 0);
+    CHECK(fake_find_text("BBB") != NULL);
+    CHECK(fake_find_text(DX_FRAME_HINT) != NULL);
+    CHECK(strstr(fake.draws, "present\n") != NULL);
+    CHECK_STR(fake.log, "deitrix: tab=BBB\n");
+    CHECK_INT(fake.tone_count, 1);
+    CHECK_INT(fake.tones[0][0], 1400); /* MOVE */
+    CHECK_INT(app.light, 1);
+}
+
+TEST(the_light_ends_by_the_off_state)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    light_on(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 0);
+    CHECK_STR(fake.log, "deitrix: light off\n");
+    /* A second off changes nothing. */
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 0);
+    CHECK_STR(fake.log, "deitrix: light off\n");
+    /* Input reaches the screen again. */
+    input(&app, DX_EV_DIAL, DX_DIAL_LIST, 1);
+    CHECK_STR(pa.trace, "enter D ");
+}
+
+TEST(a_bad_screen_value_is_dropped)
+{
+    dx_app_t app;
+
+    light_start(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, 3);
+    dx_app_step(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, -1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 0);
+    light_on(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, 3);
+    dx_app_step(&app);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, -1);
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    CHECK_STR(fake.log, "");
+    CHECK_INT(fake.presents, 0);
 }
 
 TEST(hint_and_tick)
@@ -702,6 +866,23 @@ TEST(services_tick_after_each_event)
     CHECK_INT(sva.ticks, 2);
     CHECK_INT(svb.ticks, 2);
     CHECK_INT(sva.last, 1010);
+}
+
+TEST(services_tick_in_the_light)
+{
+    dx_app_t app;
+    int before;
+
+    svc_start(&app, 1000, 300, 0);
+    dx_app_step(&app);
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    before = sva.ticks;
+    fake.ticks = 1300;
+    dx_app_step(&app);
+    CHECK_INT(sva.ticks, before + 1);
+    CHECK_INT(sva.last, 1300);
 }
 
 TEST(services_across_the_tick_wrap)

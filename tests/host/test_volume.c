@@ -351,6 +351,33 @@ TEST(the_footer_order)
     CHECK(fake_find_text("SHELL NOTICE") != NULL);
 }
 
+TEST(the_wheel_works_in_the_light)
+{
+    const char *f;
+    int tones;
+
+    shell_start();
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(app.light, 1);
+    fake_clear_draws();
+    tones = fake.tone_count;
+    fake_wheel(-1);
+    dx_app_step(&app); /* routes the event */
+    dx_app_step(&app); /* draws the frame */
+    CHECK_INT(fake.presents, 1);
+    CHECK_INT(fake.tone_count, tones + 1);
+    CHECK(strstr(fake.log, "deitrix: volume shown=95\n") != NULL);
+    f = footer_part();
+    CHECK(f != NULL);
+    if (f == NULL) {
+        return;
+    }
+    CHECK(strstr(f, "\"VOLUME\"") != NULL);
+    CHECK(strstr(f, "\"95\"") != NULL);
+    CHECK(fake_find_text("PROBE HINT") == NULL);
+}
+
 TEST(a_bad_master_event_is_dropped)
 {
     shell_start();

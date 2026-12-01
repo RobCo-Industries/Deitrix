@@ -17,7 +17,7 @@ arguments can set a position before the ROM reads it.
 
 import time
 
-from pipos_testing import TIMEOUT, click, long_push, mode, script, turn, volume
+from pipos_testing import TIMEOUT, click, light as _light, long_push, mode, power as _power, script, turn, volume
 from conftest import serial_line
 from harness.pigpiox import PiGpiox, device_args
 
@@ -96,6 +96,18 @@ def tune_down(vm, n=1):
 def tune_up(vm, n=1):
     """Tunes clockwise `n` times: one detent of the tuner each."""
     _turn(vm, TUNE, 1, n)
+
+
+def light(vm):
+    """One press of the flashlight button. Pip-OS turns the light on from
+    on and from off, and back on from the light."""
+    _light(vm)
+
+
+def power(vm):
+    """One click of the power button. Pip-OS turns the screen off from on
+    and from the light, and on from off."""
+    _power(vm)
 
 
 def raw_turn(vm, detents, dial=LIST):

@@ -16,14 +16,17 @@
  * 0 to DX_MODE_POSITIONS - 1, and code is 0. */
 /* DX_EV_SYSTEM: Pip-OS reports what it did for a control. It sends one
  * when the volume wheel moved the master and when a button changed the
- * screen state. The UI translation drops the type: the shell takes the
- * master event before it, and does nothing with the screen event. */
+ * screen state. The UI translation drops the type: the shell takes both
+ * events before it. */
 enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_MODE = 4,
        DX_EV_SYSTEM = 5 };
 /* The codes of DX_EV_SYSTEM. DX_SYSEV_SCREEN: the screen state changed.
  * DX_SYSEV_MASTER: the volume wheel turned, value holds the master after
  * the turn, 0 to 100. It comes at a limit too, with the level unchanged. */
 enum { DX_SYSEV_SCREEN = 0, DX_SYSEV_MASTER = 1 };
+/* The values of a DX_SYSEV_SCREEN event: the new screen state. Pip-OS
+ * owns the state and paints the light white by itself. */
+enum { DX_SCREEN_OFF = 0, DX_SCREEN_ON = 1, DX_SCREEN_LIGHT = 2 };
 
 /* The mode selector: one position per tab. */
 #define DX_MODE_POSITIONS 5    /* positions 0 to 4, one per tab */

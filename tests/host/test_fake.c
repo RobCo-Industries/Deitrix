@@ -238,3 +238,32 @@ TEST(wheel_moves_the_master_and_queues_one_event)
     CHECK(dx_plat_wait(&ev, 0));
     CHECK_INT(ev.value, 0);
 }
+
+TEST(light_changes_the_screen_state_and_queues_one_event)
+{
+    dx_event_t ev;
+    dx_ui_event_t ui;
+
+    fake_reset();
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    CHECK_INT(fake_light(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_LIGHT);
+    CHECK_INT(fake.event_count, 1);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.type, DX_EV_SYSTEM);
+    CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+    CHECK_INT(ev.value, DX_SCREEN_LIGHT);
+    CHECK_INT(dx_ui_translate(&ev, &ui), 0);
+    /* From the light the press gives on, and from off the light. */
+    CHECK_INT(fake_light(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, DX_SCREEN_ON);
+    fake.screen = DX_SCREEN_OFF;
+    CHECK_INT(fake_light(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_LIGHT);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, DX_SCREEN_LIGHT);
+    CHECK_INT(fake.event_count, 3);
+    CHECK(!dx_plat_wait(&ev, 0));
+}

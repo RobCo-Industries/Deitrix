@@ -75,6 +75,7 @@ void fake_reset(void)
     }
     fake.rate = DX_RATE_LO;
     fake.mode = DX_MODE_ABSENT;
+    fake.screen = DX_SCREEN_ON;
     for (int i = 0; i < FAKE_HANDLES; i++) {
         fake.handle_file[i] = -1;
     }
@@ -151,6 +152,13 @@ int fake_wheel(int detents)
     level = level < 0 ? 0 : level > 100 ? 100 : level;
     fake.volume = (uint32_t)level;
     fake_push(DX_EV_SYSTEM, DX_SYSEV_MASTER, level);
+    return 1;
+}
+
+int fake_light(void)
+{
+    fake.screen = fake.screen == DX_SCREEN_LIGHT ? DX_SCREEN_ON : DX_SCREEN_LIGHT;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, fake.screen);
     return 1;
 }
 

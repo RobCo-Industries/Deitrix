@@ -210,6 +210,9 @@ typedef struct fake_platform {
      * is not 0, a launch sets volume to launch_volume and sends nothing. */
     int launch_volume_on;
     uint32_t launch_volume;
+    /* The screen state Pip-OS keeps, a DX_SCREEN_*. fake_reset sets
+     * DX_SCREEN_ON, as at boot. */
+    int screen;
 } fake_platform_t;
 
 extern fake_platform_t fake;
@@ -265,6 +268,12 @@ int fake_turn(uint32_t dial, int32_t detents);
  * then one DX_EV_SYSTEM event with DX_SYSEV_MASTER and the new level is
  * queued, at a limit too. Returns the events queued. */
 int fake_wheel(int detents);
+
+/* One press of the flashlight button, as Pip-OS handles it: fake.screen
+ * goes to DX_SCREEN_ON from the light, and to DX_SCREEN_LIGHT from on and
+ * from off. Then one DX_EV_SYSTEM event with DX_SYSEV_SCREEN and the new
+ * state is queued. Returns the events queued. */
+int fake_light(void);
 
 /* Forgets the draw calls so far, keeps the inputs and the log. */
 void fake_clear_draws(void);

@@ -180,13 +180,20 @@ def test_raw_turn_mode_and_console():
     assert vm.typed == ["\x7f"]
 
 
+def test_light_and_power_press_once():
+    vm = booted(lands=False)
+    controls.light(vm)
+    controls.power(vm)
+    assert vm.sent == ["key light", "key power"]
+
+
 # Raw input outside controls.py: a press() call or import, an import of
-# click, turn, long_push, mode or volume, a string that starts with "dial ",
+# click, turn, long_push, mode, volume, light or power, a string that starts with "dial ",
 # "key " or "switch ", the word dial_push in a string, and a .send( call. tests/tools is left out: test_check_content.py holds
 # messages that start with "key ".
 RAW_INPUT = re.compile(
     r"\bpress\("
-    r"|\bimport\b.*\b(press|click|turn|long_push|mode|volume)\b"
+    r"|\bimport\b.*\b(press|click|turn|long_push|mode|volume|light|power)\b"
     r"|[\"'](dial|key|switch) "
     r"|[\"'][^\"'\n]*\bdial_push\b"
     r"|\.send\("
@@ -216,6 +223,7 @@ def test_raw_input_pattern_catches_the_old_forms():
                  "from pipos_testing import turn", "from pipos_testing import long_push",
                  "from pipos_testing import TIMEOUT, mode",
                  "from pipos_testing import volume",
+                 "from pipos_testing import light", "from pipos_testing import power",
                  "from harness.pigpiox import PiGpiox"):
         assert RAW_INPUT.search(line), line
     for line in ('script(vm, "state")', 'vm.script("holo pull")'):

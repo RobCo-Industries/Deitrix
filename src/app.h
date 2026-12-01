@@ -49,6 +49,7 @@ typedef struct dx_app {
     dx_latch_t latch;                  /* the held-key rule: ui/latch.h */
     const char *notice;                /* a footer notice with no timer, or NULL */
     int drawn_volume;                  /* the level the footer showed, or -1 */
+    int light;                         /* 1 while the screen is in the light */
 } dx_app_t;
 
 /* The notice of a start where the mode selector gave no position. */
@@ -101,8 +102,11 @@ void dx_app_step(dx_app_t *app);
  * once more per further step with repeat 1. A turn of several detents is
  * several steps. A DX_SYSEV_MASTER event with a level of 0 to 100 goes
  * to dx_volume_note before the translation: the frame is dirty and every
- * service wakes, and the notice stays. Every other system event does
- * nothing. */
+ * service wakes, and the notice stays. A DX_SYSEV_SCREEN event sets
+ * `light` from its value: DX_SCREEN_LIGHT turns it on and logs
+ * "deitrix: light on", DX_SCREEN_ON or DX_SCREEN_OFF turns it off, logs
+ * "deitrix: light off" and redraws. A value that changes nothing or is
+ * out of range does nothing. Every other system event does nothing. */
 void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 
 /* Routes one event: it goes to the screen first. A page event the
@@ -110,7 +114,9 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev);
  * first step changed the level are dropped first: see ui/latch.h. A mode event never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
  * makes the shell read the mode and the master once: see
- * dx_volume_sync. The first routed event ends the notice. */
+ * dx_volume_sync. The first routed event ends the notice. While
+ * `light` is 1 every event but a mode event is dropped first: no screen,
+ * no sound, no redraw, and the notice stays. */
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
 
 /* The master level Pip-OS has at start, 0 to 100, or a negative value

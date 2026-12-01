@@ -73,6 +73,7 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->tab_changed = NULL;
     app->notice = NULL;
     app->drawn_volume = -1;
+    app->light = 0;
     dx_latch_init(&app->latch);
     enter(app);
     return 0;
@@ -283,6 +284,10 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     unsigned result = DX_UI_IGNORED;
     int changed = 0;
 
+    if (app->light && ev->type != DX_UI_MODE) {
+        /* No picture is on screen: only the mode selector applies. */
+        return;
+    }
     if (app->notice != NULL) {
         /* The first event ends the shell's notice. */
         app->notice = NULL;
@@ -320,6 +325,29 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     wake_services(app);
 }
 
+/* Pip-OS changed the screen state. The value is the state, never a
+ * toggle, so an event the ROM missed does not matter. The light ends on
+ * the change to on and to off. Not routed, so the notice stays. */
+static void screen_state(dx_app_t *app, int32_t value)
+{
+    int light;
+
+    if (value < DX_SCREEN_OFF || value > DX_SCREEN_LIGHT) {
+        return;
+    }
+    light = value == DX_SCREEN_LIGHT;
+    if (light == app->light) {
+        return;
+    }
+    app->light = light;
+    if (light) {
+        dx_plat_log("deitrix: light on\n");
+    } else {
+        dx_plat_log("deitrix: light off\n");
+        app->dirty = 1;
+    }
+}
+
 void dx_app_input(dx_app_t *app, const dx_event_t *ev)
 {
     dx_ui_event_t uev;
@@ -334,6 +362,8 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev)
             dx_volume_note((int)ev->value, dx_plat_ticks());
             app->dirty = 1;
             wake_services(app);
+        } else if (ev->code == DX_SYSEV_SCREEN) {
+            screen_state(app, ev->value);
         }
         return;
     }
