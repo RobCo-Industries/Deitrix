@@ -74,6 +74,9 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->notice = NULL;
     app->drawn_volume = -1;
     app->light = 0;
+    app->asleep = 0;
+    app->store_wait = 0;
+    app->store_at = 0;
     dx_latch_init(&app->latch);
     enter(app);
     return 0;
@@ -284,6 +287,10 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     unsigned result = DX_UI_IGNORED;
     int changed = 0;
 
+    if (app->asleep) {
+        /* Standby: no event reaches a screen, the mode neither. */
+        return;
+    }
     if (app->light && ev->type != DX_UI_MODE) {
         /* No picture is on screen: only the mode selector applies. */
         return;
@@ -325,9 +332,49 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     wake_services(app);
 }
 
+/* The screen went off: the ROM stops every sound, writes what waits and
+ * sleeps. A failed write stays counted: the autosave tries again after
+ * the wake. */
+static void standby(dx_app_t *app)
+{
+    app->asleep = 1;
+    app->store_wait = 0;
+    dx_radio_stop();
+    dx_hum_halt();
+    /* A station in the tuning state leaves its tuner sound to play. */
+    dx_plat_audio_stop();
+    dx_autosave_flush(dx_plat_ticks());
+    dx_plat_log("deitrix: power off\n");
+}
+
+/* The screen came on: the master and the selector may have moved. The
+ * view stays as it was unless the selector moved, and no sound plays.
+ * "deitrix: power on" follows the frame's present. */
+static void wake(dx_app_t *app)
+{
+    const dx_screen_t *s;
+    uint32_t now = 0;
+    int valid;
+
+    /* A wheel turn that waits is counted: the autosave writes it. */
+    app->asleep = 0;
+    app->store_wait = 0;
+    dx_volume_sync();
+    follow_mode(app, DX_MODE_NONE);
+    wake_services(app);
+    s = active(app);
+    app->wake_on = s->tick != NULL;
+    app->wake = dx_plat_ticks();
+    app->dirty = 1;
+    valid = dx_plat_time(&now);
+    draw(app, dx_clock_minute(valid, now));
+    dx_plat_log("deitrix: power on\n");
+}
+
 /* Pip-OS changed the screen state. The value is the state, never a
  * toggle, so an event the ROM missed does not matter. The light ends on
- * the change to on and to off. Not routed, so the notice stays. */
+ * the change to on and to off, and off starts standby. Not routed, so
+ * the notice stays. */
 static void screen_state(dx_app_t *app, int32_t value)
 {
     int light;
@@ -335,16 +382,25 @@ static void screen_state(dx_app_t *app, int32_t value)
     if (value < DX_SCREEN_OFF || value > DX_SCREEN_LIGHT) {
         return;
     }
-    light = value == DX_SCREEN_LIGHT;
-    if (light == app->light) {
+    if (app->asleep) {
+        /* Only on ends standby: the light keeps it. */
+        if (value == DX_SCREEN_ON) {
+            wake(app);
+        }
         return;
     }
-    app->light = light;
-    if (light) {
-        dx_plat_log("deitrix: light on\n");
-    } else {
-        dx_plat_log("deitrix: light off\n");
-        app->dirty = 1;
+    light = value == DX_SCREEN_LIGHT;
+    if (light != app->light) {
+        app->light = light;
+        if (light) {
+            dx_plat_log("deitrix: light on\n");
+        } else {
+            dx_plat_log("deitrix: light off\n");
+            app->dirty = 1;
+        }
+    }
+    if (value == DX_SCREEN_OFF) {
+        standby(app);
     }
 }
 
@@ -354,6 +410,10 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev)
     int steps;
     int i;
 
+    if (app->asleep) {
+        /* Standby takes its events in dx_app_step. */
+        return;
+    }
     if (ev->type == DX_EV_SYSTEM) {
         /* Pip-OS moved the master: show it and keep it. The value is a
          * hint only: the service reads the live master. Not routed, so
@@ -409,6 +469,43 @@ static uint32_t wait_time(const dx_app_t *app)
     return timeout;
 }
 
+/* One step of standby: no tick and no frame. The wait ends at an event,
+ * at the end of a wheel turn's quiet time, or after DX_UPTIME_SAMPLE_MS,
+ * so the uptime sees every wrap of the tick counter. */
+static void sleep_step(dx_app_t *app)
+{
+    uint32_t ticks = dx_plat_ticks();
+    uint32_t timeout = DX_UPTIME_SAMPLE_MS;
+    uint32_t t;
+    dx_event_t ev;
+
+    dx_uptime_s(ticks, NULL);
+    if (app->store_wait) {
+        t = until(ticks, dx_ticks_add(app->store_at, DX_SAVE_QUIET_MS));
+        if (t == 0) {
+            /* One write pair per turn: no service ticks to do it. */
+            dx_autosave_flush(ticks);
+            app->store_wait = 0;
+        } else if (t < timeout) {
+            timeout = t;
+        }
+    }
+    if (!dx_plat_wait(&ev, timeout)) {
+        return;
+    }
+    if (ev.type != DX_EV_SYSTEM) {
+        return; /* dropped: the mode and the slot are read at the wake */
+    }
+    if (ev.code == DX_SYSEV_MASTER && ev.value >= 0 && ev.value <= 100) {
+        /* Pip-OS moved the master: keep it, show and play nothing. */
+        dx_volume_sync();
+        app->store_wait = 1;
+        app->store_at = dx_plat_ticks();
+    } else if (ev.code == DX_SYSEV_SCREEN) {
+        screen_state(app, ev.value);
+    }
+}
+
 void dx_app_step(dx_app_t *app)
 {
     const dx_screen_t *s = active(app);
@@ -418,6 +515,10 @@ void dx_app_step(dx_app_t *app)
     uint32_t ticks = dx_plat_ticks();
     dx_event_t ev;
 
+    if (app->asleep) {
+        sleep_step(app);
+        return;
+    }
     app->ctx.now_ms = ticks;
     tick_services(app, ticks);
     if (app->wake_on && dx_ticks_due(ticks, app->wake)) {

@@ -114,9 +114,11 @@ def test_power_click_ends_the_light(board, kernel_image, card, tmp_path, need_mt
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         light_on(vm)
+        at = len(vm.serial)
         screen_button(vm, controls.power, "off", "deitrix: light off")
+        wait_text(vm, "deitrix: power off", at)
         check_colour(screenshot(vm, tmp_path), BLACK)
-        screen_button(vm, controls.power, "on", None)
+        screen_button(vm, controls.power, "on", "deitrix: power on")
         golden(settled(vm, tmp_path), "stat")
         no_exception(vm)
 

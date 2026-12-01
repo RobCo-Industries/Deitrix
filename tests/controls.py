@@ -110,6 +110,12 @@ def power(vm):
     _power(vm)
 
 
+def raw_power_hold(vm):
+    """Presses the power button and never releases it. Pip-OS halts once
+    the button has been down for its hold time."""
+    script(vm, "key power 1")
+
+
 def raw_turn(vm, detents, dial=LIST):
     """One event of `detents` detents, signed, on `dial`."""
     turn(vm, detents, dial=dial)

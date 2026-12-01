@@ -1,0 +1,469 @@
+/* Standby: the screen goes off and the ROM sleeps, against the fake
+ * platform, on the ROM's screens with the sample card and the six
+ * services as dx_main starts them. */
+#include "rc_test.h"
+#include "tfmt.h"
+
+#include <string.h>
+
+#include "app.h"
+#include "content.h"
+#include "fake_platform.h"
+#include "screens/inv_screen.h"
+#include "screens/radio_screen.h"
+#include "screens/screens.h"
+#include "services/services.h"
+
+#define CHECK_INT(a, b) CHECK_EQ((int64_t)(a), (int64_t)(b))
+
+#define T0       1000u
+#define PCM_SIZE 256000
+enum { STAT, INV, DATA, MAP, RADIO };
+
+static const dx_service_t *const services[] = { &dx_service_radio, &dx_service_hum,
+                                                &dx_service_autosave, &dx_service_uptime,
+                                                &dx_service_tapes, &dx_service_volume };
+
+static void remember(int tab)
+{
+    dx_settings_set_tab(dx_content_settings(), tab);
+}
+
+static int count_in_log(const char *what)
+{
+    int n = 0;
+    const char *p = fake.log;
+
+    while ((p = strstr(p, what)) != NULL) {
+        n++;
+        p += strlen(what);
+    }
+    return n;
+}
+
+/* The ROM as dx_main starts it, on `tab`, its first frame drawn, the
+ * log, the draws and the audio calls cleared. */
+static void boot(dx_app_t *app, int tab, int sound)
+{
+    fake_reset();
+    CHECK(fake_load_tree("content", "") > 0);
+    fake_add_fill("/PIPBOY/DATA/RADIO/HEARTH.PCM", PCM_SIZE, 128);
+    fake_add_fill("/PIPBOY/DATA/RADIO/DRIFT.PCM", PCM_SIZE, 128);
+    fake.ticks = T0;
+    fake.sysinfo.abi_version = DX_ABI_1_6;
+    fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
+    fake.volume = 80;
+    dx_ui_sound_block(0);
+    dx_inv_screen_reset();
+    dx_radio_screen_reset();
+    CHECK_INT(dx_app_init(app, dx_rom_screens, dx_rom_screen_count), 0);
+    dx_content_load();
+    dx_content_load_saves(80);
+    dx_ui_sound_enable(sound);
+    dx_uptime_reset(T0);
+    dx_radio_attach(dx_content_radio());
+    dx_autosave_attach(dx_content_settings(), dx_content_items());
+    CHECK_INT(dx_app_start_services(app, services, 6), 0);
+    dx_start_levels(80);
+    dx_app_set_tab(app, tab);
+    app->tab_changed = remember;
+    dx_app_step(app);
+    /* The weep's rate set, the first ticks: settle for a second. */
+    fake.ticks += 1000;
+    dx_app_step(app);
+    fake.log[0] = '\0';
+    fake_clear_draws();
+    fake.audio_count = 0;
+    fake.tone_count = 0;
+}
+
+static void route(dx_app_t *app, int type)
+{
+    const dx_ui_event_t ev = { type, 0, 0 };
+
+    dx_app_route(app, &ev);
+}
+
+/* Off: one click and one step, with the clock not moved. */
+static void off(dx_app_t *app)
+{
+    fake_power();
+    dx_app_step(app);
+}
+
+static void sleep_now(dx_app_t *app)
+{
+    off(app);
+    CHECK_INT(app->asleep, 1);
+    fake.log[0] = '\0';
+    fake_clear_draws();
+    fake.audio_count = 0;
+    fake.tone_count = 0;
+}
+
+/* A step, then the clock moves to the wait's end. */
+static void wait_step(dx_app_t *app)
+{
+    dx_app_step(app);
+    if (fake.last_timeout != DX_WAIT_FOREVER) {
+        fake.ticks = dx_ticks_add(fake.ticks, fake.last_timeout);
+    }
+}
+
+/* INV's knife open and counted to 2. */
+static void count_knife(dx_app_t *app)
+{
+    route(app, DX_UI_SELECT);
+    route(app, DX_UI_DOWN);
+    CHECK(strstr(fake.log, "deitrix: inv count=2\n") != NULL);
+}
+
+TEST(off_stops_the_sound_and_writes_the_saves)
+{
+    dx_app_t app;
+    const char *end;
+
+    boot(&app, RADIO, DX_UI_SOUND_ON);
+    CHECK_INT(dx_radio_play(3, fake.ticks), 0);
+    CHECK_INT(dx_radio_state(), DX_RADIO_PCM);
+    dx_app_set_tab(&app, INV);
+    count_knife(&app);
+    fake.ticks += 100;
+    fake.log[0] = '\0';
+    fake.audio_count = 0;
+    off(&app);
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    CHECK(fake_audio_ops(FAKE_AU_STOP) >= 1);
+    CHECK(!fake_audio_busy());
+    CHECK(fake_find_save(DX_INV_NAME) != NULL);
+    CHECK(fake_find_save(DX_SETTINGS_NAME) != NULL);
+    CHECK(strstr(fake.log, "deitrix: save INV.SAV ok\n") != NULL);
+    CHECK(strstr(fake.log, "deitrix: save DEITRIX.SAV ok\n") != NULL);
+    end = fake.log + strlen(fake.log) - strlen("deitrix: power off\n");
+    CHECK_STR(end, "deitrix: power off\n");
+    CHECK(strstr(fake.log, "deitrix: save") < end);
+}
+
+/* The plays of the radio's kind from audio call `from` on. */
+static int radio_plays_since(int from)
+{
+    int n = 0;
+    int i;
+
+    for (i = from; i < fake.audio_count && i < FAKE_MAX_AUDIO; i++) {
+        if (fake.audio[i].kind == DX_SOUND_RADIO &&
+            (fake.audio[i].op == FAKE_AU_SAMPLE || fake.audio[i].op == FAKE_AU_QUEUE)) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static uint8_t tuner[4000];
+
+TEST(off_while_a_station_tunes)
+{
+    dx_app_t app;
+    int from;
+    int i;
+
+    boot(&app, RADIO, DX_UI_SOUND_FULL);
+    CHECK_INT(dx_radio_tune(3, fake.ticks), 0);
+    CHECK_INT(dx_radio_state(), DX_RADIO_TUNING);
+    /* The tuner sound the radio tab asks for. */
+    CHECK(dx_plat_sample(DX_SOUND_SFX, tuner, sizeof(tuner)) >= 0);
+    CHECK(fake_audio_busy());
+    from = fake.audio_count;
+    off(&app);
+    CHECK(!fake_audio_busy());
+    for (i = 0; i < 20; i++) {
+        wait_step(&app);
+        fake.ticks += 50;
+    }
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    CHECK_INT(radio_plays_since(from), 0);
+}
+
+TEST(asleep_ticks_and_draws_nothing)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_FULL_HUM);
+    sleep_now(&app);
+    for (i = 0; i < 60; i++) {
+        fake.ticks += 60000;
+        dx_app_step(&app);
+    }
+    CHECK_INT(fake.presents, 0);
+    CHECK_INT(fake.audio_count, 0);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_STR(fake.log, "");
+    CHECK_INT(fake.last_timeout, DX_UPTIME_SAMPLE_MS);
+}
+
+TEST(asleep_drops_every_control)
+{
+    dx_app_t app;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    fake_turn(DX_DIAL_LIST, 1);
+    fake_turn(DX_DIAL_SUB, 1);
+    fake_turn(DX_DIAL_TUNE, -1);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_CLICK);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_DOWN);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_LONG);
+    fake_push(DX_EV_BUTTON, DX_BTN_PUSH, DX_PRESS_RELEASE);
+    fake_mode(MAP);
+    fake_push(DX_EV_TAPE, 0, 0);
+    while (fake.event_next < fake.event_count) {
+        dx_app_step(&app);
+    }
+    dx_app_step(&app);
+    CHECK_INT(app.tab, INV);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(fake.presents, 0);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_INT(fake.audio_count, 0);
+    CHECK_STR(fake.log, "");
+}
+
+TEST(asleep_wait_times)
+{
+    dx_app_t app;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    dx_app_step(&app);
+    CHECK_INT(fake.last_timeout, DX_UPTIME_SAMPLE_MS);
+    fake_wheel(-1);
+    dx_app_step(&app); /* takes the wheel event */
+    dx_app_step(&app);
+    CHECK_INT(fake.last_timeout, DX_SAVE_QUIET_MS);
+}
+
+TEST(a_wheel_turn_asleep_is_stored_once)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    for (i = 0; i < 3; i++) {
+        fake_wheel(-1);
+        dx_app_step(&app);
+        fake.ticks += 300;
+    }
+    /* The last event came 300 ms ago. */
+    fake.ticks += DX_SAVE_QUIET_MS - 300 - 1;
+    dx_app_step(&app);
+    CHECK_INT(fake.save_writes, 0);
+    CHECK_INT(fake.store_count, 0);
+    fake.ticks += 1;
+    dx_app_step(&app);
+    CHECK_INT(fake.save_writes, 1);
+    CHECK_INT(fake.store_count, 1);
+    CHECK_INT(dx_content_settings()->volume, 65);
+    CHECK_INT(count_in_log("deitrix: save DEITRIX.SAV ok\n"), 1);
+    for (i = 0; i < 5; i++) {
+        wait_step(&app);
+    }
+    CHECK_INT(fake.save_writes, 1);
+    CHECK_INT(fake.store_count, 1);
+    CHECK_INT(fake.presents, 0);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK(strstr(fake.log, "volume shown") == NULL);
+}
+
+TEST(the_wake_keeps_the_view)
+{
+    dx_app_t app;
+    const char *on;
+
+    static char frame[sizeof(fake.draws)];
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    route(&app, DX_UI_SELECT);
+    CHECK(strstr(fake.log, "deitrix: inv open=") != NULL);
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 1);
+    memcpy(frame, fake.draws, sizeof(frame));
+    sleep_now(&app);
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(fake.presents, 1);
+    /* The same frame: the detail is still open. */
+    CHECK_STR(fake.draws, frame);
+    on = strstr(fake.log, "deitrix: power on\n");
+    CHECK(on != NULL);
+    CHECK(strstr(fake.log, "deitrix: tab=") == NULL);
+    CHECK(strstr(fake.log, "deitrix: inv") == NULL);
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 1);
+}
+
+TEST(the_wake_follows_the_selector)
+{
+    dx_app_t app;
+    const char *tab, *on;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    fake.mode = MAP;
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.tab, MAP);
+    CHECK_INT(fake.presents, 1);
+    CHECK(fake_find_text("MAP") != NULL);
+    tab = strstr(fake.log, "deitrix: tab=MAP\n");
+    on = strstr(fake.log, "deitrix: power on\n");
+    CHECK(tab != NULL && on != NULL && tab < on);
+    CHECK_INT(dx_content_settings()->last_tab, MAP);
+    CHECK_INT(fake.tone_count, 0);
+}
+
+TEST(the_wake_is_silent_and_the_radio_stays_off)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, RADIO, DX_UI_SOUND_ON);
+    dx_settings_set_station(dx_content_settings(), 4);
+    CHECK_INT(dx_radio_play(3, fake.ticks), 0);
+    sleep_now(&app);
+    fake_power();
+    dx_app_step(&app);
+    for (i = 0; i < 5; i++) {
+        wait_step(&app);
+    }
+    CHECK_INT(dx_radio_state(), DX_RADIO_OFF);
+    CHECK_INT(dx_content_settings()->last_station, 4);
+    CHECK_INT(fake.audio_count, 0);
+    CHECK_INT(fake.tone_count, 0);
+}
+
+TEST(the_wake_reads_the_master)
+{
+    dx_app_t app;
+    uint32_t woke;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    fake.volume = 40;
+    fake_power();
+    dx_app_step(&app);
+    woke = fake.ticks;
+    CHECK_INT(dx_content_settings()->volume, 40);
+    CHECK_INT(fake.store_count, 0);
+    CHECK(strstr(fake.log, "volume shown") == NULL);
+    for (i = 0; i < 200 && fake.store_count == 0; i++) {
+        wait_step(&app);
+    }
+    CHECK(dx_ticks_since(woke, fake.ticks) >= DX_SAVE_QUIET_MS);
+    CHECK_INT(fake.store_count, 1);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK(strstr(fake.log, "volume shown") == NULL);
+}
+
+TEST(the_light_in_standby_keeps_it_asleep)
+{
+    dx_app_t app;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    fake_light();
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 1);
+    CHECK_INT(app.light, 0);
+    CHECK_STR(fake.log, "");
+    CHECK_INT(fake.presents, 0);
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_STR(fake.log, "deitrix: power on\n");
+    CHECK_INT(fake.presents, 1);
+}
+
+TEST(off_from_the_light)
+{
+    dx_app_t app;
+    const char *light, *save, *power;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake_light();
+    dx_app_step(&app);
+    fake.log[0] = '\0';
+    fake_power();
+    dx_app_step(&app);
+    light = strstr(fake.log, "deitrix: light off\n");
+    save = strstr(fake.log, "deitrix: save INV.SAV ok\n");
+    power = strstr(fake.log, "deitrix: power off\n");
+    CHECK(light != NULL && save != NULL && power != NULL);
+    CHECK(light < save && save < power);
+    CHECK_INT(app.light, 0);
+    CHECK_INT(app.asleep, 1);
+}
+
+TEST(a_failed_write_sleeps_and_retries_after_the_wake)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 1000;
+    off(&app);
+    CHECK_INT(app.asleep, 1);
+    CHECK(strstr(fake.log, "deitrix: power off\n") != NULL);
+    CHECK(fake_find_save(DX_INV_NAME) == NULL);
+    fake.save_fail = 0;
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    for (i = 0; i < 400 && fake_find_save(DX_INV_NAME) == NULL; i++) {
+        wait_step(&app);
+    }
+    CHECK(fake_find_save(DX_INV_NAME) != NULL);
+}
+
+TEST(the_uptime_survives_a_long_standby)
+{
+    dx_app_t app;
+    uint32_t before;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    before = dx_uptime_s(fake.ticks, NULL);
+    for (i = 0; i < 30 * 24; i++) {
+        wait_step(&app);
+    }
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(dx_uptime_s(fake.ticks, NULL) - before, 30u * 24u * 3600u);
+}
+
+TEST(a_hand_built_event_asleep_is_dropped)
+{
+    dx_app_t app;
+    const dx_ui_event_t mode = { DX_UI_MODE, 0, MAP };
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    fake.mode = MAP;
+    dx_app_route(&app, &mode);
+    route(&app, DX_UI_SELECT);
+    dx_app_step(&app);
+    CHECK_INT(app.tab, INV);
+    CHECK_INT(fake.presents, 0);
+    CHECK_INT(fake.tone_count, 0);
+    CHECK_STR(fake.log, "");
+}

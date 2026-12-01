@@ -50,6 +50,9 @@ typedef struct dx_app {
     const char *notice;                /* a footer notice with no timer, or NULL */
     int drawn_volume;                  /* the level the footer showed, or -1 */
     int light;                         /* 1 while the screen is in the light */
+    int asleep;                        /* 1 in standby: the screen is off */
+    int store_wait;                    /* asleep: a wheel turn waits to be stored */
+    uint32_t store_at;                 /* the tick of its last wheel event */
 } dx_app_t;
 
 /* The notice of a start where the mode selector gave no position. */
@@ -95,6 +98,13 @@ void dx_start_tab(dx_app_t *app);
  * passed, redraws and presents when anything changed, then waits for
  * one event, the next minute change or the earliest wake time, and
  * passes the event to dx_app_input.
+ * Asleep it ticks and draws nothing. It waits for one event, or for the
+ * end of DX_SAVE_QUIET_MS after the last wheel event while a turn waits
+ * to be stored, and never longer than DX_UPTIME_SAMPLE_MS. Each step
+ * samples the uptime. Once the quiet time passed it writes the saves
+ * with dx_autosave_flush. A master event runs dx_volume_sync and starts
+ * the quiet time again. DX_SCREEN_ON wakes the ROM. Every other event is
+ * dropped.
  */
 void dx_app_step(dx_app_t *app);
 
@@ -105,8 +115,16 @@ void dx_app_step(dx_app_t *app);
  * service wakes, and the notice stays. A DX_SYSEV_SCREEN event sets
  * `light` from its value: DX_SCREEN_LIGHT turns it on and logs
  * "deitrix: light on", DX_SCREEN_ON or DX_SCREEN_OFF turns it off, logs
- * "deitrix: light off" and redraws. A value that changes nothing or is
- * out of range does nothing. Every other system event does nothing. */
+ * "deitrix: light off" and redraws. DX_SCREEN_OFF then starts standby: it
+ * stops the radio, the hum and every other sound, writes the saves with
+ * dx_autosave_flush, logs "deitrix: power off" and sets `asleep`. A
+ * value that changes nothing or is out of range does nothing. Every
+ * other system event does nothing. Asleep it drops every event:
+ * dx_app_step takes them then.
+ * The wake reads the master with dx_volume_sync, shows the tab of the
+ * mode selector with no sound, wakes every service and the screen's
+ * tick, draws the frame, and logs "deitrix: power on" after its present.
+ * A tab change logs its tab line before that. */
 void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 
 /* Routes one event: it goes to the screen first. A page event the
@@ -116,7 +134,8 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev);
  * makes the shell read the mode and the master once: see
  * dx_volume_sync. The first routed event ends the notice. While
  * `light` is 1 every event but a mode event is dropped first: no screen,
- * no sound, no redraw, and the notice stays. */
+ * no sound, no redraw, and the notice stays. While `asleep` is 1 every
+ * event is dropped, the mode too. */
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
 
 /* The master level Pip-OS has at start, 0 to 100, or a negative value

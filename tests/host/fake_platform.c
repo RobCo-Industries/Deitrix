@@ -162,6 +162,13 @@ int fake_light(void)
     return 1;
 }
 
+int fake_power(void)
+{
+    fake.screen = fake.screen == DX_SCREEN_OFF ? DX_SCREEN_ON : DX_SCREEN_OFF;
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, fake.screen);
+    return 1;
+}
+
 void fake_clear_draws(void)
 {
     fake.text_count = 0;

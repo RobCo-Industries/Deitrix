@@ -6,6 +6,7 @@
 #include "app.h"
 #include "model/mode.h"
 #include "platform/platform.h"
+#include "services/services.h"
 
 /* The fallback when gfx_info fails, which Pip-OS does not do today. */
 #define FALLBACK_FG 0x33e066u
@@ -28,6 +29,11 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
+/* A held power button halts Pip-OS with no event first. A change made
+ * just before the press must reach the card before that. */
+_Static_assert(DX_SAVE_QUIET_MS + 500u <= PIP_POWER_HOLD_MS,
+               "a save must wait less than the power button's hold, or a change "
+               "made just before a held press is lost");
 _Static_assert(DX_PRESS_RELEASE == PIP_EV_RELEASE && DX_PRESS_DOWN == PIP_EV_PRESS, "press");
 _Static_assert(DX_PRESS_LONG == PIP_EV_LONG && DX_PRESS_CLICK == PIP_EV_CLICK, "press");
 _Static_assert(DX_DIAL_LIST == PIP_DIAL_LIST && DX_DIAL_SUB == PIP_DIAL_SUB &&

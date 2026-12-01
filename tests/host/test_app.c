@@ -479,14 +479,21 @@ TEST(the_light_follows_the_screen_event)
     dx_app_step(&app);
     CHECK_INT(app.light, 0);
     CHECK_INT(fake.presents, 1);
+    /* Off starts standby: on wakes it with one frame. */
+    CHECK_INT(app.asleep, 1);
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_ON);
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(fake.presents, 2);
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_LIGHT);
     dx_app_step(&app);
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_LIGHT);
     dx_app_step(&app);
     dx_app_step(&app);
     CHECK_INT(app.light, 1);
-    CHECK_INT(fake.presents, 1);
-    CHECK_STR(fake.log, "deitrix: light on\ndeitrix: light off\ndeitrix: light on\n");
+    CHECK_INT(fake.presents, 2);
+    CHECK_STR(fake.log, "deitrix: light on\ndeitrix: light off\ndeitrix: power off\n"
+                        "deitrix: power on\ndeitrix: light on\n");
 }
 
 TEST(the_light_drops_the_list_controls)
@@ -565,13 +572,16 @@ TEST(the_light_ends_by_the_off_state)
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
     dx_app_step(&app);
     CHECK_INT(app.light, 0);
-    CHECK_STR(fake.log, "deitrix: light off\n");
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\n");
     /* A second off changes nothing. */
     fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_OFF);
     dx_app_step(&app);
     CHECK_INT(app.light, 0);
-    CHECK_STR(fake.log, "deitrix: light off\n");
-    /* Input reaches the screen again. */
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\n");
+    /* Input reaches the screen again after the wake. */
+    fake_push(DX_EV_SYSTEM, DX_SYSEV_SCREEN, DX_SCREEN_ON);
+    dx_app_step(&app);
+    CHECK_STR(fake.log, "deitrix: light off\ndeitrix: power off\ndeitrix: power on\n");
     input(&app, DX_EV_DIAL, DX_DIAL_LIST, 1);
     CHECK_STR(pa.trace, "enter D ");
 }

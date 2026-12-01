@@ -25,7 +25,9 @@ enum { DX_EV_NONE = 0, DX_EV_BUTTON = 1, DX_EV_DIAL = 2, DX_EV_TAPE = 3, DX_EV_M
  * the turn, 0 to 100. It comes at a limit too, with the level unchanged. */
 enum { DX_SYSEV_SCREEN = 0, DX_SYSEV_MASTER = 1 };
 /* The values of a DX_SYSEV_SCREEN event: the new screen state. Pip-OS
- * owns the state and paints the light white by itself. */
+ * owns the state and paints the light white by itself. On off the ROM
+ * stops its sounds, writes its saves and sleeps. On on it wakes and
+ * draws. The light during standby keeps it asleep. */
 enum { DX_SCREEN_OFF = 0, DX_SCREEN_ON = 1, DX_SCREEN_LIGHT = 2 };
 
 /* The mode selector: one position per tab. */

@@ -187,6 +187,12 @@ def test_light_and_power_press_once():
     assert vm.sent == ["key light", "key power"]
 
 
+def test_power_hold_presses_and_never_releases():
+    vm = booted(lands=False)
+    controls.raw_power_hold(vm)
+    assert vm.sent == ["key power 1"]
+
+
 # Raw input outside controls.py: a press() call or import, an import of
 # click, turn, long_push, mode, volume, light or power, a string that starts with "dial ",
 # "key " or "switch ", the word dial_push in a string, and a .send( call. tests/tools is left out: test_check_content.py holds

@@ -267,3 +267,28 @@ TEST(light_changes_the_screen_state_and_queues_one_event)
     CHECK_INT(fake.event_count, 3);
     CHECK(!dx_plat_wait(&ev, 0));
 }
+
+TEST(power_changes_the_screen_state_and_queues_one_event)
+{
+    dx_event_t ev;
+
+    fake_reset();
+    CHECK_INT(fake_power(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_OFF);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.type, DX_EV_SYSTEM);
+    CHECK_INT(ev.code, DX_SYSEV_SCREEN);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(fake_power(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_ON);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, DX_SCREEN_ON);
+    /* From the light the click gives off. */
+    fake.screen = DX_SCREEN_LIGHT;
+    CHECK_INT(fake_power(), 1);
+    CHECK_INT(fake.screen, DX_SCREEN_OFF);
+    CHECK(dx_plat_wait(&ev, 0));
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(fake.event_count, 3);
+    CHECK(!dx_plat_wait(&ev, 0));
+}

@@ -275,6 +275,12 @@ int fake_wheel(int detents);
  * state is queued. Returns the events queued. */
 int fake_light(void);
 
+/* One click of the power button, as Pip-OS handles it: fake.screen goes
+ * to DX_SCREEN_ON from off, and to DX_SCREEN_OFF from on and from the
+ * light. Then one DX_EV_SYSTEM event with DX_SYSEV_SCREEN and the new
+ * state is queued. Returns the events queued. */
+int fake_power(void);
+
 /* Forgets the draw calls so far, keeps the inputs and the log. */
 void fake_clear_draws(void);
 
