@@ -187,7 +187,7 @@ TEST(start_stop_and_switch)
               "text 12 150 \"tune\" dim none s1\n");
     CHECK(inside_body());
     check_hint("TURN: move  TUNER: tune  PUSH: stop");
-    /* A held SELECT does nothing more. */
+    /* A SELECT with repeats does nothing more. */
     CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_IGNORED);
     CHECK_INT(fake.seq_count, 1);
     /* Another station switches: the tune stops, the stream starts. */
@@ -251,7 +251,7 @@ static void steps(dx_app_t *app, int n)
     }
 }
 
-/* A held key through the shell: one fresh event, then `repeats`
+/* One fresh event through the shell, then `repeats`
  * repeats, each routed, then one step. */
 static void held(dx_app_t *app, int type, int repeats)
 {
@@ -351,9 +351,9 @@ TEST(station_with_nothing_to_play)
     dx_radio_stop();
 }
 
-/* A held SELECT on a station starts it once, and a held SELECT on the
- * station on air stops it once. Held BACK does nothing. */
-TEST(held_select_starts_and_stops_once)
+/* A SELECT with repeats on a station starts it once, and a SELECT with repeats on the
+ * station on air stops it once. BACK with repeats does nothing. */
+TEST(a_repeat_of_select_starts_and_stops_once)
 {
     dx_settings_t *set = dx_content_settings();
     uint32_t changes;
@@ -590,9 +590,9 @@ TEST(limits_stay_inside_the_body)
     CHECK(strstr(fake.log, "deitrix: radio shows Cannot play WWWWWWWWWWWWWWWWWWW6\n") != NULL);
 }
 
-/* The held-key rule through the shell. RADIO has no nested view: a held
- * LEFT on a station does nothing. */
-TEST(held_left_on_a_station_does_nothing)
+/* Repeats through the shell. RADIO has no nested view: a wheel
+ * turn back on a station does nothing. */
+TEST(a_wheel_turn_on_a_station_does_nothing)
 {
     dx_app_t app;
 

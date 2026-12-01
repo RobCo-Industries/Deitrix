@@ -300,7 +300,7 @@ TEST(subtab_move_plays_tab_on_full)
     unsigned r;
 
     dx_subtabs_init(&st, labels, 3);
-    /* LEFT at the first lands on the last: a sub-tab move too. */
+    /* PAGE_PREV at the first lands on the last: a sub-tab move too. */
     r = dx_subtabs_event(&st, &left);
     CHECK_INT(r, DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
     CHECK_INT(st.active, 2);

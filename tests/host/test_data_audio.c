@@ -180,7 +180,7 @@ static void shell_start(dx_app_t *app)
     dx_app_step(app);
 }
 
-/* A held key through the shell: one fresh event, then `repeats`
+/* One fresh event through the shell, then `repeats`
  * repeats, each routed, then one step. */
 static void held(dx_app_t *app, int type, int repeats)
 {
@@ -272,7 +272,7 @@ TEST(the_page_opens_without_level_calls)
     opens_without_levels(0);
 }
 
-TEST(select_and_back_close_left_does_not)
+TEST(select_and_back_end_adjusting_and_back_closes)
 {
     open_page();
     /* The push starts adjusting, the next push ends it. */
@@ -512,7 +512,7 @@ TEST(limits_refuse_with_one_deny)
                              "rect 0 102") != NULL);
 }
 
-TEST(held_left_in_the_view_never_changes_the_tab)
+TEST(a_list_knob_turn_in_the_view_never_changes_the_tab)
 {
     dx_app_t app;
 

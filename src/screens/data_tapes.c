@@ -288,8 +288,8 @@ unsigned dx_data_tapes_event(const dx_ui_event_t *ev)
 
     sync();
     if (ev->type == DX_UI_SELECT) {
-        /* One launch per press. A SELECT still held when a tape returns
-         * sends only repeats: Pip-OS empties the queue at the tape's end. */
+        /* One launch per fresh push. A repeat of SELECT does nothing,
+         * and Pip-OS empties the queue at the tape's end. */
         return tapes.list.count > 0 && !ev->repeat ? launch() : DX_UI_IGNORED;
     }
     r = dx_list_event(&tapes.list, ev);

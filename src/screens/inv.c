@@ -320,9 +320,9 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
         r = s.detail >= 0 ? detail_event(it, ev) : list_event(it, ev);
     }
     if (!logged && !(r == DX_UI_IGNORED && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT))) {
-        /* A key that changed nothing. A test waits for this line to
-         * know the frame before it is on screen. LEFT or RIGHT that the
-         * screen ignores logs nothing. */
+        /* An event that changed nothing. A test waits for this line
+         * to know the frame before it is on screen. A wheel detent that
+         * the screen ignores logs nothing. */
         log_line("idle", NULL, -1);
     }
     return r;

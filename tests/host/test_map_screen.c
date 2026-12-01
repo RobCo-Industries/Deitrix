@@ -300,7 +300,7 @@ TEST(sub_tabs_wrap)
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     CHECK_STR(hint(), "TURN: place  PUSH: open");
     key(DX_UI_DOWN);
-    /* RIGHT on the last sub-tab lands on the first, LEFT comes back. */
+    /* PAGE_NEXT on the last sub-tab lands on the first, PAGE_PREV comes back. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, TAB_MAP);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
@@ -317,7 +317,7 @@ TEST(sub_tabs_wrap)
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=0");
     key(DX_UI_UP);
     CHECK_STR(last_view(), "deitrix: map shows WORLD place=1");
-    /* LEFT to LOCAL, its place kept, then LEFT wraps to WORLD. */
+    /* PAGE_PREV to LOCAL, its place kept, then PAGE_PREV wraps to WORLD. */
     key(DX_UI_PAGE_PREV);
     CHECK_STR(last_view(), "deitrix: map shows LOCAL place=1");
     key(DX_UI_PAGE_PREV);
@@ -351,7 +351,7 @@ TEST(one_map_one_place)
     draw_body();
     CHECK(fake_find_text("local") != NULL); /* the default title */
     CHECK(fake_find_text("WORLD") == NULL);
-    /* One place: UP and DOWN deny. One map: LEFT and RIGHT deny too. */
+    /* One place: UP and DOWN deny. One map: PAGE_PREV and PAGE_NEXT deny too. */
     fake.tone_count = 0;
     key(DX_UI_UP);
     key(DX_UI_DOWN);
@@ -531,7 +531,7 @@ TEST(zz_no_leaks)
     CHECK_INT(fake_live_blocks(), 0);
 }
 
-/* A held key through the shell: one fresh event, then `repeats`
+/* One fresh event through the shell, then `repeats`
  * repeats, each routed, then one step. */
 static void held(dx_app_t *a, int type, int repeats)
 {
@@ -545,9 +545,9 @@ static void held(dx_app_t *a, int type, int repeats)
     }
 }
 
-/* The held-key rule through the shell: a held SELECT opens the detail
- * once, a held long push closes it once, and the map and the tab stay. */
-TEST(held_keys_open_and_close_once)
+/* Repeats through the shell: a SELECT with repeats opens the detail
+ * once, a BACK with repeats closes it once, and the map and the tab stay. */
+TEST(repeats_of_select_and_back_open_and_close_once)
 {
     static const int backs[1] = { DX_UI_BACK };
     int i, n;

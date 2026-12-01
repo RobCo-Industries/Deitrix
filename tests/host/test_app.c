@@ -81,7 +81,7 @@ TEST(tab_change_redraws_and_logs)
     dx_app_step(&app); /* INV */
     dx_app_step(&app);
     fake_tap(FAKE_PAGE_PREV);
-    dx_app_step(&app); /* LEFT: INV ignores it, the tab stays */
+    dx_app_step(&app); /* PAGE_PREV: INV ignores it, the tab stays */
     dx_app_step(&app); /* the release */
     fake_tab(&app, 4);
     dx_app_step(&app); /* RADIO */
@@ -305,7 +305,7 @@ TEST(route_page_events_ignored_deny_once)
     CHECK_INT(fake.tone_count, 4);
 }
 
-TEST(route_left_right_handled_stay)
+TEST(route_page_prev_and_next_handled_stay)
 {
     dx_app_t app;
 
@@ -1396,7 +1396,7 @@ TEST(start_tab_position_past_the_last_tab)
     CHECK_STR(fake.log, "deitrix: start tab=BBB mode=4\n");
 }
 
-/* From each tab of the ROM, on an empty card: LEFT and RIGHT, fresh and
+/* From each tab of the ROM, on an empty card: PAGE_PREV and PAGE_NEXT, fresh and
  * repeat, at the ends and past them, never move to another tab. */
 TEST(page_events_never_change_the_tab)
 {

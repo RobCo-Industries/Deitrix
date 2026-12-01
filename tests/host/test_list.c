@@ -51,7 +51,7 @@ TEST(selection_and_ends)
     CHECK_INT(l.sel, 2);
     CHECK_INT(key(&l, DX_UI_UP, 0), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
     CHECK_INT(l.sel, 1);
-    /* LEFT, RIGHT and SELECT are not the list's. */
+    /* PAGE_PREV, PAGE_NEXT and SELECT are not the list's. */
     CHECK_INT(key(&l, DX_UI_PAGE_PREV, 0), DX_UI_IGNORED);
     CHECK_INT(key(&l, DX_UI_PAGE_NEXT, 0), DX_UI_IGNORED);
     CHECK_INT(key(&l, DX_UI_SELECT, 0), DX_UI_IGNORED);

@@ -133,7 +133,7 @@ TEST(notes_none)
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     CHECK_INT(app.tab, DATA_TAB);
-    /* LEFT at the first sub-tab lands on the last: SETTINGS. */
+    /* PAGE_PREV at the first sub-tab lands on the last: SETTINGS. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
@@ -185,7 +185,7 @@ TEST(notes_one_open_and_back)
     key(DX_UI_SELECT);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data note ONLY.TXT top=0 lines=2");
-    /* LEFT closes the note and pages back to SETTINGS; RIGHT shows the list. */
+    /* PAGE_PREV closes the note and pages back to SETTINGS; PAGE_NEXT shows the list. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
@@ -586,7 +586,7 @@ TEST(tapes_failed_save_asks_for_a_second_press)
     CHECK(fake_find_text(line) != NULL);
     CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     CHECK(body_inside());
-    /* A repeat of the held key is not the second press. */
+    /* A repeat is not the second push. */
     key_ev(DX_UI_SELECT, 1);
     CHECK_INT(fake.launch_count, 0);
     /* Moving the selection drops the line and the confirmation. */
@@ -1224,7 +1224,7 @@ TEST(clock_none)
     key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
-    /* RIGHT from CLOCK lands on SETTINGS. */
+    /* PAGE_NEXT from CLOCK lands on SETTINGS. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, DATA_TAB);
     CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
@@ -1582,7 +1582,7 @@ TEST(hints_fit)
     CHECK(strlen(hint()) <= DX_HINT_MAX);
 }
 
-/* ---- Held keys ---------------------------------------------------------- */
+/* ---- Repeats ------------------------------------------------------------- */
 
 /* A press, then n repeats of the same key, as the kernel sends a hold. */
 static void hold(int type, int n)
@@ -1595,7 +1595,7 @@ static void hold(int type, int n)
     }
 }
 
-TEST(held_select_launches_a_tape_once)
+TEST(a_repeat_of_select_launches_a_tape_once)
 {
     fake_reset();
     fake_add_holo("QUICK.HTP", DX_HOLO_GAME, "Quick", NULL);
@@ -1603,7 +1603,7 @@ TEST(held_select_launches_a_tape_once)
     fake.launch_rc = DX_EFAULT;
     hold(DX_UI_SELECT, 8);
     CHECK_INT(fake.launch_count, 1);
-    /* A SELECT still held when the tape returns sends only repeats. */
+    /* Only repeats of SELECT arrive when the tape returns. */
     key_ev(DX_UI_SELECT, 1);
     CHECK_INT(fake.launch_count, 1);
     /* A fresh press runs it again. */
@@ -1625,7 +1625,7 @@ TEST(push_repeats_neither_open_move_nor_store)
     /* Further detents still step the field. */
     hold(DX_UI_DOWN, 3);
     CHECK_STR(last_log(), "deitrix: data setter field=0 2030-01-01 00:00 | ");
-    /* A held push moves one field; its repeats do nothing. */
+    /* A push with repeats moves one field; its repeats do nothing. */
     hold(DX_UI_SELECT, 8);
     CHECK_STR(last_log(), "deitrix: data setter field=1 2030-01-01 00:00 | ");
     key(DX_UI_SELECT);
@@ -1638,14 +1638,14 @@ TEST(push_repeats_neither_open_move_nor_store)
     key_ev(DX_UI_SELECT, 1);
     CHECK(dx_data_clock_nested());
     CHECK_INT(fake.set_time_count, 0);
-    /* A held push on the minute stores once. */
+    /* A push with repeats on the minute stores once. */
     hold(DX_UI_SELECT, 8);
     CHECK_INT(fake.set_time_count, 1);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
 }
 
-TEST(held_long_push_closes_the_setter_once)
+TEST(a_repeat_of_back_closes_the_setter_once)
 {
     fake_reset();
     boot_clock();
@@ -1669,7 +1669,7 @@ TEST(held_long_push_closes_the_setter_once)
     CHECK(dx_data_clock_nested());
 }
 
-TEST(held_select_and_long_push_open_and_close_a_note_once)
+TEST(repeats_of_select_and_back_open_and_close_a_note_once)
 {
     fake_reset();
     add_note("A.TXT", "Alpha\nBody.\n");
@@ -1682,7 +1682,7 @@ TEST(held_select_and_long_push_open_and_close_a_note_once)
     hold(DX_UI_UP, 2);
     hold(DX_UI_SELECT, 8);
     CHECK_STR(last_log(), "deitrix: data note A.TXT top=0 lines=1");
-    /* A held BACK closes it once. */
+    /* A BACK with repeats closes it once. */
     key(DX_UI_SELECT);
     hold(DX_UI_BACK, 8);
     CHECK_INT(app.tab, DATA_TAB);
