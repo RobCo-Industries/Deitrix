@@ -9,6 +9,7 @@
 #include "app.h"
 #include "content.h"
 #include "fake_platform.h"
+#include "screens/data_view.h"
 #include "screens/inv_screen.h"
 #include "screens/radio_screen.h"
 #include "screens/screens.h"
@@ -904,4 +905,69 @@ TEST(a_failed_flush_shows_the_mark_on_the_wake_frame)
     dx_app_step(&app);
     CHECK_INT(fake.presents, 1);
     CHECK(mark_drawn() != NULL);
+}
+
+/* DATA on TAPES with one tape selected, UI sounds on Full, so a press
+ * waits for the tape start sound. The clock moves 10 ms per wait. */
+static void boot_tape(dx_app_t *app)
+{
+    boot(app, DATA, DX_UI_SOUND_FULL);
+    dx_data_reset();
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    route(app, DX_UI_PAGE_NEXT);
+    dx_app_step(app);
+    fake.tick_step = 10;
+    fake.log[0] = '\0';
+}
+
+TEST(power_off_in_the_tape_wait_gives_standby_and_no_tape)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    dx_settings_set_tab(dx_content_settings(), INV); /* a change to write */
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    CHECK(strstr(fake.log, "deitrix: power off\n") != NULL);
+    CHECK(fake_find_save(DX_SETTINGS_NAME) != NULL);
+    /* The next click wakes the ROM on TAPES. */
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+}
+
+TEST(the_light_in_the_tape_wait_reaches_the_shell)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_light();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.light, 1);
+}
+
+TEST(the_wheel_in_the_tape_wait_reaches_the_shell)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_wheel(-3);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(dx_content_settings()->volume, 65);
+    CHECK_INT(dx_volume_shown(), 65);
+}
+
+TEST(the_mode_in_the_tape_wait_reaches_the_shell)
+{
+    dx_app_t app;
+
+    boot_tape(&app);
+    fake_mode(MAP);
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(app.tab, MAP);
+    CHECK_INT(dx_content_settings()->last_tab, MAP);
 }

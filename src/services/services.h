@@ -232,11 +232,24 @@ int dx_sfx_play(int id);
  * and fewer than DX_SFX_DRAIN_ROUNDS rounds ran. */
 int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds);
 
+/* The most events the wait keeps for the shell. */
+#define DX_SFX_KEPT_MAX 8
+
+/* 1 for an event the wait keeps: a system event or a mode change. Each
+ * changes the ROM's state, and Pip-OS empties the queue at a tape's
+ * start, so the ROM would never see it again. */
+int dx_sfx_keeps(const dx_event_t *ev);
+
 /* Waits while dx_sfx_wait_more says so, through dx_plat_wait as the main
- * loop does, so the kernel keeps its services running. An event that
- * comes in the wait is dropped: Pip-OS empties the queue at a tape's
- * start anyway. */
-void dx_sfx_drain(int played);
+ * loop does, so the kernel keeps its services running. It keeps each
+ * event dx_sfx_keeps takes for dx_sfx_kept and drops the others, keys
+ * and dials, as the tape's start would. Returns 1 when it ended on a
+ * screen off: the tape must not start. It also ends, and returns 0, when
+ * it holds DX_SFX_KEPT_MAX events. */
+int dx_sfx_drain(int played);
+
+/* 1 with the oldest event the last wait kept, 0 when none is left. */
+int dx_sfx_kept(dx_event_t *ev);
 
 /* ---- The hum ------------------------------------------------------------ */
 

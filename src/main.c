@@ -280,6 +280,8 @@ void dx_app_set_tab(dx_app_t *app, int tab)
     set_tab(app, tab);
 }
 
+static void take_kept(dx_app_t *app);
+
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 {
     const dx_screen_t *s = active(app);
@@ -311,6 +313,8 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
     }
     if (s->event != NULL) {
         result = s->event(s->st, ev);
+        /* Before the resync: the live reads come last. */
+        take_kept(app);
     }
     if (result & DX_UI_DIRTY) {
         app->dirty = 1;
@@ -486,6 +490,26 @@ static uint32_t wait_time(const dx_app_t *app)
     return timeout;
 }
 
+/* An event in standby. Only the system events count: the mode and the
+ * slot are read at the wake. */
+static void sleep_event(dx_app_t *app, const dx_event_t *evp)
+{
+    dx_event_t ev = *evp;
+
+    if (ev.type != DX_EV_SYSTEM) {
+        return;
+    }
+    if (ev.code == DX_SYSEV_MASTER && ev.value >= 0 && ev.value <= 100) {
+        /* Pip-OS moved the master: keep it, show and play nothing. An
+         * event that changes nothing starts and moves no write. */
+        if (dx_volume_sync()) {
+            app->store_wait = dx_autosave_poll(dx_plat_ticks()) != 0;
+        }
+    } else if (ev.code == DX_SYSEV_SCREEN) {
+        screen_state(app, ev.value);
+    }
+}
+
 /* One step of standby: no tick and no frame. The wait ends at an event,
  * at the autosave's next run while a wheel turn waits, or after
  * DX_UPTIME_SAMPLE_MS, so the uptime sees every wrap of the tick counter. */
@@ -506,20 +530,23 @@ static void sleep_step(dx_app_t *app)
             timeout = t;
         }
     }
-    if (!dx_plat_wait(&ev, timeout)) {
-        return;
+    if (dx_plat_wait(&ev, timeout)) {
+        sleep_event(app, &ev);
     }
-    if (ev.type != DX_EV_SYSTEM) {
-        return; /* dropped: the mode and the slot are read at the wake */
-    }
-    if (ev.code == DX_SYSEV_MASTER && ev.value >= 0 && ev.value <= 100) {
-        /* Pip-OS moved the master: keep it, show and play nothing. An
-         * event that changes nothing starts and moves no write. */
-        if (dx_volume_sync()) {
-            app->store_wait = dx_autosave_poll(dx_plat_ticks()) != 0;
+}
+
+/* The events the wait before a tape kept, in order, each as the main
+ * loop would take it now. */
+static void take_kept(dx_app_t *app)
+{
+    dx_event_t ev;
+
+    while (dx_sfx_kept(&ev)) {
+        if (app->asleep) {
+            sleep_event(app, &ev);
+        } else {
+            dx_app_input(app, &ev);
         }
-    } else if (ev.code == DX_SYSEV_SCREEN) {
-        screen_state(app, ev.value);
     }
 }
 

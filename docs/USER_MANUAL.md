@@ -101,7 +101,7 @@ The next short press turns the screen on. The flashlight button turns it white f
 
 The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A detent at the end of the range changes nothing and does not delay the write.
 
-A holotape gets the power button's event while it runs, and Deitrix does not. If the screen is still off when the tape ends, Deitrix runs behind the dark screen until the next press of the power button.
+A short press during the tape start sound on `Full` starts no tape: Deitrix sleeps as after any other press. A holotape gets the power button's event while it runs, and Deitrix does not. If the screen is still off when the tape ends, Deitrix runs behind the dark screen until the next press of the power button.
 
 A press of the power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no warning to Deitrix. Deitrix writes a change 2 seconds after you make it, so a change made before the press is on the card. A change made in the last 2 seconds before the halt, so while you hold the button, is lost. With `[input] power_hold_ms` under 2500, a change made just before the press can be lost. While a holotape runs Deitrix writes nothing, so a turn of the volume wheel made then is stored only after the tape ends. A card that refuses the write loses the change, as at any other time.
 

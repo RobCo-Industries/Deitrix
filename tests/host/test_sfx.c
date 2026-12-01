@@ -452,6 +452,54 @@ TEST(sfx_drain_stops_at_the_limit_and_without_a_sound)
     CHECK_INT(fake.waits, 0);
 }
 
+TEST(sfx_drain_keeps_the_system_events)
+{
+    static const dx_note_t long_note[] = { { 440, 2000 } };
+    dx_event_t ev;
+    int i;
+
+    /* Keys and dials drop, a mode and a wheel stay, in order. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    fake_push(DX_EV_BUTTON, 0, 1);
+    fake_mode(3);
+    fake_turn(DX_DIAL_LIST, 1);
+    fake_wheel(1);
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_MODE);
+    CHECK_INT(ev.value, 3);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.type, DX_EV_SYSTEM);
+    CHECK_INT(ev.code, DX_SYSEV_MASTER);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    /* A power off ends the wait at once and says so. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    fake_power();
+    fake_power();
+    CHECK_INT(dx_sfx_drain(1), 1);
+    CHECK_INT(fake.waits, 1);
+    CHECK_INT(dx_sfx_kept(&ev), 1);
+    CHECK_INT(ev.value, DX_SCREEN_OFF);
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+    /* A full store ends the wait too: nothing is lost. */
+    setup();
+    fake.tick_step = 10;
+    CHECK_INT(dx_plat_play_seq(DX_SOUND_RADIO, long_note, 1), 0);
+    for (i = 0; i < DX_SFX_KEPT_MAX + 1; i++) {
+        fake_wheel(1);
+    }
+    CHECK_INT(dx_sfx_drain(1), 0);
+    CHECK_INT(fake.waits, DX_SFX_KEPT_MAX);
+    for (i = 0; i < DX_SFX_KEPT_MAX; i++) {
+        CHECK_INT(dx_sfx_kept(&ev), 1);
+    }
+    CHECK_INT(dx_sfx_kept(&ev), 0);
+}
+
 TEST(sfx_drain_counts_time_not_rounds)
 {
     static const dx_note_t long_note[] = { { 440, 2000 } };

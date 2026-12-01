@@ -251,7 +251,12 @@ static unsigned launch(void)
      * Pip-OS would cut it at the launch. */
     if (dx_ui_sound_play(DX_SFX_ID_TAPE_START)) {
         sounded = DX_UI_SOUNDED;
-        dx_sfx_drain(1);
+        if (dx_sfx_drain(1)) {
+            /* Power off in the wait: standby, not a tape behind a black
+             * screen. The shell takes the kept events after this. */
+            dx_plat_log("deitrix: tape held for power off\n");
+            return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
+        }
     }
     log_rc("launch ", file, 0);
     rc = dx_plat_holo_launch(file, "");

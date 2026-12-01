@@ -173,19 +173,52 @@ int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds)
 /* One wait at most this long: a short step keeps the end close. */
 #define DRAIN_STEP_MS 10u
 
-void dx_sfx_drain(int played)
+/* The events the wait kept for the shell, oldest first. */
+static dx_event_t kept[DX_SFX_KEPT_MAX];
+static int kept_count;
+static int kept_next;
+
+int dx_sfx_keeps(const dx_event_t *ev)
+{
+    return ev->type == DX_EV_SYSTEM || ev->type == DX_EV_MODE;
+}
+
+int dx_sfx_drain(int played)
 {
     uint32_t start = dx_plat_ticks();
     uint32_t waited = 0;
     unsigned n;
 
+    kept_count = 0;
+    kept_next = 0;
     for (n = 0; dx_sfx_wait_more(played, dx_plat_audio_status(), waited, n); n++) {
         uint32_t left = DX_SFX_DRAIN_MS - waited;
         dx_event_t ev;
 
-        dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS);
+        if (dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS) && dx_sfx_keeps(&ev)) {
+            kept[kept_count++] = ev;
+            if (ev.type == DX_EV_SYSTEM && ev.code == DX_SYSEV_SCREEN &&
+                ev.value == DX_SCREEN_OFF) {
+                return 1; /* power off: no tape behind a black screen */
+            }
+            if (kept_count == DX_SFX_KEPT_MAX) {
+                return 0; /* full: the wait ends, the sound is cut */
+            }
+        }
         waited = dx_ticks_since(start, dx_plat_ticks());
     }
+    return 0;
+}
+
+int dx_sfx_kept(dx_event_t *ev)
+{
+    if (kept_next >= kept_count) {
+        kept_count = 0;
+        kept_next = 0;
+        return 0;
+    }
+    *ev = kept[kept_next++];
+    return 1;
 }
 
 int dx_sfx_weep(void)
