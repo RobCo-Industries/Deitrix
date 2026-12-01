@@ -822,11 +822,10 @@ TEST(uptime_across_one_and_two_wraps)
 
 /* ---- The stored sound levels ------------------------------------------- */
 
-/* save_setup on a fake kernel of ABI 1.6. */
+/* save_setup for the level tests. */
 static void levels_setup(void)
 {
     save_setup();
-    fake.sysinfo.abi_version = DX_ABI_1_6;
 }
 
 static int stores_tried(void)
@@ -968,12 +967,14 @@ TEST(levels_store_failing_leaves_the_saves)
     fake.store_fail = 0;
 }
 
-/* Before ABI 1.6 a level change counts nothing and calls nothing. */
-TEST(levels_nothing_before_1_6)
+/* With no answer from sys_info a level change counts nothing and calls
+ * nothing. */
+TEST(levels_nothing_without_sys_info)
 {
     save_setup();
-    fake.sysinfo.abi_version = DX_ABI_1_5;
+    fake.sysinfo_fail = 1;
     dx_autosave_note_levels();
+    fake.sysinfo_fail = 0;
     CHECK_INT(dx_service_autosave.tick(fake.ticks, &svc_flags), 0);
     run_ticks(DX_SAVE_MAX_MS + 1000);
     CHECK_INT(fake.level_calls, 0);
@@ -985,12 +986,8 @@ TEST(levels_nothing_before_1_6)
 /* A tab change, a station and the UI sounds setting ask for no store. */
 TEST(levels_other_changes_store_nothing)
 {
-    static const uint32_t abis[] = { 0, DX_ABI_1_5, DX_ABI_1_6 };
-    size_t i;
-
-    for (i = 0; i < sizeof(abis) / sizeof(abis[0]); i++) {
+    {
         save_setup();
-        fake.sysinfo.abi_version = abis[i];
         dx_settings_set_tab(&settings, 2);
         dx_settings_set_station(&settings, 3);
         dx_settings_set_ui_sound(&settings, DX_UI_SOUND_OFF);
@@ -999,7 +996,6 @@ TEST(levels_other_changes_store_nothing)
         CHECK_INT(fake.level_calls, 0);
         CHECK_INT(count_in_log("deitrix: save PIPOS.SET"), 0);
         setup(40000, 1);
-        fake.sysinfo.abi_version = abis[i];
         dx_service_autosave.init(fake.ticks);
         CHECK_INT(dx_radio_play(0, fake.ticks), 0);
         run_for(3000, dx_service_radio.tick(fake.ticks, &svc_flags));
@@ -1015,14 +1011,13 @@ TEST(levels_other_changes_store_nothing)
 /* The master at start, as dx_main runs it: the kernel started at
  * `kernel`, the save holds `saved`. Returns the stores after the quiet
  * time. */
-static int start_with(uint32_t abi, uint32_t kernel, uint8_t saved)
+static int start_with(uint32_t kernel, uint8_t saved)
 {
     dx_settings_t saved_settings;
     uint8_t buf[DX_SETTINGS_SIZE];
     int32_t volume;
 
     fake_reset();
-    fake.sysinfo.abi_version = abi;
     dx_settings_defaults(&saved_settings, saved);
     dx_settings_encode(&saved_settings, buf);
     fake_put_save(DX_SETTINGS_NAME, buf, DX_SETTINGS_SIZE);
@@ -1044,7 +1039,7 @@ TEST(start_stores_a_saved_master_that_differs)
     fake_save_t *s;
     dx_settings_t got;
 
-    CHECK_INT(start_with(DX_ABI_1_6, 80, 40), 1);
+    CHECK_INT(start_with(80, 40), 1);
     CHECK_INT(fake.stored[4], 80);
     CHECK_INT(fake.volume, 80);
     CHECK_INT(dx_content_settings()->volume, 80);
@@ -1060,16 +1055,7 @@ TEST(start_stores_a_saved_master_that_differs)
 
 TEST(start_stores_nothing_when_they_agree)
 {
-    CHECK_INT(start_with(DX_ABI_1_6, 60, 60), 0);
+    CHECK_INT(start_with(60, 60), 0);
     CHECK_INT(count_in_log("deitrix: save PIPOS.SET"), 0);
     CHECK_INT(fake.save_writes, 0);
-}
-
-TEST(start_stores_nothing_before_1_6)
-{
-    CHECK_INT(start_with(DX_ABI_1_5, 80, 40), 0);
-    /* On that kernel the save still sets the level. */
-    CHECK_INT(fake.volume, 40);
-    CHECK_INT(count_in_log("deitrix: save PIPOS.SET"), 0);
-    CHECK_INT(fake.level_calls, 0);
 }

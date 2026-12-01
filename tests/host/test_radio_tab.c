@@ -620,7 +620,6 @@ static unsigned select_as_shell(void)
 static void load_level(int level)
 {
     load(SMALL);
-    fake.sysinfo.abi_version = DX_ABI_1_5;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_enable(level);
 }

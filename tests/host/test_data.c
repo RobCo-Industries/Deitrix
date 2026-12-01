@@ -349,18 +349,17 @@ TEST(notes_body_draw_list)
 
 /* ---- SETTINGS ----------------------------------------------------------- */
 
-/* Boots DATA on SETTINGS, one detent back from NOTES, on ABI `abi`. */
-static void boot_settings(uint32_t abi)
+/* Boots DATA on SETTINGS, one detent back from NOTES. */
+static void boot_settings(void)
 {
     fake_reset();
-    fake.sysinfo.abi_version = abi;
     boot();
     key(DX_UI_PAGE_PREV);
 }
 
 TEST(settings_list)
 {
-    boot_settings(DX_ABI_1_6);
+    boot_settings();
     CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
     draw_body();
     CHECK(strstr(fake.draws, "text 4 23 \"NOTES\" dim none s1\n"
@@ -386,15 +385,6 @@ TEST(settings_list)
     CHECK(dx_data_audio_is_open());
     CHECK(!dx_data_audio_adjusting());
     CHECK_INT(app.tab, DATA_TAB);
-    /* No level calls: the row is the same and the push opens the page. */
-    boot_settings(0);
-    CHECK_STR(hint(), "PUSH: open");
-    draw_body();
-    CHECK(strstr(fake.draws, "rect 0 48 320 16 fg fill\ntext 12 48 \"Audio\" bg fg s1\n") != NULL);
-    CHECK(strstr(fake.draws, " dim fill") == NULL);
-    key(DX_UI_SELECT);
-    CHECK(dx_data_audio_is_open());
-    CHECK_INT(fake.level_calls, 0);
 }
 
 /* ---- TAPES -------------------------------------------------------------- */
@@ -497,6 +487,9 @@ TEST(tapes_launch_order_and_results)
     fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
     fake_add_holo("TOOL.HTP", DX_HOLO_UTILITY, "Tool", NULL);
     boot_tapes();
+    /* The kernel's master and the copy agree, so the return from a tape
+     * finds no level to store. */
+    fake.volume = dx_content_settings()->volume;
     key(DX_UI_DOWN);
     for (i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
         int lists = fake.holo_lists;
@@ -781,9 +774,8 @@ static const dx_service_t *const slot_services[] = { &dx_service_radio, &dx_serv
                                                      &dx_service_tapes };
 
 /* The sample card, a kernel with or without a slot, then DATA on TAPES. */
-static void boot_slot(uint32_t abi, uint32_t hw)
+static void boot_slot(uint32_t hw)
 {
-    fake.sysinfo.abi_version = abi;
     fake.sysinfo.hw_flags = hw;
     CHECK(fake_load_tree("content", "") > 0);
     boot();
@@ -828,7 +820,7 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     fake_reset();
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
     fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     key(DX_UI_DOWN);
     CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
     /* A card with S goes in: S comes first, B stays selected. */
@@ -881,7 +873,7 @@ TEST(slot_last_row_pulled_moves_up)
     fake_reset();
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
     fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "Slot");
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     key(DX_UI_DOWN);
     fake.holo_count = 1;
     slot_change(DX_HOLO_EV_REMOVED);
@@ -901,7 +893,7 @@ TEST(slot_tape_shadows_a_boot_tape_of_the_same_name)
     fake_reset();
     fake_add_holo("ALPHA.HTP", DX_HOLO_GAME, "Boot alpha", NULL);
     fake_add_holo("B.HTP", DX_HOLO_GAME, "Bravo", NULL);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     /* Pip-OS lists the slot's ALPHA alone: one row, marked. */
     fake.holo_count = 0;
     fake_add_slot_holo("ALPHA.HTP", DX_HOLO_UTILITY, "Slot alpha");
@@ -943,7 +935,7 @@ static void shadow_case(int from_slot)
 {
     fake_reset();
     shadow_list(from_slot);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     /* A result line, then a failed save arms the second press. */
     fake.launch_rc = 7;
     key(DX_UI_SELECT);
@@ -984,7 +976,7 @@ TEST(slot_tape_pulled_while_it_runs)
     fake_reset();
     fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "Slot");
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     /* The card leaves while S runs: no PIP_EV_TAPE reaches the ROM. */
     fake.holo_count = 0;
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
@@ -1009,7 +1001,7 @@ TEST(slot_bad_card_and_change_on_another_tab)
 {
     fake_reset();
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     /* To MAP: the notice shows there too, the tab stays. */
     tab(DATA_TAB + 1);
     CHECK_INT(app.tab, DATA_TAB + 1);
@@ -1027,16 +1019,13 @@ TEST(slot_bad_card_and_change_on_another_tab)
 
 TEST(no_slot_shows_nothing_of_a_slot)
 {
-    /* A 1.4 kernel without the slot, and a 1.3 kernel, even with a
-     * stray flag in the entry and the hardware bit. */
-    static const uint32_t cases[][2] = { { DX_ABI_1_4, DX_HW_AUDIO }, { DX_ABI_1_3, DX_HW_TAPE } };
-    size_t i;
-
-    for (i = 0; i < 2; i++) {
+    /* A kernel without the tape flag, even with a stray flag in the
+     * entry. */
+    {
         fake_reset();
         fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "Slot");
         fake_add_holo("A.HTP", DX_HOLO_UTILITY, "Alpha", NULL);
-        boot_slot(cases[i][0], cases[i][1]);
+        boot_slot(DX_HW_AUDIO);
         CHECK_STR(last_list(), "deitrix: tapes list n=2 S.HTP A.HTP");
         slot_change(DX_HOLO_EV_INSERTED);
         /* No call, no frame, no notice. */
@@ -1134,7 +1123,7 @@ TEST(tape_notice_shows_over_the_mode_notice)
     fake_reset();
     fake_add_holo("A.HTP", DX_HOLO_GAME, "Alpha", NULL);
     fake_add_holo("B.HTP", DX_HOLO_UTILITY, "Bravo", NULL);
-    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    boot_slot(DX_HW_TAPE);
     app.notice = DX_MODE_NOTICE;
     app.dirty = 1;
     fake_clear_draws();
@@ -1746,7 +1735,6 @@ TEST(a_wheel_turn_from_a_note_pages_each_detent)
 static void boot_tape_sounds(int level, int32_t rc)
 {
     fake_reset();
-    fake.sysinfo.abi_version = DX_ABI_1_5;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
     fake_add_holo("TOOL.HTP", DX_HOLO_UTILITY, "Tool", NULL);

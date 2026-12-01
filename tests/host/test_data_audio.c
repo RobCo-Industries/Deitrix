@@ -48,13 +48,12 @@ static unsigned key(int type)
 }
 
 /* Loads `ini` (NULL: no file) as the card's RADIO.INI and starts the
- * radio as dx_main does, on a fake kernel of ABI `abi`, then shows
- * DATA's SETTINGS: one wheel detent back from NOTES. */
-static void load_at(const char *ini, uint32_t abi)
+ * radio as dx_main does, then shows DATA's SETTINGS: one wheel detent
+ * back from NOTES. */
+static void load_at(const char *ini)
 {
     fake_reset();
-    fake.sysinfo.abi_version = abi;
-    /* The kernel starts at 80: from ABI 1.6 the save never sets it. */
+    /* The kernel starts at 80: the save never sets a master it reads. */
     fake.volume = 80;
     if (ini != NULL) {
         fake_add_text(INI_PATH, ini);
@@ -136,10 +135,10 @@ static void check_hint(const char *want)
     CHECK(strlen(h) <= DX_HINT_MAX);
 }
 
-/* The page open on its first row, on an empty card of ABI 1.6. */
+/* The page open on its first row, on an empty card. */
 static void open_page(void)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK(dx_data_audio_is_open());
 }
@@ -196,9 +195,9 @@ static void held(dx_app_t *app, int type, int repeats)
 
 /* ---- Opening and closing ------------------------------------------------ */
 
-TEST(select_opens_the_view_on_1_6)
+TEST(select_opens_the_view)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     CHECK(dx_data_audio_there());
     check_hint(HINT_SETTINGS);
     fake.levels[DX_SOUND_RADIO] = 40;
@@ -218,7 +217,7 @@ TEST(select_opens_the_view_on_1_6)
 
 TEST(longest_open_line)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     fake.volume = 100;
     key(DX_UI_SELECT);
     CHECK_STR(fake.log,
@@ -228,48 +227,11 @@ TEST(longest_open_line)
 
 TEST(a_repeat_of_select_does_not_open)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     send(DX_UI_SELECT, 1);
     CHECK(!dx_data_audio_is_open());
     CHECK_INT(fake.level_calls, 0);
     check_hint(HINT_SETTINGS);
-}
-
-/* With no level calls: the row is as on 1.6, a push opens the page on
- * Volume and UI sounds, and a walk to both ends makes no level call. */
-static void opens_without_levels(uint32_t abi)
-{
-    load_at(SMALL, abi);
-    check_hint(HINT_SETTINGS);
-    draw();
-    CHECK(strstr(fake.draws, "rect 0 48 320 16 fg fill\ntext 12 48 \"Audio\" bg fg s1\n") != NULL);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
-    CHECK(dx_data_audio_is_open());
-    CHECK_STR(last_log(), "deitrix: audio open volume=80");
-    check_hint(HINT_ROW);
-    CHECK_INT(key(DX_UI_UP), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: audio end row=volume");
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_ROW_MOVED);
-    CHECK_STR(last_log(), "deitrix: audio row=sound");
-    check_hint(HINT_SOUND);
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_IGNORED);
-    CHECK_STR(last_log(), "deitrix: audio end row=sound");
-    draw();
-    CHECK(strstr(fake.draws, "text 12 70 \"Volume\" dim none s1\n") != NULL);
-    CHECK(strstr(fake.draws, "rect 0 86 320 16 fg fill\ntext 12 86 \"UI sounds\" bg fg s1\n") !=
-          NULL);
-    CHECK(strstr(fake.draws, "Radio tunes") == NULL);
-    CHECK(inside_body());
-    key(DX_UI_UP);
-    key(DX_UI_BACK);
-    CHECK(!dx_data_audio_is_open());
-    CHECK_INT(fake.level_calls, 0);
-}
-
-TEST(the_page_opens_without_level_calls)
-{
-    opens_without_levels(DX_ABI_1_5);
-    opens_without_levels(0);
 }
 
 TEST(select_and_back_end_adjusting_and_back_closes)
@@ -316,7 +278,7 @@ TEST(reset_closes_the_view)
 
 TEST(view_draw_list)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     fake.levels[DX_SOUND_RADIO] = 40;
     fake.levels[DX_SOUND_SFX] = 100;
     fake.levels[DX_SOUND_RECORDINGS] = 55;
@@ -431,7 +393,7 @@ TEST(steps_of_five_by_row_and_kind)
     char want[64];
     int i;
 
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     for (i = 0; i < 4; i++) {
         fake.levels[kinds[i]] = 83;
     }
@@ -516,7 +478,7 @@ TEST(a_list_knob_turn_in_the_view_never_changes_the_tab)
 {
     dx_app_t app;
 
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     shell_start(&app);
     steps(&app, fake_tap(FAKE_SELECT));
     CHECK(dx_data_audio_is_open());
@@ -597,7 +559,7 @@ TEST(a_tone_not_a_table_on_full)
 
 TEST(no_tone_while_a_station_plays)
 {
-    load_at(SMALL, DX_ABI_1_6);
+    load_at(SMALL);
     /* Start the recorded station. */
     CHECK_INT(dx_radio_play(1, 0), 0);
     CHECK_INT(dx_radio_current(), 1);
@@ -636,7 +598,7 @@ TEST(the_wheel_closes_the_page_and_pages)
     CHECK(!dx_data_audio_adjusting());
     CHECK_INT(fake.levels[DX_SOUND_RADIO], 95);
     /* Two detents through the shell: NOTES, then TAPES. */
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     shell_start(&app);
     steps(&app, fake_tap(FAKE_SELECT));
     CHECK(dx_data_audio_is_open());
@@ -653,7 +615,7 @@ TEST(the_dial_changes_the_tab_and_closes_the_view)
     dx_app_t app;
     int n;
 
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     shell_start(&app);
     n = fake_tap(FAKE_SELECT);
     n += fake_tap(FAKE_DOWN);
@@ -677,7 +639,7 @@ TEST(the_dial_changes_the_tab_and_closes_the_view)
 
 TEST(a_failed_read_opens_two_rows)
 {
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     fake.level_rc = DX_EIO;
     CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK(dx_data_audio_is_open());
@@ -711,17 +673,6 @@ TEST(a_failed_set_keeps_the_row)
 
 /* ---- Volume and UI sounds ------------------------------------------------- */
 
-static int volume_calls(void)
-{
-    int n = 0;
-    int i;
-
-    for (i = 0; i < fake.audio_count; i++) {
-        n += fake.audio[i].op == FAKE_AU_VOLUME;
-    }
-    return n;
-}
-
 static uint32_t changes(void)
 {
     return dx_content_settings()->changes;
@@ -744,7 +695,7 @@ TEST(six_rows_in_order)
     char want[64];
     int i;
 
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     fake.levels[DX_SOUND_RADIO] = 40;
     fake.levels[DX_SOUND_RECORDINGS] = 50;
     fake.levels[DX_SOUND_GAMES] = 30;
@@ -780,7 +731,7 @@ TEST(volume_steps_of_five_to_both_limits)
     uint32_t c;
     int v;
 
-    load_at(NULL, DX_ABI_1_6);
+    load_at(NULL);
     st = dx_content_settings();
     fake.volume = 83;
     dx_settings_set_volume(st, 83);
@@ -885,37 +836,12 @@ TEST(a_step_onto_the_copy_still_counts)
     CHECK_INT(fake.stored[4], 80);
 }
 
-TEST(volume_before_1_6)
-{
-    int writes;
-
-    load_at(NULL, 0);
-    key(DX_UI_SELECT);
-    CHECK_STR(fake.log, "deitrix: audio open volume=80\n");
-    /* The copy is the only number there: the fake's master reads -1. */
-    dx_settings_set_volume(dx_content_settings(), 60);
-    draw();
-    CHECK(strstr(fake.draws, "text 300 70 \"60\" bg fg s1\n") != NULL);
-    key(DX_UI_SELECT);
-    fake.audio_count = 0;
-    writes = fake.save_writes;
-    CHECK_INT(key(DX_UI_DOWN), DX_UI_HANDLED | DX_UI_DIRTY);
-    CHECK_STR(last_log(), "deitrix: audio volume=65");
-    CHECK_INT(volume_calls(), 1);
-    CHECK_INT(fake.volume, 65);
-    CHECK_INT(dx_content_settings()->volume, 65);
-    quiet();
-    CHECK_INT(fake.save_writes, writes + 1); /* DEITRIX.SAV holds the copy */
-    CHECK_INT(fake.level_calls, 0);
-    CHECK_INT(fake.store_count, 0);
-}
-
 /* The page open on its UI sounds row. */
-static void on_sound_row(uint32_t abi, uint32_t hw)
+static void on_sound_row(uint32_t hw)
 {
     int n;
 
-    load_at(NULL, abi);
+    load_at(NULL);
     fake.sysinfo.hw_flags = hw;
     key(DX_UI_SELECT);
     for (n = 0; n < 6 && strcmp(last_log(), "deitrix: audio row=sound") != 0; n++) {
@@ -933,7 +859,7 @@ TEST(ui_sounds_steps_on_a_push)
     uint32_t c;
     int i;
 
-    on_sound_row(DX_ABI_1_6, 0);
+    on_sound_row(0);
     st = dx_content_settings();
     CHECK_INT(st->ui_sound, 1);
     for (i = 0; i < 2; i++) {
@@ -949,7 +875,7 @@ TEST(ui_sounds_steps_on_a_push)
         CHECK_INT(send(DX_UI_SELECT, 1), DX_UI_HANDLED);
         CHECK_INT(st->ui_sound, plain[i]);
     }
-    on_sound_row(DX_ABI_1_6, DX_HW_AUDIO | DX_HW_AUDIO_MID);
+    on_sound_row(DX_HW_AUDIO | DX_HW_AUDIO_MID);
     st = dx_content_settings();
     dx_settings_set_ui_sound(st, 1);
     for (i = 0; i < 4; i++) {
