@@ -33,6 +33,7 @@ static void boot(void)
 }
 
 static const char *last_log(void);
+static const char *last_list(void);
 
 static void key_ev(int type, int repeat)
 {
@@ -440,29 +441,69 @@ TEST(tapes_list_kinds_titles_and_icon)
     fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon sample tape", icon);
     fake_add_holo("NOTITLE.HTP", DX_HOLO_UTILITY, "", NULL);
     fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Old records", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", NULL);
+    fake_add_holo("NOTE.HTP", DX_HOLO_TEXT, "A note", NULL);
+    fake_add_holo("TAPE.HTP", DX_HOLO_LABEL, "Field journal", NULL);
     fake_add_holo("ODD.HTP", 7,
                   "A title as long as the kernel allows: sixty-three characters!!", NULL);
     boot_tapes();
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=4 | ");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=5 | ");
     CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     draw_body();
     CHECK(body_inside());
     t = fake_find_text("Beacon sample tape");
     CHECK(t != NULL && t->bg == fake.theme.fg && t->y == 42 + 6);
     CHECK(fake_find_text("NOTITLE.HTP") != NULL);
-    CHECK(fake_find_text("Old records") != NULL);
+    CHECK(fake_find_text("Field recording") != NULL);
+    CHECK(fake_find_text("A note") != NULL);
+    /* Program data and the label of a tape have no row. */
+    CHECK(fake_find_text("Old records") == NULL);
+    CHECK(fake_find_text("Field journal") == NULL);
     CHECK(fake_find_text("GAME") != NULL);
     CHECK(fake_find_text("UTIL") != NULL);
-    CHECK(fake_find_text("DATA") != NULL || strstr(fake.draws, "\"DATA\"") != NULL);
+    CHECK(fake_find_text("AUDIO") != NULL);
+    CHECK(fake_find_text("TEXT") != NULL);
     CHECK(fake_find_text("?") != NULL);
+    CHECK(fake_find_text("DATA") == NULL && strstr(fake.draws, "\"DATA\"") == NULL);
     /* The kind sits left of the icon column. */
     CHECK_INT(fake_find_text("UTIL")->x + 4 * 8, 320 - 40 - 4);
+    t = fake_find_text("AUDIO");
+    CHECK(t != NULL && t->x + 5 * 8 == 320 - 40 - 4);
     /* The icon of the selected tape at the top right. */
     CHECK(strstr(fake.draws, "blit1 284 48 32 32 stride 4 fg none") != NULL);
     key(DX_UI_DOWN);
     draw_body();
     CHECK(strstr(fake.draws, "blit1") == NULL);
     CHECK(body_inside());
+}
+
+/* Items of the hidden kinds leave no row and no gap. */
+TEST(tapes_hidden_kinds_leave_no_row)
+{
+    fake_reset();
+    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Old records", NULL);
+    fake_add_holo("TAPE.HTP", DX_HOLO_LABEL, "Field journal", NULL);
+    boot_tapes();
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
+    CHECK_STR(hint(), "WHEEL: page");
+    draw_body();
+    CHECK(fake_find_text("No holotapes on the card.") != NULL);
+    CHECK(body_inside());
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    /* A hidden item between two programs. */
+    fake.holo_count = 0;
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "A", NULL);
+    fake_add_holo("D.HTP", DX_HOLO_DATA, "D", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_GAME, "B", NULL);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
+    CHECK_STR(last_list(), "deitrix: tapes list n=2 A.HTP B.HTP");
+    key(DX_UI_DOWN);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_STR(fake.launch_file, "B.HTP");
 }
 
 TEST(tapes_launch_order_and_results)
@@ -723,26 +764,53 @@ TEST(tapes_list_changes_after_a_launch)
     CHECK(body_inside());
 }
 
-TEST(tapes_data_tape_is_refused)
+/* A push on an item that is no program starts nothing. */
+TEST(tapes_only_a_program_is_launched)
 {
+    static const char *const newer = "This item needs a newer system.";
+    char want[128];
+    int row;
+
     fake_reset();
-    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Records", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", NULL);
+    fake_add_holo("NOTE.HTP", DX_HOLO_TEXT, "A note", NULL);
+    fake_add_holo("ODD.HTP", 7, "Odd", NULL);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
     boot_tapes();
     CHECK_INT(dx_radio_play(0, fake.ticks), 0);
-    key(DX_UI_SELECT);
-    CHECK_INT(fake.launch_count, 0);
-    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Data tapes cannot be started.");
-    /* A tape listed as a game that the kernel refuses as a data tape
-     * would show the same: only the kind decides. */
-    fake.holos[0].kind = DX_HOLO_GAME;
-    key(DX_UI_PAGE_PREV);
-    key(DX_UI_PAGE_NEXT);
-    fake.launch_rc = DX_ENOEXEC;
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    /* Row 0 is an audio item: a push plays it, see the audio tests. */
+    CHECK_STR(hint(), "TURN: move  PUSH: play");
+    for (row = 1; row < 3; row++) {
+        int writes = fake.save_writes;
+
+        key(DX_UI_DOWN);
+        CHECK_STR(hint(), "TURN: move");
+        key(DX_UI_SELECT);
+        CHECK_INT(fake.launch_count, 0);
+        CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+        CHECK_INT(fake.save_writes, writes);
+        CHECK(dx_autosave_pending());
+        tfmt(want, sizeof(want), "deitrix: data tapes sel=%d top=0 count=4 | %s", row, newer);
+        CHECK_STR(last_log(), want);
+        draw_body();
+        CHECK(fake_find_text(newer) != NULL);
+        CHECK(body_inside());
+        /* A further detent of the push does nothing. */
+        key_ev(DX_UI_SELECT, 1);
+        CHECK_INT(fake.launch_count, 0);
+        CHECK_STR(last_log(), want);
+    }
+    key(DX_UI_DOWN);
+    CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Not a holotape.");
-    dx_radio_stop();
+    CHECK_STR(fake.launch_file, "BEACON.HTP");
+    /* A program that fails Pip-OS's checks. */
+    fake.launch_rc = DX_ENOEXEC;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 2);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=3 top=0 count=4 | Not a holotape.");
 }
 
 TEST(tapes_scroll_32)
@@ -914,6 +982,25 @@ TEST(slot_tape_shadows_a_boot_tape_of_the_same_name)
     draw_body();
     CHECK(fake_find_text("Boot alpha") != NULL);
     CHECK(fake_find_text("SLOT UTIL") == NULL);
+}
+
+TEST(slot_items_show_slot_before_the_kind)
+{
+    fake_reset();
+    boot_slot(DX_HW_TAPE);
+    fake.holo_count = 0;
+    fake_add_slot_holo("V.HTP", DX_HOLO_AUDIO, "Voice");
+    fake_add_slot_holo("T.HTP", DX_HOLO_TEXT, "Text");
+    fake_add_slot_holo("X.HTP", 9, "Later");
+    fake_add_slot_holo("D.HTP", DX_HOLO_DATA, "Data");
+    fake_add_slot_holo("L.HTP", DX_HOLO_LABEL, "Label");
+    slot_change(DX_HOLO_EV_INSERTED);
+    CHECK_STR(last_list(), "deitrix: tapes list n=3 V.HTP* T.HTP* X.HTP*");
+    draw_body();
+    CHECK(fake_find_text("SLOT AUDIO") != NULL);
+    CHECK(fake_find_text("SLOT TEXT") != NULL);
+    CHECK(fake_find_text("SLOT ?") != NULL);
+    CHECK(body_inside());
 }
 
 /* A tape is its file name and its source: a slot tape that shadows the
@@ -1804,4 +1891,278 @@ TEST(tapes_launch_sounds_per_setting)
     CHECK_INT(samples(0, len, 4), 0);
     CHECK_INT(fake.tone_count, 0);
     dx_ui_sound_enable(DX_UI_SOUND_ON);
+}
+
+
+/* ---- TAPES: an audio item ------------------------------------------------ */
+
+/* VOICE.HTP, six seconds of audio on the boot card, a game and a kind
+ * this ROM does not know, then DATA on TAPES. Returns the item's bytes. */
+static uint8_t *boot_audio_size(uint32_t size)
+{
+    uint8_t *b;
+
+    fake_reset();
+    b = fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", 0, DX_RATE_LO, 0, size);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    fake_add_holo("ODD.HTP", 7, "Odd", NULL);
+    boot_tapes();
+    return b;
+}
+
+static uint8_t *boot_audio(void)
+{
+    return boot_audio_size(48000);
+}
+
+/* Moves the clock in steps of 250 ms, a step of the shell after each. */
+static void run_ms(uint32_t ms)
+{
+    uint32_t t;
+
+    for (t = 0; t < ms; t += 250) {
+        fake.ticks = (fake.ticks + 250) & DX_TICKS_MASK;
+        dx_app_step(&app);
+    }
+}
+
+static int ends_with(const char *s, const char *tail)
+{
+    size_t n = strlen(s), m = strlen(tail);
+
+    return n >= m && strcmp(s + n - m, tail) == 0;
+}
+
+static int in_log(const char *what)
+{
+    return strstr(fake.log, what) != NULL;
+}
+
+TEST(audio_item_plays_pauses_resumes_and_stops)
+{
+    int writes;
+
+    boot_audio();
+    CHECK_STR(hint(), "TURN: move  PUSH: play");
+    draw_body();
+    CHECK(fake_find_text("AUDIO") != NULL);
+    /* A change of INV waits: an audio item writes no save. */
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    writes = fake.save_writes;
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(fake.save_writes, writes);
+    CHECK(dx_autosave_pending());
+    CHECK(ends_with(last_log(), "| Playing 00:00 of 00:06"));
+    draw_body();
+    CHECK(fake_find_text("PLAYING") != NULL);
+    CHECK(fake_find_text("Playing 00:00 of 00:06") != NULL);
+    CHECK(body_inside());
+    CHECK_STR(hint(), "PUSH: pause  HOLD: stop");
+    run_ms(2500);
+    CHECK(ends_with(last_log(), "| Playing 00:02 of 00:06"));
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    CHECK(ends_with(last_log(), "| Paused 00:02"));
+    draw_body();
+    CHECK(fake_find_text("PAUSED") != NULL);
+    CHECK_STR(hint(), "PUSH: resume  HOLD: stop");
+    /* A further detent of the push does nothing. */
+    key_ev(DX_UI_SELECT, 1);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    fake.log[0] = '\0';
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    CHECK(in_log("deitrix: item play VOICE.HTP rate=8000 at=20000\n"));
+    key(DX_UI_BACK);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    CHECK(ends_with(last_log(), " | "));
+    draw_body();
+    CHECK(fake_find_text("AUDIO") != NULL);
+    CHECK_STR(hint(), "TURN: move  PUSH: play");
+    /* A further detent of the long push, and a long push on the stopped
+     * row, do nothing. */
+    fake.log[0] = '\0';
+    key_ev(DX_UI_BACK, 1);
+    key(DX_UI_BACK);
+    CHECK(!in_log("deitrix: item"));
+    key(DX_UI_SELECT);
+    CHECK(in_log("deitrix: item play VOICE.HTP rate=8000 at=0\n"));
+    dx_voice_stop();
+}
+
+TEST(playing_shows_wherever_the_selection_is)
+{
+    boot_audio();
+    key(DX_UI_SELECT);
+    key(DX_UI_DOWN);
+    draw_body();
+    CHECK(fake_find_text("PLAYING") != NULL);
+    CHECK(strstr(last_log(), "| Playing ") != NULL);
+    CHECK_STR(hint(), "TURN: move  PUSH: run tape");
+    /* The long push acts on the selected row only. */
+    key(DX_UI_BACK);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    /* The mode selector leaves the item playing. */
+    tab(DATA_TAB + 1);
+    CHECK_INT(app.tab, DATA_TAB + 1);
+    tab(DATA_TAB);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    CHECK(strstr(last_log(), "| Playing ") != NULL);
+    dx_voice_stop();
+}
+
+TEST(a_result_line_wins_over_now_playing)
+{
+    boot_audio();
+    key(DX_UI_SELECT);
+    key(DX_UI_DOWN);
+    key(DX_UI_DOWN);
+    key(DX_UI_SELECT);
+    CHECK(ends_with(last_log(), "| This item needs a newer system."));
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    key(DX_UI_UP);
+    CHECK(strstr(last_log(), "| Playing ") != NULL);
+    dx_voice_stop();
+}
+
+TEST(a_launch_pauses_the_item_and_it_stays_paused)
+{
+    int stops, launches;
+
+    boot_audio();
+    key(DX_UI_SELECT);
+    run_ms(2500);
+    key(DX_UI_DOWN);
+    stops = fake_audio_ops(FAKE_AU_STOP);
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(fake.launch_stops_at, stops + 1);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    CHECK_INT(fake.handles_open, 1);
+    CHECK(ends_with(last_log(), "| Tape ended, status 0."));
+    key(DX_UI_UP);
+    CHECK(ends_with(last_log(), "| Paused 00:02"));
+    draw_body();
+    CHECK(fake_find_text("PAUSED") != NULL);
+    /* A save that fails: the first push on the program starts nothing,
+     * and the item plays on. */
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    key(DX_UI_DOWN);
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    fake.save_fail = 100;
+    launches = fake.launch_count;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, launches);
+    CHECK(ends_with(last_log(), "| Save failed. Push again runs it."));
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    dx_voice_stop();
+}
+
+TEST(a_bad_item_says_so)
+{
+    uint8_t *b = boot_audio();
+
+    b[0x128] = 1;
+    key(DX_UI_SELECT);
+    CHECK(ends_with(last_log(), "| This item needs a newer system."));
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    b[0x128] = 0;
+    b[0x12C] = (uint8_t)(44100u & 0xFFu);
+    b[0x12D] = (uint8_t)(44100u >> 8);
+    key(DX_UI_SELECT);
+    CHECK(ends_with(last_log(), "| The item could not be read."));
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    dx_voice_stop();
+}
+
+TEST(the_page_ticks_while_an_item_plays)
+{
+    int frames;
+
+    boot_audio();
+    key(DX_UI_SELECT);
+    CHECK_INT(app.wake_on, 1);
+    frames = fake.presents;
+    run_ms(3000);
+    CHECK_INT(fake.presents - frames, 3);
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    frames = fake.presents;
+    run_ms(2000);
+    CHECK_INT(fake.presents - frames, 0);
+    CHECK_INT(app.wake_on, 0);
+    dx_voice_stop();
+}
+
+TEST(an_item_that_ends_clears_the_row)
+{
+    int frames;
+
+    boot_audio_size(20000);
+    key(DX_UI_SELECT);
+    frames = fake.presents;
+    run_ms(2750);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    CHECK(fake.presents > frames);
+    CHECK(ends_with(last_log(), " | "));
+    draw_body();
+    CHECK(fake_find_text("AUDIO") != NULL);
+    dx_voice_stop();
+}
+
+/* VOICE.HTP on the tape, BEACON.HTP on the boot card, DATA on TAPES,
+ * the item playing for 1250 ms. */
+static void slot_audio_playing(void)
+{
+    fake_reset();
+    fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", 1, DX_RATE_LO, 0, 48000);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    boot_slot(DX_HW_TAPE);
+    key(DX_UI_SELECT);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    run_ms(1250);
+}
+
+static void check_pulled(int stops)
+{
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Tape pulled while playing.");
+    CHECK_STR(last_list(), "deitrix: tapes list n=1 BEACON.HTP");
+    CHECK(fake_find_text(DX_TAPES_OUT) != NULL);
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), stops + 1);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+}
+
+TEST(a_pull_while_playing_says_so)
+{
+    int stops;
+
+    slot_audio_playing();
+    stops = fake_audio_ops(FAKE_AU_STOP);
+    fake_tape_pull();
+    slot_change(DX_HOLO_EV_REMOVED);
+    check_pulled(stops);
+    dx_voice_stop();
+    /* No event: the next top-up finds the pull. */
+    slot_audio_playing();
+    stops = fake_audio_ops(FAKE_AU_STOP);
+    fake_tape_pull();
+    fake_clear_draws();
+    run_ms(250);
+    check_pulled(stops);
+    dx_voice_stop();
+}
+
+TEST(a_pull_on_another_tab_leaves_no_line)
+{
+    slot_audio_playing();
+    tab(DATA_TAB + 1);
+    fake_tape_pull();
+    slot_change(DX_HOLO_EV_REMOVED);
+    tab(DATA_TAB);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | ");
+    dx_voice_stop();
 }

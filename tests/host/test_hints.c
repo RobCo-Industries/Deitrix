@@ -32,6 +32,9 @@ static const char *const table[] = {
     "TURN: scroll  HOLD: list",
     "HOLD: list",
     "TURN: move  PUSH: run tape",
+    "TURN: move  PUSH: play",
+    "PUSH: pause  HOLD: stop",
+    "PUSH: resume  HOLD: stop",
     "PUSH: set time",
     "TURN: set  PUSH: next  HOLD: back",
     "TURN: set  PUSH: store  HOLD: back",
@@ -207,6 +210,49 @@ static int radio_on_air(void)
     return ok;
 }
 
+/* The walk's VOICE.HTP row has no file behind it, so a push there
+ * fails: play a real audio item on TAPES and read the hint of its row,
+ * after a push and after a second push. */
+static int tapes_audio(void)
+{
+    static const char *const want[] = { "TURN: move  PUSH: play", "PUSH: pause  HOLD: stop",
+                                        "PUSH: resume  HOLD: stop" };
+    dx_app_t app;
+    dx_ui_event_t page = { DX_UI_PAGE_NEXT, 0, 0 };
+    dx_ui_event_t push = { DX_UI_SELECT, 0, 0 };
+    int i, ok = 1;
+
+    fake_reset();
+    if (fake_load_tree("content", "") <= 0) {
+        return 0;
+    }
+    fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Voice", 0, DX_RATE_LO, 0, 16000);
+    dx_content_load();
+    dx_radio_attach(dx_content_radio());
+    dx_service_radio.init(fake.ticks);
+    reset_screens();
+    if (dx_app_init(&app, dx_rom_screens, dx_rom_screen_count) != 0) {
+        return 0;
+    }
+    dx_app_set_tab(&app, 2);
+    fake_clear_draws();
+    dx_app_step(&app);
+    dx_app_route(&app, &page);
+    dx_app_step(&app);
+    for (i = 0; i < 3; i++) {
+        const dx_screen_t *s = app.screens[app.tab];
+
+        if (i > 0) {
+            dx_app_route(&app, &push);
+            dx_app_step(&app);
+        }
+        ok = ok && check_hint(&app) && strcmp(s->hint(s->st), want[i]) == 0;
+    }
+    dx_voice_stop();
+    reset_screens();
+    return ok;
+}
+
 /* DATA's SETTINGS opens the audio page with six rows. This sees the
  * SETTINGS hint, the hints of a level row, of adjusting it, and of the
  * UI sounds row, the last one. */
@@ -292,9 +338,12 @@ TEST(every_hint_follows_the_style)
     fake.clock = 3402208025u;
     CHECK(fake_load_tree("content", "") > 0);
     fake_add_holo("QUICK.HTP", DX_HOLO_GAME, "Quick", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Voice", NULL);
     CHECK(walk(1u, 6000));
     CHECK_STR(unknown, "");
     CHECK(radio_on_air());
+    CHECK_STR(unknown, "");
+    CHECK(tapes_audio());
     CHECK_STR(unknown, "");
     /* An empty card: RADIO has no station, so the shell's hint. */
     fake_reset();

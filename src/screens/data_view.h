@@ -32,6 +32,9 @@ void dx_data_tapes_leave(void); /* drops the result line */
 unsigned dx_data_tapes_event(const dx_ui_event_t *ev);
 void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r);
 const char *dx_data_tapes_hint(void);
+/* While an audio item plays: wakes every 250 ms and asks for a frame
+ * when the second of its place changed. 0 when none plays. */
+uint32_t dx_data_tapes_tick(uint32_t now_ms, unsigned *flags);
 
 /* CLOCK. */
 void dx_data_clock_reset(void);

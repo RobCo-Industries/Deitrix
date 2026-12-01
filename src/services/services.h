@@ -1,6 +1,6 @@
 /*
  * The background services of the app shell: the radio, which keeps
- * playing whatever tab is shown, the autosave, the uptime, the tape
+ * playing a station or an audio item whatever tab is shown, the autosave, the uptime, the tape
  * slot and the volume wheel's indicator.
  */
 #ifndef DX_SERVICES_SERVICES_H
@@ -17,8 +17,9 @@
 
 /* ---- Radio ------------------------------------------------------------- */
 
-/* DX_RADIO_TUNING: the tuner sound plays and a station waits to start. */
-enum { DX_RADIO_OFF, DX_RADIO_TUNE, DX_RADIO_PCM, DX_RADIO_TUNING };
+/* DX_RADIO_TUNING: the tuner sound plays and a station waits to start.
+ * DX_RADIO_ITEM: an audio item holds the voice. */
+enum { DX_RADIO_OFF, DX_RADIO_TUNE, DX_RADIO_PCM, DX_RADIO_TUNING, DX_RADIO_ITEM };
 
 /* A PCM track streams in chunks of 8000 bytes: 1000 ms each at 8000 Hz. */
 #define DX_RADIO_CHUNK    8000u
@@ -35,8 +36,11 @@ extern const dx_service_t dx_service_radio;
 void dx_radio_attach(const dx_radio_t *stations);
 
 /* Starts station index i of the table: 0, or -1 when it cannot play.
- * Whatever played stops first. */
+ * Whatever played stops first. A station that can play also ends the
+ * current audio item, which keeps its place. */
 int dx_radio_play(int i, uint32_t now_ms);
+/* Stops the station that plays. Pauses the audio item that plays: it
+ * keeps its place and stays the current item. */
 void dx_radio_stop(void);
 /* A station starts at least this long after the tuner sound was asked
  * for, and once the audio status reads idle, so it does not cut the
@@ -53,7 +57,8 @@ int dx_radio_tuned(uint32_t start_ms, uint32_t now_ms, int idle);
 /* As dx_radio_play, but station index i starts later, as
  * dx_radio_tuned says, from the service's tick. Until then the state is
  * DX_RADIO_TUNING, the station counts as current and UI sounds stay
- * blocked. 0, or -1 when it cannot play. */
+ * blocked. 0, or -1 when it cannot play. A station that can play also
+ * ends the current audio item, which keeps its place. */
 int dx_radio_tune(int i, uint32_t now_ms);
 /* The station index that plays, or -1. */
 int dx_radio_current(void);
@@ -65,6 +70,63 @@ uint32_t dx_radio_underruns(void);
 /* The station index an error stopped: its file could not be opened,
  * read or played. -1 once a station plays or dx_radio_stop runs. */
 int dx_radio_failed(void);
+
+/* ---- The voice's second source: an audio item --------------------------- */
+
+/*
+ * The radio service is the voice service: a station or an audio item
+ * holds the one voice of Pip-OS, never both. An audio item is an item of
+ * kind DX_HOLO_AUDIO, on the tape or on the boot card. The service
+ * streams its payload as a recorded station streams its track: chunks of
+ * one second at the item's rate, as DX_SOUND_RECORDINGS, with a top-up
+ * every DX_RADIO_POLL_MS.
+ *
+ * One item is current: it plays, or it is paused. Paused, nothing plays,
+ * the item keeps its place, and its file stays open. The places of the
+ * last DX_VOICE_PLACES items are kept in memory, each under the crc32
+ * field of the item's header, also for an item that is no longer
+ * current. They are gone at power-off.
+ */
+enum { DX_VOICE_NONE, DX_VOICE_PLAYING, DX_VOICE_PAUSED };
+
+#define DX_VOICE_PLACES 16
+/* The largest chunk: one second at DX_RATE_HI. */
+#define DX_VOICE_CHUNK_MAX DX_RATE_HI
+
+/* What dx_voice_play returns besides 0. */
+#define DX_VOICE_BAD   (-1) /* the item could not be opened, read or played */
+#define DX_VOICE_NEWER (-2) /* its format code is not one this ROM knows */
+
+/* Why the item that played stopped by itself. */
+enum { DX_VOICE_OK, DX_VOICE_PULLED, DX_VOICE_UNREADABLE };
+
+/* Plays the item of listing row `h`. The current item resumes at its
+ * place. Another item starts at its kept place, or at its start: a
+ * station stops first, and an item that plays pauses, keeps its place
+ * and is no longer current. Returns 0, DX_VOICE_BAD or DX_VOICE_NEWER.
+ * After a failure no item is current. */
+int dx_voice_play(const dx_holo_t *h);
+/* Pauses the item that plays. Does nothing in any other state. */
+void dx_voice_pause(void);
+/* Stops the current item, playing or paused: it goes back to its start
+ * and no item is current. */
+void dx_voice_stop(void);
+/* DX_VOICE_NONE, DX_VOICE_PLAYING or DX_VOICE_PAUSED. */
+int dx_voice_state(void);
+/* 1 when row `h` is the current item: the same file name on the same
+ * card. */
+int dx_voice_is(const dx_holo_t *h);
+/* The current item's file name and its title, or its file name when it
+ * has no title. "" with no current item. */
+const char *dx_voice_file(void);
+const char *dx_voice_title(void);
+/* The whole seconds of the current item's place, and of its length. 0
+ * with no current item. */
+uint32_t dx_voice_place_s(void);
+uint32_t dx_voice_length_s(void);
+/* Why the item that played stopped by itself since the last call, and
+ * forgets it. DX_VOICE_OK for none. */
+int dx_voice_reason(void);
 
 /* ---- Autosave ---------------------------------------------------------- */
 

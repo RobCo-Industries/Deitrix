@@ -28,6 +28,7 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                    DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
+_Static_assert(DX_ENOMEM == -PIP_ENOMEM, "errors");
 _Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 /* A held power button halts Pip-OS with no event first. A change made
@@ -173,7 +174,20 @@ int32_t dx_plat_file_read(int32_t handle, uint8_t *buf, uint32_t size)
 {
     int32_t n = pip_file_read(handle, buf, size);
 
+    if (n == -PIP_ENODEV) {
+        return DX_ENODEV;
+    }
     return n < 0 ? DX_FILE_ERROR : n;
+}
+
+int32_t dx_plat_file_seek(int32_t handle, uint32_t offset)
+{
+    int32_t rc = pip_file_seek(handle, offset);
+
+    if (rc == -PIP_ENODEV) {
+        return DX_ENODEV;
+    }
+    return rc < 0 ? DX_FILE_ERROR : 0;
 }
 
 void dx_plat_file_close(int32_t handle)
@@ -339,6 +353,8 @@ _Static_assert(DX_EFAULT == -PIP_EFAULT && DX_EINVAL == -PIP_EINVAL &&
 _Static_assert(DX_ENOSPC == -PIP_ENOSPC && DX_ENOSYS == -PIP_ENOSYS, "errors");
 _Static_assert(DX_HOLO_GAME == PIP_HOLO_GAME && DX_HOLO_UTILITY == PIP_HOLO_UTILITY &&
                    DX_HOLO_DATA == PIP_HOLO_DATA, "holotape kinds");
+_Static_assert(DX_HOLO_AUDIO == PIP_HOLO_AUDIO && DX_HOLO_TEXT == PIP_HOLO_TEXT &&
+                   DX_HOLO_LABEL == PIP_HOLO_LABEL, "item kinds");
 _Static_assert(DX_HOLO_MAX == PIP_HOLO_ENUM_MAX, "holotape count");
 _Static_assert(DX_HOLO_ICON_SIZE == sizeof(((pip_holo_info_t *)0)->icon), "icon size");
 _Static_assert(DX_HOLO_TITLE_MAX + 1 == sizeof(((pip_holo_info_t *)0)->title), "title size");
@@ -386,11 +402,17 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
     return pip_holo_launch(file, args);
 }
 
+int32_t dx_plat_holo_open(const char *file)
+{
+    return pip_holo_open(file);
+}
+
 uint32_t dx_plat_holo_events(void)
 {
     int32_t bits = pip_holo_eject_event();
 
-    /* Bits 3 to 31 are 0; a later minor may add some: ignore them. */
+    /* Bit 3 marks a card that was in at boot. The ROM drops it with every
+     * other bit above 2. */
     return bits > 0 ? (uint32_t)bits & (DX_HOLO_EV_INSERTED | DX_HOLO_EV_REMOVED | DX_HOLO_EV_BAD)
                     : 0;
 }

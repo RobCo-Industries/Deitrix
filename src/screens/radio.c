@@ -31,6 +31,10 @@ static int logged;
 /* The station the last frame showed: see log_shown. */
 static int shown = -1;
 
+#define SHOWN_ITEM (-100) /* log_shown's key while an audio item plays */
+
+static char shown_file[DX_NAME83_SIZE]; /* the item the last frame showed */
+
 void dx_radio_screen_reset(void)
 {
     sel = -1;
@@ -242,6 +246,19 @@ static void draw_now(const dx_radio_t *r, const dx_ctx_t *ctx, dx_rect_t area)
     char a[44];
     dx_sb_t sb;
 
+    if (dx_voice_state() == DX_VOICE_PLAYING) {
+        const char *file = dx_voice_file();
+
+        ctx->gfx->text(area.x + PAD_L, y, "Playing tape", t->fg, DX_COLOR_NONE, 1);
+        dx_text_cut(ctx, area.x + PAD_L, y + DX_ROW_H, dx_voice_title(),
+                    (area.w - PAD_L - 4) / DX_FONT_W, t->dim, DX_COLOR_NONE);
+        if (shown == SHOWN_ITEM && !dx_str_eq(shown_file, file)) {
+            shown = -1; /* another item: the line goes out again */
+        }
+        dx_str_cut(shown_file, sizeof(shown_file), file, dx_str_len(file));
+        log_shown(SHOWN_ITEM, "Playing tape ", file);
+        return;
+    }
     if (cur >= 0 && cur < station_count(r)) {
         dx_sb_init(&sb, a, sizeof(a));
         dx_sb_str(&sb, "Playing ");

@@ -649,6 +649,12 @@ int32_t dx_plat_file_read(int32_t handle, uint8_t *buf, uint32_t size)
     if (handle < 0 || handle >= FAKE_HANDLES || fake.handle_file[handle] < 0) {
         return DX_FILE_ERROR;
     }
+    if (fake.handle_dead[handle]) {
+        return DX_ENODEV;
+    }
+    if (size == 0) {
+        return 0;
+    }
     if (fake.read_fail) {
         return DX_FILE_ERROR;
     }
@@ -663,8 +669,25 @@ void dx_plat_file_close(int32_t handle)
 {
     if (handle >= 0 && handle < FAKE_HANDLES && fake.handle_file[handle] >= 0) {
         fake.handle_file[handle] = -1;
+        fake.handle_dead[handle] = 0;
         fake.handles_open--;
     }
+}
+
+int32_t dx_plat_file_seek(int32_t handle, uint32_t offset)
+{
+    if (handle < 0 || handle >= FAKE_HANDLES || fake.handle_file[handle] < 0) {
+        return DX_FILE_ERROR;
+    }
+    if (fake.handle_dead[handle]) {
+        return DX_ENODEV;
+    }
+    if (offset > fake.files[fake.handle_file[handle]].size) {
+        return DX_FILE_ERROR;
+    }
+    fake.handle_pos[handle] = offset;
+    fake.seek_count++;
+    return 0;
 }
 
 /* Entries directly under `path`, in the order the files were added. A
@@ -904,6 +927,112 @@ int32_t dx_plat_holo_launch(const char *file, const char *args)
         fake.volume = fake.launch_volume;
     }
     return fake.launch_rc;
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
+uint8_t *fake_add_item(const char *file, int kind, const char *title, int slot, uint32_t rate,
+                       uint32_t flags, uint32_t size)
+{
+    uint32_t total = 0x140u + size;
+    uint8_t *b = fake_alloc(total);
+    char path[FAKE_PATH_MAX];
+    uint32_t i;
+
+    memset(b, 0, 0x140u);
+    put32(b, 0xEAFFFFFEu);
+    memcpy(b + 0x20, "ROBCO78", 8);
+    b[0x28] = 1;
+    b[0x2A] = 64;
+    b[0x2C] = 1;
+    put32(b + 0x34, total);
+    put32(b + 0x38, total);
+    put32(b + 0x40, 0x00020000u);
+    put32(b + 0x48, (uint32_t)kind);
+    put32(b + 0x120, 0x140u);
+    put32(b + 0x124, size);
+    b[0x12A] = (uint8_t)flags;
+    b[0x12B] = (uint8_t)(flags >> 8);
+    put32(b + 0x12C, rate);
+    for (i = 0; i < size; i++) {
+        b[0x140u + i] = (uint8_t)(i * 7u + i / 300u);
+    }
+    put32(b + 0x3C, crc32(b, total));
+    tfmt(path, sizeof(path), slot ? "tape:/%s" : "/PIPBOY/HOLO/%s", file);
+    fake_add_owned(path, b, total);
+    if (slot) {
+        fake_add_slot_holo(file, kind, title);
+    } else {
+        fake_add_holo(file, kind, title, NULL);
+    }
+    return b;
+}
+
+int32_t dx_plat_holo_open(const char *file)
+{
+    char path[FAKE_PATH_MAX];
+    int i = -1, h;
+
+    fake.holo_open_count++;
+    if (fake.holo_open_rc != 0) {
+        return fake.holo_open_rc;
+    }
+    if (!fake.tape_out) {
+        tfmt(path, sizeof(path), "tape:/%s", file);
+        i = find_file(path);
+    }
+    if (i < 0) {
+        tfmt(path, sizeof(path), "/PIPBOY/HOLO/%s", file);
+        i = find_file(path);
+    }
+    if (i < 0) {
+        return DX_ENOENT;
+    }
+    if (fake.files[i].size < 0x120u) {
+        return DX_ENOEXEC;
+    }
+    for (h = 0; h < FAKE_HANDLES; h++) {
+        if (fake.handle_file[h] < 0) {
+            fake.handle_file[h] = i;
+            fake.handle_pos[h] = 0;
+            fake.handle_dead[h] = 0;
+            fake.handles_open++;
+            return h;
+        }
+    }
+    return DX_ENOMEM;
+}
+
+void fake_tape_pull(void)
+{
+    int h, i, n = 0;
+
+    for (h = 0; h < FAKE_HANDLES; h++) {
+        if (fake.handle_file[h] >= 0 &&
+            strncmp(fake.files[fake.handle_file[h]].path, "tape:/", 6) == 0) {
+            fake.handle_dead[h] = 1;
+        }
+    }
+    fake.tape_out = 1;
+    for (i = 0; i < fake.holo_count; i++) {
+        if (!fake.holos[i].slot) {
+            fake.holos[n++] = fake.holos[i];
+        }
+    }
+    fake.holo_count = n;
+    fake.holo_events |= DX_HOLO_EV_REMOVED;
+}
+
+void fake_tape_insert(void)
+{
+    fake.tape_out = 0;
+    fake.holo_events |= DX_HOLO_EV_INSERTED;
 }
 
 int dx_plat_mode(void)

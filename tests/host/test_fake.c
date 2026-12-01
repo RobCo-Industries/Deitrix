@@ -292,3 +292,132 @@ TEST(power_changes_the_screen_state_and_queues_one_event)
     CHECK_INT(fake.event_count, 3);
     CHECK(!dx_plat_wait(&ev, 0));
 }
+
+static uint32_t le32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* The word at `at` of the file behind handle h, read through it. */
+static uint32_t word_at(int32_t h, uint32_t at)
+{
+    uint8_t b[4];
+
+    CHECK_INT(dx_plat_file_seek(h, at), 0);
+    CHECK_INT(dx_plat_file_read(h, b, 4), 4);
+    return le32(b);
+}
+
+TEST(add_item_builds_a_data_item)
+{
+    uint8_t *b, *c;
+    uint32_t crc;
+
+    fake_reset();
+    b = fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", 1, DX_RATE_HI, 1, 24000);
+    CHECK_INT(le32(b), 0xEAFFFFFEu);
+    CHECK(memcmp(b + 0x20, "ROBCO78", 8) == 0);
+    CHECK_INT(b[0x28], 1);
+    CHECK_INT(b[0x2A], 64);
+    CHECK_INT(b[0x2C], 1);
+    CHECK_INT(le32(b + 0x34), 0x140 + 24000);
+    CHECK_INT(le32(b + 0x38), 0x140 + 24000);
+    CHECK_INT(le32(b + 0x40), 0x00020000u);
+    CHECK_INT(le32(b + 0x48), DX_HOLO_AUDIO);
+    CHECK_INT(le32(b + 0x120), 0x140);
+    CHECK_INT(le32(b + 0x124), 24000);
+    CHECK_INT(b[0x128] | b[0x129] << 8, 0);
+    CHECK_INT(b[0x12A] | b[0x12B] << 8, 1);
+    CHECK_INT(le32(b + 0x12C), DX_RATE_HI);
+    CHECK_INT(b[0x140 + 301], (uint8_t)(301 * 7 + 1));
+    CHECK_INT(fake.holo_count, 1);
+    CHECK_STR(fake.holos[0].file, "VOICE.HTP");
+    CHECK_STR(fake.holos[0].title, "Field recording");
+    CHECK_INT(fake.holos[0].kind, DX_HOLO_AUDIO);
+    CHECK_INT(fake.holos[0].slot, 1);
+    crc = le32(b + 0x3C);
+    c = fake_add_item("OTHER.HTP", DX_HOLO_AUDIO, "", 0, DX_RATE_HI, 1, 24001);
+    CHECK(le32(c + 0x3C) != crc);
+    CHECK_INT(fake.holos[1].slot, 0);
+    c = fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", 1, DX_RATE_HI, 1, 24000);
+    CHECK_INT(le32(c + 0x3C), crc);
+}
+
+TEST(holo_open_looks_on_the_tape_first)
+{
+    int32_t h;
+
+    fake_reset();
+    fake_add_item("SAME.HTP", DX_HOLO_AUDIO, "", 1, DX_RATE_LO, 0, 8000);
+    fake_add_item("SAME.HTP", DX_HOLO_AUDIO, "", 0, DX_RATE_LO, 0, 16000);
+    h = dx_plat_holo_open("SAME.HTP");
+    CHECK(h >= 0 && h < FAKE_HANDLES);
+    CHECK_INT(word_at(h, 0x124), 8000);
+    dx_plat_file_close(h);
+    fake_tape_pull();
+    h = dx_plat_holo_open("SAME.HTP");
+    CHECK(h >= 0);
+    CHECK_INT(word_at(h, 0x124), 16000);
+    dx_plat_file_close(h);
+    CHECK_INT(dx_plat_holo_open("NONE.HTP"), DX_ENOENT);
+    fake.holo_open_rc = DX_EIO;
+    CHECK_INT(dx_plat_holo_open("SAME.HTP"), DX_EIO);
+    CHECK_INT(fake.holo_open_count, 4);
+    CHECK_INT(fake.handles_open, 0);
+}
+
+TEST(seek_sets_the_next_read)
+{
+    uint8_t b[1];
+    int32_t h;
+
+    fake_reset();
+    fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "", 0, DX_RATE_LO, 0, 8000);
+    h = dx_plat_holo_open("VOICE.HTP");
+    CHECK_INT(dx_plat_file_seek(h, 0x140 + 100), 0);
+    CHECK_INT(dx_plat_file_read(h, b, 1), 1);
+    CHECK_INT(b[0], (uint8_t)(100 * 7));
+    CHECK_INT(dx_plat_file_seek(h, 0x140 + 8000), 0);
+    CHECK_INT(dx_plat_file_read(h, b, 1), 0);
+    CHECK_INT(dx_plat_file_seek(h, 0x140 + 50), 0);
+    CHECK_INT(fake.seek_count, 3);
+    CHECK_INT(dx_plat_file_seek(h, 0x140 + 8001), DX_FILE_ERROR);
+    CHECK_INT(fake.seek_count, 3);
+    CHECK_INT(dx_plat_file_read(h, b, 1), 1);
+    CHECK_INT(b[0], (uint8_t)(50 * 7));
+    dx_plat_file_close(h);
+    CHECK_INT(dx_plat_file_seek(h, 0), DX_FILE_ERROR);
+}
+
+TEST(a_pull_kills_the_tape_handles_alone)
+{
+    uint8_t b[1];
+    int32_t t, c;
+
+    fake_reset();
+    fake_add_item("TAPE.HTP", DX_HOLO_AUDIO, "", 1, DX_RATE_LO, 0, 8000);
+    fake_add_item("CARD.HTP", DX_HOLO_AUDIO, "", 0, DX_RATE_LO, 0, 8000);
+    t = dx_plat_holo_open("TAPE.HTP");
+    c = dx_plat_holo_open("CARD.HTP");
+    CHECK(t >= 0 && c >= 0);
+    fake_tape_pull();
+    CHECK_INT(dx_plat_file_read(t, b, 1), DX_ENODEV);
+    CHECK_INT(dx_plat_file_read(t, b, 0), DX_ENODEV);
+    CHECK_INT(dx_plat_file_seek(t, 0), DX_ENODEV);
+    CHECK_INT(dx_plat_file_read(c, b, 0), 0);
+    CHECK_INT(dx_plat_file_read(c, b, 1), 1);
+    CHECK_INT(fake.holo_events, DX_HOLO_EV_REMOVED);
+    CHECK_INT(fake.holo_count, 1);
+    CHECK_STR(fake.holos[0].file, "CARD.HTP");
+    CHECK_INT(fake.event_count, 0);
+    dx_plat_file_close(t);
+    CHECK_INT(fake.handles_open, 1);
+    CHECK_INT(fake.handle_dead[t], 0);
+    fake_tape_insert();
+    CHECK(fake.holo_events & DX_HOLO_EV_INSERTED);
+    t = dx_plat_holo_open("TAPE.HTP");
+    CHECK(t >= 0);
+    CHECK_INT(dx_plat_file_read(t, b, 1), 1);
+    dx_plat_file_close(t);
+    dx_plat_file_close(c);
+}

@@ -4,6 +4,7 @@
 #include "rc_test.h"
 #include "tfmt.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
@@ -1217,4 +1218,121 @@ TEST(a_mode_in_the_light_in_the_tape_wait)
     check_wake_is_active(&app);
     ten_steps(&app);
     CHECK_INT(app.tab, MAP);
+}
+
+/* ---- An audio item ------------------------------------------------------ */
+
+/* DATA on TAPES with VOICE.HTP, six seconds of audio, on the tape when
+ * `slot` is 1, playing for 2500 ms. */
+static void boot_item(dx_app_t *app, int slot)
+{
+    int i;
+
+    boot(app, DATA, DX_UI_SOUND_ON);
+    fake.sysinfo.hw_flags |= DX_HW_TAPE;
+    dx_data_reset();
+    fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", slot, DX_RATE_LO, 0, 48000);
+    route(app, DX_UI_PAGE_NEXT);
+    dx_app_step(app);
+    route(app, DX_UI_SELECT);
+    dx_app_step(app);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    for (i = 0; i < 10; i++) {
+        fake.ticks += 250;
+        dx_app_step(app);
+    }
+}
+
+/* The at= of the last pause line, or -1. */
+static long pause_at(void)
+{
+    const char *p = fake.log, *last = NULL;
+
+    while ((p = strstr(p, "deitrix: item pause VOICE.HTP at=")) != NULL) {
+        last = p++;
+    }
+    return last == NULL ? -1 : strtol(strchr(last, '=') + 1, NULL, 10);
+}
+
+TEST(standby_pauses_the_item_and_the_wake_starts_no_sound)
+{
+    dx_app_t app;
+    const char *pause, *off_line;
+    char want[80];
+    long at;
+
+    boot_item(&app, 0);
+    fake.log[0] = '\0';
+    off(&app);
+    CHECK_INT(app.asleep, 1);
+    pause = strstr(fake.log, "deitrix: item pause");
+    off_line = strstr(fake.log, "deitrix: power off");
+    CHECK(pause != NULL && off_line != NULL && pause < off_line);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    at = pause_at();
+    CHECK(at >= 8000);
+    /* An hour asleep: no audio call. */
+    fake.audio_count = 0;
+    fake.ticks += 3600000u;
+    dx_app_step(&app);
+    CHECK_INT(fake.audio_count, 0);
+    fake_clear_draws();
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    CHECK_INT(fake_audio_ops(FAKE_AU_SAMPLE), 0);
+    CHECK_INT(fake_audio_ops(FAKE_AU_QUEUE), 0);
+    tfmt(want, sizeof(want), "Paused 00:%02ld", at / 8000);
+    CHECK(fake_find_text(want) != NULL);
+    route(&app, DX_UI_SELECT);
+    tfmt(want, sizeof(want), "deitrix: item play VOICE.HTP rate=8000 at=%ld\n", at);
+    CHECK(strstr(fake.log, want) != NULL);
+    dx_voice_stop();
+}
+
+TEST(a_tape_pulled_in_standby_drops_the_item_at_the_wake)
+{
+    dx_app_t app;
+
+    boot_item(&app, 1);
+    off(&app);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PAUSED);
+    fake_tape_pull();
+    fake.ticks += 3600000u;
+    dx_app_step(&app);
+    fake.log[0] = '\0';
+    fake_power();
+    dx_app_step(&app);
+    dx_app_step(&app);
+    CHECK_INT(dx_voice_state(), DX_VOICE_NONE);
+    /* The frame line of TAPES ends with an empty line. */
+    {
+        const char *p = fake.log, *last = NULL;
+
+        while ((p = strstr(p, "deitrix: data tapes ")) != NULL) {
+            last = p++;
+        }
+        CHECK(last != NULL && strstr(last, " | \n") == strchr(last, '|') - 1);
+    }
+    dx_voice_stop();
+}
+
+TEST(the_light_leaves_the_item_playing)
+{
+    dx_app_t app;
+    int stops;
+
+    boot_item(&app, 0);
+    stops = fake_audio_ops(FAKE_AU_STOP);
+    fake_light();
+    dx_app_step(&app);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), stops);
+    /* A push in the light changes nothing. */
+    route(&app, DX_UI_SELECT);
+    dx_app_step(&app);
+    CHECK_INT(dx_voice_state(), DX_VOICE_PLAYING);
+    CHECK_INT(fake_audio_ops(FAKE_AU_STOP), stops);
+    dx_voice_stop();
 }

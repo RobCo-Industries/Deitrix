@@ -134,9 +134,14 @@ int32_t dx_plat_read_file(const char *path, uint8_t *buf, uint32_t limit);
 /* An open file for streaming: a handle 0 to 7, or a negative error. */
 #define DX_EBUSY (-16) /* -PIP_EBUSY */
 int32_t dx_plat_file_open(const char *path);
-/* Bytes read, 0 at the end, or a negative error. */
+/* Bytes read, 0 at the end, DX_ENODEV for a file of a tape that left, or
+ * DX_FILE_ERROR. */
 int32_t dx_plat_file_read(int32_t handle, uint8_t *buf, uint32_t size);
 void dx_plat_file_close(int32_t handle);
+/* Sets the position of the next dx_plat_file_read on an open file, in
+ * bytes from its start, 0 to the size of the file. 0, DX_ENODEV for a
+ * file of a tape that left, or DX_FILE_ERROR. */
+int32_t dx_plat_file_seek(int32_t handle, uint32_t offset);
 
 #define DX_NAME83_SIZE 13 /* an 8.3 name and its NUL */
 
@@ -237,6 +242,7 @@ int dx_plat_sysinfo(dx_sysinfo_t *out);
 #define DX_EPERM   (-1)
 #define DX_ENOENT  (-2)
 #define DX_EIO     (-5)
+#define DX_ENOMEM  (-12)
 #define DX_EFAULT  (-14)
 #define DX_EINVAL  (-22)
 #define DX_ENOSPC  (-28)
@@ -253,9 +259,13 @@ int dx_plat_sysinfo(dx_sysinfo_t *out);
  */
 int32_t dx_plat_set_time(uint32_t unix_seconds);
 
-/* ---- Holotapes: the .HTP files in /PIPBOY/HOLO --------------------------- */
+/* ---- Items of a tape: the .HTP files in /PIPBOY/HOLO --------------------- */
 
-enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2 };
+/* The kind of an item, as PIP_HOLO_* in Pip-OS's ABI. A game and a
+ * utility are programs. A value above DX_HOLO_LABEL is a kind this ROM
+ * does not know. */
+enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2, DX_HOLO_AUDIO = 3,
+       DX_HOLO_TEXT = 4, DX_HOLO_LABEL = 5 };
 
 #define DX_HOLO_MAX       32
 #define DX_HOLO_TITLE_MAX 63
@@ -263,27 +273,37 @@ enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2 };
 
 typedef struct dx_holo {
     char file[DX_NAME83_SIZE];          /* the name holo_launch takes */
-    uint8_t kind;                       /* DX_HOLO_*, or another subtype */
+    uint8_t kind;                       /* the item's kind: DX_HOLO_*, or another */
     uint8_t has_icon;                   /* 1 when the icon has a set bit */
     uint8_t slot;                       /* 1 when it sits on the slot card */
-    char title[DX_HOLO_TITLE_MAX + 1];  /* empty when the tape has none */
+    char title[DX_HOLO_TITLE_MAX + 1];  /* empty when the item has none */
     uint8_t icon[DX_HOLO_ICON_SIZE];
 } dx_holo_t;
 
-/* Lists the holotapes into out, at most max (1 to DX_HOLO_MAX): the
- * slot card's first, then the boot card's that no slot tape shadows.
- * Returns the count, or a negative error. */
+/* Lists the items into out, at most max (1 to DX_HOLO_MAX), of every
+ * kind: the slot card's first, then the boot card's that no slot item
+ * shadows. Returns the count, or a negative error. */
 int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max);
 
 /*
  * Runs the holotape `file` with the argument string args. Returns its
  * exit status, 0 to 255, or a negative error: DX_EFAULT when it
- * faulted or was killed, DX_ENOEXEC when it failed validation, DX_EIO
- * on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
+ * faulted or was killed, DX_ENOEXEC when it failed validation or is an
+ * item that is no program, DX_EIO on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
  * slot card was pulled while it ran, and DX_ECANCELED when the mode
  * selector ended it. The ROM's drawing state comes back, but the back buffer holds what the tape drew.
  */
 int32_t dx_plat_holo_launch(const char *file, const char *args);
+
+/*
+ * Opens the item `file` for reading, at byte 0 of its file. Pip-OS looks
+ * on the tape first, then on the boot card, as for a launch. Returns a
+ * handle 0 to 7 for dx_plat_file_read, dx_plat_file_seek and
+ * dx_plat_file_close, or a negative kernel code: DX_ENOENT, DX_ENOEXEC,
+ * DX_ENOMEM, DX_EIO, or DX_ENOSYS on a Pip-OS without the call. A handle
+ * of an item of the tape answers DX_ENODEV once the tape left.
+ */
+int32_t dx_plat_holo_open(const char *file);
 
 /* holo_eject_event's bits, since ABI 1.4. */
 #define DX_HOLO_EV_INSERTED (1u << 0) /* a card came in and is mounted */

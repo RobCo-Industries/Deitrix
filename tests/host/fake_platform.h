@@ -130,6 +130,11 @@ typedef struct fake_platform {
     uint32_t handle_pos[FAKE_HANDLES];
     int handles_open;
     int read_fail;       /* dx_plat_read_file and file_read fail while set */
+    int handle_dead[FAKE_HANDLES]; /* 1 for a handle whose tape left */
+    int tape_out;        /* 1 after a pull: holo_open skips the tape's files */
+    int seek_count;      /* dx_plat_file_seek calls that moved a handle */
+    int holo_open_count; /* dx_plat_holo_open calls */
+    int32_t holo_open_rc; /* while not 0, dx_plat_holo_open returns it */
     int dir_page;        /* dir_list returns at most this many, 0: 64 */
     /* The save store. save_fail: the next N writes fail. When
      * save_fail_only is set, only writes to that save name fail. */
@@ -326,5 +331,23 @@ int fake_audio_ops(int op);
 void fake_add_holo(const char *file, int kind, const char *title, const uint8_t *icon);
 /* The same, for a tape on the slot card. */
 void fake_add_slot_holo(const char *file, int kind, const char *title);
+/*
+ * Adds a data item to the card and a row to the listing: at
+ * tape:/<file> when slot is 1, else at /PIPBOY/HOLO/<file>. The file is
+ * 0x140 + size bytes, owned by the fake: a header of version 1 with the
+ * kind, then the data block at 0x120 with the payload at 0x140, format
+ * 0, `flags` and `rate`. Payload byte i is (uint8_t)(i * 7 + i / 300).
+ * The CRC field at 0x3C holds the CRC-32 of the file with that field at
+ * 0. Returns the bytes, so a test can change a field.
+ */
+uint8_t *fake_add_item(const char *file, int kind, const char *title, int slot, uint32_t rate,
+                       uint32_t flags, uint32_t size);
+/* The tape leaves: every open handle of a tape:/ file goes dead, the
+ * slot rows leave the listing, and DX_HOLO_EV_REMOVED joins holo_events.
+ * It queues no event. */
+void fake_tape_pull(void);
+/* A tape comes in: DX_HOLO_EV_INSERTED joins holo_events. A dead handle
+ * stays dead, and the test adds the slot rows itself. */
+void fake_tape_insert(void);
 
 #endif
