@@ -76,7 +76,6 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->light = 0;
     app->asleep = 0;
     app->store_wait = 0;
-    dx_latch_init(&app->latch);
     enter(app);
     return 0;
 }
@@ -308,9 +307,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
         wake_services(app);
         return;
     }
-    if (dx_latch_swallow(&app->latch, ev)) {
-        return;
-    }
     if (s->event != NULL) {
         result = s->event(s->st, ev);
     }
@@ -328,7 +324,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
             dx_volume_sync();
         }
     }
-    dx_latch_note(&app->latch, ev, result, changed);
     dx_ui_sound_event(dx_ui_sound_for(ev, result, changed), result, changed);
     wake_services(app);
     /* Last: a kept event may change the tab, start the light or standby.

@@ -159,14 +159,6 @@ static unsigned note_event(const dx_ui_event_t *ev)
     return dx_text_event(&data.text, ev);
 }
 
-/* 1 while a note, the setter or the audio page is open. */
-static int nested(void)
-{
-    return (data.subs.active == SUB_NOTES && data.open) ||
-           (data.subs.active == SUB_CLOCK && dx_data_clock_nested()) ||
-           (data.subs.active == SUB_SETTINGS && dx_data_settings_nested());
-}
-
 static unsigned routed(const dx_ui_event_t *ev)
 {
     unsigned r;
@@ -220,24 +212,14 @@ static unsigned routed(const dx_ui_event_t *ev)
     return dx_list_event(&data.notes, ev);
 }
 
-/* An event that opened or closed a note, the setter or the audio page
- * changed the level: the shell then swallows the repeats of its key
- * (ui/latch.h). A wheel detent that closes one of them pages, with no
- * level change, so the rest of the turn pages on. */
+/* Each step that opens or closes a note, the setter or the audio page
+ * returns DX_UI_HANDLED by itself. Each wheel detent pages, from a
+ * nested view too. */
 static unsigned event(void *st, const dx_ui_event_t *ev)
 {
-    int before, paged;
-    unsigned r;
-
     (void)st;
     setup();
-    before = nested();
-    paged = before && (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT);
-    r = routed(ev);
-    if (nested() != before && !paged) {
-        r |= DX_UI_HANDLED | DX_UI_LEVEL;
-    }
-    return r;
+    return routed(ev);
 }
 
 static uint32_t tick(void *st, uint32_t now_ms, unsigned *flags)

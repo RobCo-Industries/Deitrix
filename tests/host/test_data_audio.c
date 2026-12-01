@@ -140,7 +140,7 @@ static void check_hint(const char *want)
 static void open_page(void)
 {
     load_at(NULL, DX_ABI_1_6);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK(dx_data_audio_is_open());
 }
 
@@ -203,7 +203,7 @@ TEST(select_opens_the_view_on_1_6)
     check_hint(HINT_SETTINGS);
     fake.levels[DX_SOUND_RADIO] = 40;
     fake.levels[DX_SOUND_RECORDINGS] = 55;
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(fake.level_calls, 4);
     CHECK_INT(fake.level_set_count, 0);
     CHECK_STR(fake.log, "deitrix: audio open volume=80 radio=40 sfx=100 recordings=55 games=100\n");
@@ -243,7 +243,7 @@ static void opens_without_levels(uint32_t abi)
     check_hint(HINT_SETTINGS);
     draw();
     CHECK(strstr(fake.draws, "rect 0 48 320 16 fg fill\ntext 12 48 \"Audio\" bg fg s1\n") != NULL);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK(dx_data_audio_is_open());
     CHECK_STR(last_log(), "deitrix: audio open volume=80");
     check_hint(HINT_ROW);
@@ -295,7 +295,7 @@ TEST(select_and_back_close_left_does_not)
     CHECK(dx_data_audio_is_open());
     CHECK(!dx_data_audio_adjusting());
     /* The long push on a row closes the page. */
-    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: audio closed");
     CHECK(!dx_data_audio_is_open());
     check_hint(HINT_SETTINGS);
@@ -601,7 +601,7 @@ TEST(no_tone_while_a_station_plays)
     /* Start the recorded station. */
     CHECK_INT(dx_radio_play(1, 0), 0);
     CHECK_INT(dx_radio_current(), 1);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
     key(DX_UI_DOWN);
@@ -679,7 +679,7 @@ TEST(a_failed_read_opens_two_rows)
 {
     load_at(NULL, DX_ABI_1_6);
     fake.level_rc = DX_EIO;
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK(dx_data_audio_is_open());
     CHECK_STR(fake.log, "deitrix: audio open volume=80\n");
     key(DX_UI_DOWN);

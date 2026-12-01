@@ -8,7 +8,6 @@
 
 #include <stdint.h>
 
-#include "ui/latch.h"
 #include "ui/ui.h"
 
 /*
@@ -46,7 +45,6 @@ typedef struct dx_app {
     int svc_on[DX_SERVICES_MAX];       /* the service has a wake time */
     uint32_t svc_wake[DX_SERVICES_MAX];
     void (*tab_changed)(int tab);      /* optional: told after each tab change */
-    dx_latch_t latch;                  /* the held-key rule: ui/latch.h */
     const char *notice;                /* a footer notice with no timer, or NULL */
     int drawn_volume;                  /* the level the footer showed, or -1 */
     int light;                         /* 1 while the screen is in the light */
@@ -130,8 +128,8 @@ void dx_app_step(dx_app_t *app);
 void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 
 /* Routes one event: it goes to the screen first. A page event the
- * screen ignores plays the deny tone on a fresh detent. The further detents of a turn whose
- * first step changed the level are dropped first: see ui/latch.h. A mode event never reaches a screen: the shell reads
+ * screen ignores plays the deny tone on a fresh detent. A mode event
+ * never reaches a screen: the shell reads
  * the mode and shows the tab at that position. A screen's DX_UI_RESYNC
  * makes the shell read the mode and the master once: see
  * dx_volume_sync. The first routed event ends the notice. While

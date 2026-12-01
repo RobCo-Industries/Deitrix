@@ -114,8 +114,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
     if (map.detail) {
         if (ev->type == DX_UI_PAGE_PREV || ev->type == DX_UI_PAGE_NEXT) {
             /* The wheel always pages. Each detent closes the detail and
-             * shows the other map, with no LEVEL: the latch would swallow
-             * the rest of the turn. With one map it does nothing and the
+             * shows the other map, so every detent of a turn pages. With one map it does nothing and the
              * detail stays: the shell plays the deny tone for a fresh
              * detent. */
             if (map.count < 2) {
@@ -124,7 +123,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
             map.detail = 0;
         } else if (dx_ui_is_back(ev)) {
             map.detail = 0;
-            return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
+            return DX_UI_HANDLED | DX_UI_DIRTY;
         } else {
             return DX_UI_IGNORED;
         }
@@ -152,7 +151,7 @@ static unsigned event(void *st, const dx_ui_event_t *ev)
             return DX_UI_IGNORED;
         }
         map.detail = 1;
-        return DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
+        return DX_UI_HANDLED | DX_UI_DIRTY;
     default:
         return DX_UI_IGNORED;
     }

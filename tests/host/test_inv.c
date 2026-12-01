@@ -221,7 +221,7 @@ TEST(list_moves_and_ends)
 TEST(detail_view)
 {
     load(SMALL);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: inv open=knife");
     draw();
     CHECK_STR(fake.draws,
@@ -239,9 +239,9 @@ TEST(detail_view)
     CHECK(inside_body());
     CHECK_STR(inv->hint(inv->st), "TURN: +/-  PUSH: mark  HOLD: list");
     /* An item without weight or note: no Weight row, no note. */
-    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_INT(key(DX_UI_PAGE_NEXT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_TAB_MOVED);
-    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_SELECT), DX_UI_HANDLED | DX_UI_DIRTY);
     draw();
     CHECK(!has_text("Weight"));
     CHECK(has_text("0 loaf"));
@@ -321,7 +321,7 @@ TEST(mark_back_and_summary)
     CHECK(has_text("2 entries, 1.5 kg"));
     /* The Back button goes back too. */
     key(DX_UI_SELECT);
-    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL);
+    CHECK_INT(key(DX_UI_BACK), DX_UI_HANDLED | DX_UI_DIRTY);
     CHECK_STR(last_log(), "deitrix: inv back row=1");
     CHECK_INT(it->changes, changes + 2);
 }
@@ -500,6 +500,12 @@ TEST(limits_stay_inside_the_body)
     CHECK_STR(last_log(), "deitrix: inv end row=1");
 }
 
+#define IDLE_12 "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n" \
+                "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n" \
+                "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n" "deitrix: inv idle\n"
+#define OPEN_THEN_IDLE "deitrix: inv open=bread\n" IDLE_12
+#define BACK_THEN_IDLE "deitrix: inv back row=0\n" IDLE_12
+
 /* The held-key rule through the shell: a held SELECT opens the detail
  * once, a held BACK closes it once, and the category and the tab stay. */
 TEST(held_keys_open_and_close_once)
@@ -513,11 +519,12 @@ TEST(held_keys_open_and_close_once)
     steps(&app, fake_tap(FAKE_PAGE_NEXT));
     fake.log[0] = '\0';
     held(&app, DX_UI_SELECT, 12);
-    CHECK_STR(fake.log, "deitrix: inv open=bread\n");
+    /* The screen ignores each repeat and logs it as idle. */
+    CHECK_STR(fake.log, OPEN_THEN_IDLE);
     fake.log[0] = '\0';
     held(&app, DX_UI_BACK, 12);
     CHECK_INT(app.tab, TAB_INV);
-    CHECK_STR(fake.log, "deitrix: inv back row=0\n");
+    CHECK_STR(fake.log, BACK_THEN_IDLE);
     CHECK_STR(inv->hint(inv->st), "TURN: move  PUSH: open");
     /* The next fresh press acts again: FOOD to TOOLS. */
     steps(&app, fake_tap(FAKE_PAGE_PREV));

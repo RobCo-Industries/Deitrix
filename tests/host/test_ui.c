@@ -3,7 +3,6 @@
 
 #include "fake_platform.h"
 #include "services/services.h"
-#include "ui/latch.h"
 #include "ui/list.h"
 #include "ui/subtabs.h"
 #include "ui/ui.h"
@@ -391,61 +390,6 @@ TEST(is_back)
             CHECK(!dx_ui_is_back(&ev));
         }
     }
-}
-
-/* ---- The held-key rule ---------------------------------------------------- */
-
-static int swallowed(dx_latch_t *l, int type, int repeat)
-{
-    dx_ui_event_t ev = { type, repeat, 0 };
-
-    return dx_latch_swallow(l, &ev);
-}
-
-static void noted(dx_latch_t *l, int type, int repeat, unsigned result, int tab_changed)
-{
-    dx_ui_event_t ev = { type, repeat, 0 };
-
-    dx_latch_note(l, &ev, result, tab_changed);
-}
-
-TEST(latch_swallows_the_repeats_of_a_level_change)
-{
-    const unsigned level = DX_UI_HANDLED | DX_UI_DIRTY | DX_UI_LEVEL;
-    dx_latch_t l;
-
-    dx_latch_init(&l);
-    /* No level change: repeats go through. */
-    CHECK_INT(swallowed(&l, DX_UI_DOWN, 0), 0);
-    noted(&l, DX_UI_DOWN, 0, DX_UI_HANDLED | DX_UI_DIRTY, 0);
-    CHECK_INT(swallowed(&l, DX_UI_DOWN, 1), 0);
-    /* A press that closes a level: its repeats are dropped. */
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 0), 0);
-    noted(&l, DX_UI_PAGE_PREV, 0, level, 0);
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 1);
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 1);
-    /* Only that key's. */
-    CHECK_INT(swallowed(&l, DX_UI_UP, 1), 0);
-    /* A fresh event of any key ends it. */
-    CHECK_INT(swallowed(&l, DX_UI_DOWN, 0), 0);
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_PREV, 1), 0);
-    /* A tab change latches as well. */
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 0), 0);
-    noted(&l, DX_UI_PAGE_NEXT, 0, DX_UI_IGNORED, 1);
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 1), 1);
-    CHECK_INT(swallowed(&l, DX_UI_SELECT, 0), 0);
-    CHECK_INT(swallowed(&l, DX_UI_PAGE_NEXT, 1), 0);
-}
-
-TEST(latch_ignores_repeats)
-{
-    dx_latch_t l;
-
-    dx_latch_init(&l);
-    /* A repeat that changed the level does not latch: only a press. */
-    noted(&l, DX_UI_SELECT, 1, DX_UI_HANDLED | DX_UI_LEVEL, 0);
-    CHECK_INT(swallowed(&l, DX_UI_SELECT, 1), 0);
-    CHECK_INT(l.on, 0);
 }
 
 TEST(turn_gives_the_direction)
