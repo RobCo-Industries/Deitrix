@@ -22,8 +22,9 @@ from test_light import BLACK, WHITE, check_colour
 from test_radio_tab import key as radio_key
 from test_radio_tab import walk
 from test_stat import settled
-from test_volume import HIDDEN, MASTER, SHOWN, open_volume, turn, wait_after, wait_saves
+from test_volume import HIDDEN, MASTER, SHOWN, open_volume, wait_after, wait_saves
 import controls
+import test_volume
 
 DEITRIX = re.compile(r"^deitrix:", re.M)
 TAB = re.compile(r"^deitrix: tab=", re.M)
@@ -179,7 +180,7 @@ def test_wake_drops_a_volume_bar_that_ran_out(board, kernel_image, card, need_mt
     before "deitrix: power on", and no volume line comes after."""
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
-        _, at = turn(vm, -1)
+        _, at = test_volume.turn(vm, -1)
         wait_after(vm, SHOWN, at, "no shown line")
         end = power_off(vm)
         # The bar still showed when the screen went off.
