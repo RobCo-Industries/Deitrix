@@ -539,3 +539,94 @@ TEST(the_audio_row_and_the_indicator_agree_after_a_knob_step)
     CHECK(shows(want, 0));
     CHECK(!shows("75", 0));
 }
+
+/* ---- Moved or not, against the copy ---------------------------------------- */
+
+/* A wheel event with value `hint` while the kernel's master is `master`,
+ * or cannot be read when `master` is negative. */
+static void note_live(int hint, int master, uint32_t t)
+{
+    fake.ticks = t;
+    if (master >= 0) {
+        fake.sysinfo.abi_version = DX_ABI_1_6;
+        fake.volume = (uint32_t)master;
+    } else {
+        fake.sysinfo.abi_version = DX_ABI_1_5;
+    }
+    dx_volume_note(hint, t);
+    fake.sysinfo.abi_version = DX_ABI_1_6;
+    flags = 0;
+    dx_service_autosave.tick(t, &flags);
+}
+
+TEST(two_queued_events_both_move)
+{
+    boot(60);
+    note_live(65, 70, T0);
+    note_live(70, 70, T0 + 10);
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[0][0], MOVE_HZ);
+    CHECK_INT(fake.tones[1][0], MOVE_HZ);
+    CHECK_INT(dx_content_settings()->volume, 70);
+    run_to(T0 + DX_SAVE_MAX_MS + 1000);
+    CHECK_INT(fake.store_count, 1);
+    CHECK_INT(fake.stored[4], 70);
+    CHECK_INT(saved_volume(), 70);
+}
+
+TEST(an_event_at_the_top_denies)
+{
+    boot(100);
+    note_live(100, 100, T0);
+    CHECK_INT(fake.tone_count, 1);
+    CHECK_INT(fake.tones[0][0], DENY_HZ);
+    run_to(T0 + DX_SAVE_MAX_MS + 1000);
+    CHECK_INT(fake.store_count, 0);
+    CHECK_INT(fake.save_writes, 0);
+}
+
+TEST(a_move_to_the_top_then_a_deny)
+{
+    boot(95);
+    note_live(100, 100, T0);
+    note_live(100, 100, T0 + 10);
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[0][0], MOVE_HZ);
+    CHECK_INT(fake.tones[1][0], DENY_HZ);
+    CHECK_INT(dx_content_settings()->volume, 100);
+}
+
+TEST(a_step_between_events_resets_the_known_level)
+{
+    boot(65);
+    note_live(70, 70, T0);
+    /* A step of the audio page moves the master and the copy. */
+    fake.volume = 80;
+    CHECK(dx_settings_set_volume(dx_content_settings(), 80));
+    note_live(85, 85, T0 + 100);
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[1][0], MOVE_HZ);
+    CHECK_INT(dx_content_settings()->volume, 85);
+}
+
+TEST(a_step_to_the_top_then_an_event_at_the_top_denies)
+{
+    boot(65);
+    note_live(70, 70, T0);
+    fake.volume = 100;
+    CHECK(dx_settings_set_volume(dx_content_settings(), 100));
+    note_live(100, 100, T0 + 100);
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[1][0], DENY_HZ);
+}
+
+TEST(a_failed_read_stores_the_event_value)
+{
+    boot(60);
+    note_live(65, -1, T0);
+    CHECK_INT(dx_content_settings()->volume, 65);
+    note_live(65, -1, T0 + 10);
+    CHECK_INT(fake.tone_count, 2);
+    CHECK_INT(fake.tones[0][0], MOVE_HZ);
+    CHECK_INT(fake.tones[1][0], DENY_HZ);
+}
