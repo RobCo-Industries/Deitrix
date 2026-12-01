@@ -108,7 +108,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 
 ## QEMU tests
 
-`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_data_audio.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/aea67c6f57acf6f228b1fe4d6b93d02de130e97f/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
+`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_data_audio.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
 
 - A QEMU boot has no control expander unless a test adds one, so the mode selector reads absent at start and the start line says `mode=absent`.
 - `booted(..., wait="jump")` boots the card. Deitrix never exits, so the kernel prints `ev=jump` but never `ev=ready`. Each test then waits for `deitrix: ready` on serial.
@@ -406,7 +406,7 @@ One session took 36 to 41 s on `raspi0`, and one goal 43 to 48 s with its render
 
 ## Real hardware
 
-No test runs on a real board. Each hardware run is recorded here by hand: the board, the commits, the exact serial log and what it shows. The runs below used Pip-OS `2d10c2c`. Nothing has run on hardware with the current pin, Pip-OS `aea67c6`, and no board has a holotape slot yet.
+No test runs on a real board. Each hardware run is recorded here by hand: the board, the commits, the exact serial log and what it shows. The runs below used Pip-OS `2d10c2c`. Nothing has run on hardware with the current pin, Pip-OS `7b34d77`, and no board has a holotape slot yet.
 
 ### Hardware checklist
 
