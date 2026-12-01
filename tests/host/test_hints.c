@@ -293,6 +293,7 @@ TEST(every_hint_follows_the_style)
     fake.clock = 3402208025u;
     CHECK(fake_load_tree("content", "") > 0);
     fake_add_holo("QUICK.HTP", DX_HOLO_GAME, "Quick", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Voice", NULL);
     CHECK(walk(1u, 6000));
     CHECK_STR(unknown, "");
     CHECK(radio_on_air());

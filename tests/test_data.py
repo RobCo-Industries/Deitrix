@@ -17,6 +17,7 @@ two in a row match.
 
 import pathlib
 import re
+import struct
 import subprocess
 import time
 
@@ -25,9 +26,10 @@ import pytest
 from test_deitrix import boot_rom, golden, rom_running, tabs, wait_ready, wait_tabs
 from test_model import card_target, mtools, wait_line
 from test_stat import count, key, quiet, settled, wait_count
-from pipos_testing import TIMEOUT, minimal_env, no_exception, screenshot, script
+from pipos_testing import TIMEOUT, minimal_env, no_exception, reseal, screenshot, script
 from conftest import serial_line
 import controls
+import rimg  # RobCo-Core's tools are on sys.path through pipos_testing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TAPES = {"linetest": "LINETEST.HTP", "fault": "FAULT.HTP"}
@@ -399,6 +401,67 @@ def test_data_tapes_failed_save(board, kernel_image, card, tmp_path, need_mtools
         rom_running(vm)
         no_exception(vm)
 
+
+LIST_LINE = serial_line(r"deitrix: tapes list n=(-?\d+)((?: \S+)*)")
+LAUNCH = serial_line(r"deitrix: data launch (\S+)")
+NEWER = "This item needs a newer system."
+
+
+def with_kind(item, kind):
+    """The item with another kind in its header, sealed again."""
+    out = bytearray(item)
+    struct.pack_into("<I", out, 0x48, kind)
+    return reseal(out)
+
+
+def add_items(card, tmp_path, items):
+    """Copies items ({"NAME.HTP": bytes}) to /PIPBOY/HOLO, in that order."""
+    target = card_target(card)
+    try:
+        mtools("mmd", "-i", target, "::PIPBOY/HOLO")
+    except subprocess.CalledProcessError:
+        pass  # make sdimage made the folder already
+    for name, data in items.items():
+        path = tmp_path / name
+        path.write_bytes(data)
+        mtools("mcopy", "-o", "-i", target, str(path), f"::PIPBOY/HOLO/{name}")
+
+
+def test_data_tape_kinds(board, kernel_image, card, tmp_path, need_mtools, tapes):
+    """An item of each kind on the boot card: TAPES names four, hides two
+    and runs the program alone."""
+    add_tapes(card, tapes, ["linetest"])
+    add_items(card, tmp_path, {
+        "VOICE.HTP": rimg.data_item(b"\x80" * 8000, 3, "VOICE", title="Field recording"),
+        "NOTE.HTP": rimg.data_item(b"One line.\n", 4, "NOTE", title="A note"),
+        "ASSETS.HTP": rimg.data_item(b"\x5a" * 64, 2, "ASSETS", title="Level data"),
+        "TAPE.HTP": rimg.data_item(b"version = 1\n", 5, "TAPE", title="Field journal"),
+        "LATER.HTP": with_kind(rimg.data_item(b"\x5a" * 64, 2, "LATER", title="From later"), 9),
+    })
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        assert to_tapes(vm) == ("0", "0", "4", "")
+        n, files = LIST_LINE.findall(vm.serial)[-1]
+        assert (n, files.split()) == \
+            ("4", ["LINETEST.HTP", "VOICE.HTP", "NOTE.HTP", "LATER.HTP"]), vm.serial
+        golden(settled(vm, tmp_path), "data_tapes_kinds")
+        for row in ("1", "2", "3"):
+            assert key(vm, controls.down, TAPES_LINE) == (row, "0", "4", "")
+            assert key(vm, controls.select, TAPES_LINE) == (row, "0", "4", NEWER)
+        quiet(vm, TAPE_RC)
+        assert LAUNCH.findall(vm.serial) == [], vm.serial
+        assert HOLO_START.findall(vm.serial) == [], vm.serial
+        # The program still runs.
+        for row in ("2", "1", "0"):
+            assert key(vm, controls.up, TAPES_LINE) == (row, "0", "4", "")
+        controls.select(vm)
+        wait_line(vm, 'linetest: ready args ""')
+        before = count(vm, TAPES_LINE)
+        controls.select(vm)
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == \
+            ("0", "0", "4", "Tape ended, status 42.")
+        rom_running(vm)
+        no_exception(vm)
 
 def save_constant(name):
     """A DX_SAVE_* constant from src/services/services.h, in ms or a count."""

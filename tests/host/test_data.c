@@ -33,6 +33,7 @@ static void boot(void)
 }
 
 static const char *last_log(void);
+static const char *last_list(void);
 
 static void key_ev(int type, int repeat)
 {
@@ -450,29 +451,69 @@ TEST(tapes_list_kinds_titles_and_icon)
     fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon sample tape", icon);
     fake_add_holo("NOTITLE.HTP", DX_HOLO_UTILITY, "", NULL);
     fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Old records", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", NULL);
+    fake_add_holo("NOTE.HTP", DX_HOLO_TEXT, "A note", NULL);
+    fake_add_holo("TAPE.HTP", DX_HOLO_LABEL, "Field journal", NULL);
     fake_add_holo("ODD.HTP", 7,
                   "A title as long as the kernel allows: sixty-three characters!!", NULL);
     boot_tapes();
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=4 | ");
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=5 | ");
     CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     draw_body();
     CHECK(body_inside());
     t = fake_find_text("Beacon sample tape");
     CHECK(t != NULL && t->bg == fake.theme.fg && t->y == 42 + 6);
     CHECK(fake_find_text("NOTITLE.HTP") != NULL);
-    CHECK(fake_find_text("Old records") != NULL);
+    CHECK(fake_find_text("Field recording") != NULL);
+    CHECK(fake_find_text("A note") != NULL);
+    /* Program data and the label of a tape have no row. */
+    CHECK(fake_find_text("Old records") == NULL);
+    CHECK(fake_find_text("Field journal") == NULL);
     CHECK(fake_find_text("GAME") != NULL);
     CHECK(fake_find_text("UTIL") != NULL);
-    CHECK(fake_find_text("DATA") != NULL || strstr(fake.draws, "\"DATA\"") != NULL);
+    CHECK(fake_find_text("AUDIO") != NULL);
+    CHECK(fake_find_text("TEXT") != NULL);
     CHECK(fake_find_text("?") != NULL);
+    CHECK(fake_find_text("DATA") == NULL && strstr(fake.draws, "\"DATA\"") == NULL);
     /* The kind sits left of the icon column. */
     CHECK_INT(fake_find_text("UTIL")->x + 4 * 8, 320 - 40 - 4);
+    t = fake_find_text("AUDIO");
+    CHECK(t != NULL && t->x + 5 * 8 == 320 - 40 - 4);
     /* The icon of the selected tape at the top right. */
     CHECK(strstr(fake.draws, "blit1 284 48 32 32 stride 4 fg none") != NULL);
     key(DX_UI_DOWN);
     draw_body();
     CHECK(strstr(fake.draws, "blit1") == NULL);
     CHECK(body_inside());
+}
+
+/* Items of the hidden kinds leave no row and no gap. */
+TEST(tapes_hidden_kinds_leave_no_row)
+{
+    fake_reset();
+    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Old records", NULL);
+    fake_add_holo("TAPE.HTP", DX_HOLO_LABEL, "Field journal", NULL);
+    boot_tapes();
+    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=0 | ");
+    CHECK_STR(hint(), "WHEEL: page");
+    draw_body();
+    CHECK(fake_find_text("No holotapes on the card.") != NULL);
+    CHECK(body_inside());
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    /* A hidden item between two programs. */
+    fake.holo_count = 0;
+    fake_add_holo("A.HTP", DX_HOLO_GAME, "A", NULL);
+    fake_add_holo("D.HTP", DX_HOLO_DATA, "D", NULL);
+    fake_add_holo("B.HTP", DX_HOLO_GAME, "B", NULL);
+    key(DX_UI_PAGE_PREV);
+    key(DX_UI_PAGE_NEXT);
+    CHECK_STR(last_list(), "deitrix: tapes list n=2 A.HTP B.HTP");
+    key(DX_UI_DOWN);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=2 | ");
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_STR(fake.launch_file, "B.HTP");
 }
 
 TEST(tapes_launch_order_and_results)
@@ -730,26 +771,53 @@ TEST(tapes_list_changes_after_a_launch)
     CHECK(body_inside());
 }
 
-TEST(tapes_data_tape_is_refused)
+/* A push on an item that is no program starts nothing. */
+TEST(tapes_only_a_program_is_launched)
 {
+    static const char *const newer = "This item needs a newer system.";
+    char want[128];
+    int row;
+
     fake_reset();
-    fake_add_holo("RECORDS.HTP", DX_HOLO_DATA, "Records", NULL);
+    fake_add_holo("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", NULL);
+    fake_add_holo("NOTE.HTP", DX_HOLO_TEXT, "A note", NULL);
+    fake_add_holo("ODD.HTP", 7, "Odd", NULL);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
     boot_tapes();
     CHECK_INT(dx_radio_play(0, fake.ticks), 0);
-    key(DX_UI_SELECT);
-    CHECK_INT(fake.launch_count, 0);
-    CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Data tapes cannot be started.");
-    /* A tape listed as a game that the kernel refuses as a data tape
-     * would show the same: only the kind decides. */
-    fake.holos[0].kind = DX_HOLO_GAME;
-    key(DX_UI_PAGE_PREV);
-    key(DX_UI_PAGE_NEXT);
-    fake.launch_rc = DX_ENOEXEC;
+    CHECK(dx_items_toggle_marked(dx_content_items(), 0));
+    for (row = 0; row < 3; row++) {
+        int writes = fake.save_writes;
+
+        if (row > 0) {
+            key(DX_UI_DOWN);
+        }
+        CHECK_STR(hint(), "TURN: move");
+        key(DX_UI_SELECT);
+        CHECK_INT(fake.launch_count, 0);
+        CHECK_INT(dx_radio_state(), DX_RADIO_TUNE);
+        CHECK_INT(fake.save_writes, writes);
+        CHECK(dx_autosave_pending());
+        tfmt(want, sizeof(want), "deitrix: data tapes sel=%d top=0 count=4 | %s", row, newer);
+        CHECK_STR(last_log(), want);
+        draw_body();
+        CHECK(fake_find_text(newer) != NULL);
+        CHECK(body_inside());
+        /* A further detent of the push does nothing. */
+        key_ev(DX_UI_SELECT, 1);
+        CHECK_INT(fake.launch_count, 0);
+        CHECK_STR(last_log(), want);
+    }
+    key(DX_UI_DOWN);
+    CHECK_STR(hint(), "TURN: move  PUSH: run tape");
     key(DX_UI_SELECT);
     CHECK_INT(fake.launch_count, 1);
-    CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=1 | Not a holotape.");
-    dx_radio_stop();
+    CHECK_STR(fake.launch_file, "BEACON.HTP");
+    /* A program that fails Pip-OS's checks. */
+    fake.launch_rc = DX_ENOEXEC;
+    key(DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 2);
+    CHECK_STR(last_log(), "deitrix: data tapes sel=3 top=0 count=4 | Not a holotape.");
 }
 
 TEST(tapes_scroll_32)
@@ -922,6 +990,25 @@ TEST(slot_tape_shadows_a_boot_tape_of_the_same_name)
     draw_body();
     CHECK(fake_find_text("Boot alpha") != NULL);
     CHECK(fake_find_text("SLOT UTIL") == NULL);
+}
+
+TEST(slot_items_show_slot_before_the_kind)
+{
+    fake_reset();
+    boot_slot(DX_ABI_1_4, DX_HW_TAPE);
+    fake.holo_count = 0;
+    fake_add_slot_holo("V.HTP", DX_HOLO_AUDIO, "Voice");
+    fake_add_slot_holo("T.HTP", DX_HOLO_TEXT, "Text");
+    fake_add_slot_holo("X.HTP", 9, "Later");
+    fake_add_slot_holo("D.HTP", DX_HOLO_DATA, "Data");
+    fake_add_slot_holo("L.HTP", DX_HOLO_LABEL, "Label");
+    slot_change(DX_HOLO_EV_INSERTED);
+    CHECK_STR(last_list(), "deitrix: tapes list n=3 V.HTP* T.HTP* X.HTP*");
+    draw_body();
+    CHECK(fake_find_text("SLOT AUDIO") != NULL);
+    CHECK(fake_find_text("SLOT TEXT") != NULL);
+    CHECK(fake_find_text("SLOT ?") != NULL);
+    CHECK(body_inside());
 }
 
 /* A tape is its file name and its source: a slot tape that shadows the

@@ -1,6 +1,8 @@
 /*
- * The DATA tab's TAPES sub-tab: the holotapes Pip-OS lists, the
- * selected one's icon, and a launcher. Before a launch the autosave
+ * The DATA tab's TAPES sub-tab: the items of the tapes Pip-OS lists,
+ * less the two kinds the list hides, the selected one's icon, and a
+ * launcher for programs. A push on an item that is no program starts
+ * nothing and says so. Before a launch the autosave
  * writes what waits, so a tape that crashes the device loses nothing,
  * then the radio stops. A failed write asks for a second press. After
  * a launch, one result line shows under the list until the selection
@@ -27,8 +29,9 @@
 
 /* What each field belongs to:
  * - the screen: ready.
- * - the list: holos, with each tape's title, kind and icon, read again at
- *   each listing so none outlives its tape; listed; list.count; gen.
+ * - the list: holos, the rows: the items the list shows, with each one's
+ *   title, kind and icon, read again at each listing so none outlives its
+ *   item; listed, the count of rows; list.count; gen.
  * - the user's input: list.sel and list.top, kept on the same file.
  * - the selected tape: result, status and armed. forget_tape() clears
  *   them when the selected tape's identity changes, the selection moves
@@ -55,11 +58,44 @@ static const char *kind_mark(int kind, int slot)
         return slot ? "SLOT GAME" : "GAME";
     case DX_HOLO_UTILITY:
         return slot ? "SLOT UTIL" : "UTIL";
-    case DX_HOLO_DATA:
-        return slot ? "SLOT DATA" : "DATA";
+    case DX_HOLO_AUDIO:
+        return slot ? "SLOT AUDIO" : "AUDIO";
+    case DX_HOLO_TEXT:
+        return slot ? "SLOT TEXT" : "TEXT";
     default:
         return slot ? "SLOT ?" : "?";
     }
+}
+
+/* 1 for a kind the list shows. Program data and the label of a tape
+ * serve another item or the tape, so the list hides them. A kind this
+ * ROM does not know shows. */
+static int shown(int kind)
+{
+    return kind != DX_HOLO_DATA && kind != DX_HOLO_LABEL;
+}
+
+/* 1 for a kind Pip-OS runs. */
+static int program(int kind)
+{
+    return kind == DX_HOLO_GAME || kind == DX_HOLO_UTILITY;
+}
+
+/* Drops the entries the list hides and closes the gaps. Returns the
+ * count left. */
+static int32_t hide(dx_holo_t *h, int32_t n)
+{
+    int32_t i, kept = 0;
+
+    for (i = 0; i < n; i++) {
+        if (shown(h[i].kind)) {
+            if (kept != i) {
+                dx_mem_copy(&h[kept], &h[i], sizeof(h[i]));
+            }
+            kept++;
+        }
+    }
+    return kept;
 }
 
 static const char *label(const dx_holo_t *h)
@@ -140,6 +176,9 @@ static void read_list(void)
     }
     sel = tapes.list.sel;
     tapes.listed = dx_plat_holo_list(tapes.holos, DX_HOLO_MAX);
+    if (tapes.listed > 0) {
+        tapes.listed = hide(tapes.holos, tapes.listed);
+    }
     tapes.list.count = tapes.listed > 0 ? tapes.listed : 0;
     for (i = 0; i < tapes.list.count && !found; i++) {
         if (dx_str_eq(tapes.holos[i].file, keep)) {
@@ -191,7 +230,7 @@ static void log_rc(const char *what, const char *file, int32_t rc)
     dx_plat_log(line);
 }
 
-static const char *result_text(int32_t rc, int kind)
+static const char *result_text(int32_t rc)
 {
     dx_sb_t sb;
 
@@ -206,8 +245,7 @@ static const char *result_text(int32_t rc, int kind)
     case DX_EFAULT:
         return "Tape was stopped by the system.";
     case DX_ENOEXEC:
-        /* Pip-OS refuses a data tape this way: say why. */
-        return kind == DX_HOLO_DATA ? "Data tapes cannot be started." : "Not a holotape.";
+        return "Not a holotape.";
     case DX_EIO:
         return "Card error.";
     case DX_ENOENT:
@@ -225,12 +263,12 @@ static unsigned launch(void)
 {
     const dx_holo_t *h = &tapes.holos[tapes.list.sel];
     char file[DX_NAME83_SIZE];
-    int kind = h->kind;
     unsigned sounded = 0;
     int32_t rc;
 
-    if (kind == DX_HOLO_DATA) {
-        tapes.result = result_text(DX_ENOEXEC, kind);
+    /* Only a program runs. This ROM has no player for another kind. */
+    if (!program(h->kind)) {
+        tapes.result = "This item needs a newer system.";
         return DX_UI_HANDLED | DX_UI_DIRTY;
     }
     dx_str_cut(file, sizeof(file), h->file, dx_str_len(h->file));
@@ -275,7 +313,7 @@ static unsigned launch(void)
     /* The line tells how this press ended, so it shows even when the
      * tape left, as "Tape pulled while running.": it goes with the next
      * change of the selected tape. */
-    tapes.result = result_text(rc, kind);
+    tapes.result = result_text(rc);
     /* The back buffer holds what the tape drew: the frame redraws all. */
     dx_data_log_reset();
     /* The mode selector may have moved while the tape ran. */
@@ -345,5 +383,9 @@ void dx_data_tapes_draw(const dx_ctx_t *ctx, dx_rect_t r)
 const char *dx_data_tapes_hint(void)
 {
     sync();
-    return tapes.list.count > 0 ? "TURN: move  PUSH: run tape" : DX_HINT_PAGE;
+    if (tapes.list.count == 0) {
+        return DX_HINT_PAGE;
+    }
+    return program(tapes.holos[tapes.list.sel].kind) ? "TURN: move  PUSH: run tape"
+                                                     : "TURN: move";
 }

@@ -345,6 +345,8 @@ _Static_assert(DX_EFAULT == -PIP_EFAULT && DX_EINVAL == -PIP_EINVAL &&
 _Static_assert(DX_ENOSPC == -PIP_ENOSPC && DX_ENOSYS == -PIP_ENOSYS, "errors");
 _Static_assert(DX_HOLO_GAME == PIP_HOLO_GAME && DX_HOLO_UTILITY == PIP_HOLO_UTILITY &&
                    DX_HOLO_DATA == PIP_HOLO_DATA, "holotape kinds");
+_Static_assert(DX_HOLO_AUDIO == PIP_HOLO_AUDIO && DX_HOLO_TEXT == PIP_HOLO_TEXT &&
+                   DX_HOLO_LABEL == PIP_HOLO_LABEL, "item kinds");
 _Static_assert(DX_HOLO_MAX == PIP_HOLO_ENUM_MAX, "holotape count");
 _Static_assert(DX_HOLO_ICON_SIZE == sizeof(((pip_holo_info_t *)0)->icon), "icon size");
 _Static_assert(DX_HOLO_TITLE_MAX + 1 == sizeof(((pip_holo_info_t *)0)->title), "title size");

@@ -260,9 +260,13 @@ int dx_plat_sysinfo(dx_sysinfo_t *out);
  */
 int32_t dx_plat_set_time(uint32_t unix_seconds);
 
-/* ---- Holotapes: the .HTP files in /PIPBOY/HOLO --------------------------- */
+/* ---- Items of a tape: the .HTP files in /PIPBOY/HOLO --------------------- */
 
-enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2 };
+/* The kind of an item, as PIP_HOLO_* in Pip-OS's ABI. A game and a
+ * utility are programs. A value above DX_HOLO_LABEL is a kind this ROM
+ * does not know. */
+enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2, DX_HOLO_AUDIO = 3,
+       DX_HOLO_TEXT = 4, DX_HOLO_LABEL = 5 };
 
 #define DX_HOLO_MAX       32
 #define DX_HOLO_TITLE_MAX 63
@@ -270,23 +274,23 @@ enum { DX_HOLO_GAME = 0, DX_HOLO_UTILITY = 1, DX_HOLO_DATA = 2 };
 
 typedef struct dx_holo {
     char file[DX_NAME83_SIZE];          /* the name holo_launch takes */
-    uint8_t kind;                       /* DX_HOLO_*, or another subtype */
+    uint8_t kind;                       /* the item's kind: DX_HOLO_*, or another */
     uint8_t has_icon;                   /* 1 when the icon has a set bit */
     uint8_t slot;                       /* 1 when it sits on the slot card */
-    char title[DX_HOLO_TITLE_MAX + 1];  /* empty when the tape has none */
+    char title[DX_HOLO_TITLE_MAX + 1];  /* empty when the item has none */
     uint8_t icon[DX_HOLO_ICON_SIZE];
 } dx_holo_t;
 
-/* Lists the holotapes into out, at most max (1 to DX_HOLO_MAX): the
- * slot card's first, then the boot card's that no slot tape shadows.
- * Returns the count, or a negative error. */
+/* Lists the items into out, at most max (1 to DX_HOLO_MAX), of every
+ * kind: the slot card's first, then the boot card's that no slot item
+ * shadows. Returns the count, or a negative error. */
 int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max);
 
 /*
  * Runs the holotape `file` with the argument string args. Returns its
  * exit status, 0 to 255, or a negative error: DX_EFAULT when it
- * faulted or was killed, DX_ENOEXEC when it failed validation, DX_EIO
- * on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
+ * faulted or was killed, DX_ENOEXEC when it failed validation or is an
+ * item that is no program, DX_EIO on a read error, DX_ENOENT when it is not there, DX_ENODEV when its
  * slot card was pulled while it ran, and DX_ECANCELED when the mode
  * selector ended it. The ROM's drawing state comes back, but the back buffer holds what the tape drew.
  */
