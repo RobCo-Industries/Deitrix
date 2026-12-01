@@ -108,7 +108,7 @@ When a draw list changes on purpose, run the test, read the "got" side of the fa
 
 ## QEMU tests
 
-`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_data_audio.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/96a5327510442fea8e357c8ab0d0867b1c2cae93/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
+`tests/test_deitrix.py`, `tests/test_model.py`, `tests/test_stat.py`, `tests/test_inv.py`, `tests/test_data.py`, `tests/test_map.py`, `tests/test_radio_tab.py` `tests/test_culvert.py`, `tests/test_weep.py`, `tests/test_sfx.py`, `tests/test_sfx_tape_tuner.py`, `tests/test_sfx_hum.py`, `tests/test_sound_kinds.py`, `tests/test_data_audio.py` and `tests/test_chain.py` boot the card from `make sdimage` with the Pip-OS kernel. `tests/test_slot.py` boots the same card on Pip-OS's slot test kernel, see [The holotape slot](#the-holotape-slot). `tests/test_gallery.py` boots the gallery's card from `make gallery`. They use Pip-OS's `pipos_testing` package, from `external/pip-os/sdk/testing/`, as its [Testing a ROM project](https://github.com/RobCo-Industries/Pip-OS/blob/aea67c6f57acf6f228b1fe4d6b93d02de130e97f/docs/TESTING.md#testing-a-rom-project) shows. `tests/conftest.py` puts that folder on `sys.path` and loads `pipos_testing.plugin`, which brings RobCo-Core's harness. The tests use its helpers:
 
 - A QEMU boot has no control expander unless a test adds one, so the mode selector reads absent at start and the start line says `mode=absent`.
 - `booted(..., wait="jump")` boots the card. Deitrix never exits, so the kernel prints `ev=jump` but never `ev=ready`. Each test then waits for `deitrix: ready` on serial.
@@ -333,7 +333,7 @@ The audio trace may show no `op=stop` when a tune gives way to a PCM station. Th
 
 QEMU has no sound. `make boot-sound` boots the card of `make sdimage` on `raspi0`, or on `BOARD`, with Deitrix as the ROM. `tests/test_boot_sound_log.py` writes a `PIPOS.CFG` with `char_delay_ms = 20`, `line_delay_ms = 200`, volume 80, the beep and `system_sound = yes`. It waits for the weep, then 3 s, then until no audio record has come for 1 s. It saves the serial log in `build/boot_sound/serial.log` and fails when the rest ramp, the soft beep, a disk click, a scroll blip or the weep is missing. The suite never collects it: it runs only with `--boot-sound-log`.
 
-The target then dumps the kernel's sound buffers with Pip-OS's `tools/sound_table.py --dump` into `build/boot_sound/pcm/`, the weep with `tools/mkweep.py --dump` into `build/boot_sound/weep/`, and renders the log with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/7df15b2058ec19673319b2dd9fcf83c879fee31d/tools/audio_preview.py) into `build/boot_sound.wav`. It removes the old log first and stops when the boot did not run. The file holds the whole boot: the ramp, the beep, the clicks, the note, the scroll, the weep and the clicks Deitrix's card reads owe under the ROM.
+The target then dumps the kernel's sound buffers with Pip-OS's `tools/sound_table.py --dump` into `build/boot_sound/pcm/`, the weep with `tools/mkweep.py --dump` into `build/boot_sound/weep/`, and renders the log with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/cfe925ff13f79bfd5718be1d034ddaa72cc3ca3a/tools/audio_preview.py) into `build/boot_sound.wav`. It removes the old log first and stops when the boot did not run. The file holds the whole boot: the ramp, the beep, the clicks, the note, the scroll, the weep and the clicks Deitrix's card reads owe under the ROM.
 
 ## The session sound preview
 
@@ -399,13 +399,13 @@ It checks the trace from the first step to the station's stop: all 40 steps came
 
 `levels-preview-dumps` runs once per make run. It removes and writes four folders under `build/levels_preview/work/`: the kernel's buffers, the weep, Deitrix's tables and the radio tracks of `build/pcm/` cut by `tools/mkpcm.py --chunks` into the 8000-byte buffers Deitrix hands the kernel. The tool finds each buffer of a recording by its CRC.
 
-Each goal removes its old log, warnings and WAV first. It saves the log in `build/levels_preview/work/<name>.log` and renders it with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/7df15b2058ec19673319b2dd9fcf83c879fee31d/tools/audio_preview.py) into `build/levels_preview/levels-<name>.wav`. It fails when a check of the session fails, when the log is missing, when the tool prints a warning and when the file is silent. A missing chunk is a warning, so it fails the goal.
+Each goal removes its old log, warnings and WAV first. It saves the log in `build/levels_preview/work/<name>.log` and renders it with RobCo-Core's [`tools/audio_preview.py`](https://github.com/RobCo-Industries/RobCo-Core/blob/cfe925ff13f79bfd5718be1d034ddaa72cc3ca3a/tools/audio_preview.py) into `build/levels_preview/levels-<name>.wav`. It fails when a check of the session fails, when the log is missing, when the tool prints a warning and when the file is silent. A missing chunk is a warning, so it fails the goal.
 
 One session took 36 to 41 s on `raspi0`, and one goal 43 to 48 s with its render. All seven take about 6 minutes. Nothing commits the files, and the suite never collects the session: it runs only with `--levels-preview-log` and `--levels-preview`. No other goal runs these.
 
 ## Real hardware
 
-No test runs on a real board. Each hardware run is recorded here by hand: the board, the commits, the exact serial log and what it shows. The runs below used Pip-OS `2d10c2c`. Nothing has run on hardware with the current pin, Pip-OS `96a5327`, and no board has a holotape slot yet.
+No test runs on a real board. Each hardware run is recorded here by hand: the board, the commits, the exact serial log and what it shows. The runs below used Pip-OS `2d10c2c`. Nothing has run on hardware with the current pin, Pip-OS `aea67c6`, and no board has a holotape slot yet.
 
 ### Hardware checklist
 
