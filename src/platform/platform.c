@@ -28,6 +28,7 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
                    DX_HOLO_EV_REMOVED == PIP_HOLO_EV_REMOVED && DX_HOLO_EV_BAD == PIP_HOLO_EV_BAD,
                "slot bits");
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
+_Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 /* A held power button halts Pip-OS with no event first. A change made
  * just before the press must reach the card before that. */

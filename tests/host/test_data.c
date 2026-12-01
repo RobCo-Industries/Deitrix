@@ -488,7 +488,7 @@ TEST(tapes_launch_order_and_results)
         { DX_EIO, "Card error." },
         { DX_ENOENT, "Tape not found." },
         { DX_EPERM, "The tape could not start." },
-        { -43, "The tape could not start." }, /* -PIP_ECANCELED */
+        { DX_ECANCELED, "Tape ended by the mode selector." },
     };
     char want[128];
     size_t i;
@@ -547,6 +547,7 @@ TEST(tapes_launch_order_and_results)
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | ");
     /* And when the sub-tab is left. */
+    fake.launch_rc = DX_EPERM;
     key(DX_UI_SELECT);
     CHECK_STR(last_log(), "deitrix: data tapes sel=0 top=0 count=2 | The tape could not start.");
     key(DX_UI_PAGE_NEXT);
@@ -1087,8 +1088,8 @@ TEST(tape_return_reads_the_mode_once)
 
 TEST(tape_return_follows_the_selector)
 {
-    /* -43 is -PIP_ECANCELED: the mode selector ended the tape. */
-    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV, -43 };
+    /* DX_ECANCELED: the mode selector ended the tape. */
+    static const int32_t rcs[] = { 0, 42, DX_EFAULT, DX_ENODEV, DX_ECANCELED };
     size_t i;
 
     for (i = 0; i < sizeof(rcs) / sizeof(rcs[0]); i++) {

@@ -506,3 +506,53 @@ def test_no_unsaved_mark_on_a_healthy_card(board, kernel_image, card, tmp_path, 
         assert count(vm, MARK_ON) == 0, vm.serial
         assert mark_pixels(vm, tmp_path) == 0
         no_exception(vm)
+
+
+MODE_LINE = serial_line(r"@RC stage=pipos ev=control what=mode value=(\d+)")
+KILL_LINE = serial_line(r"@RC stage=pipos ev=holo_kill reason=mode .*")
+
+
+def test_tape_ended_by_the_selector_says_so(board, kernel_image, card, need_mtools, tapes):
+    """LINETEST reads no mode event. The selector moves and comes back to
+    DATA while it runs: Pip-OS ends it, and TAPES names the cause."""
+    add_tapes(card, tapes, ["linetest"])
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        assert to_tapes(vm) == ("0", "0", "1", "")
+        controls.select(vm)
+        wait_line(vm, 'linetest: ready args ""')
+        modes = count(vm, MODE_LINE)
+        controls.raw_mode(vm, 0)
+        controls.raw_mode(vm, 2)
+        assert wait_count(vm, MODE_LINE, modes + 2)[-2:] == ["0", "2"], vm.serial
+        # The tape waits for an event, so a turn wakes it after the
+        # second. The kill can come between two turns, so every look
+        # compares with the count from before the first turn.
+        kills = count(vm, KILL_LINE)
+        killed = False
+        for _ in range(40):
+            if count(vm, KILL_LINE) > kills:
+                killed = True
+                break
+            controls.down(vm)
+            deadline = time.monotonic() + 1.5
+            while count(vm, KILL_LINE) == kills and time.monotonic() < deadline:
+                time.sleep(0.02)
+        killed = killed or count(vm, KILL_LINE) > kills
+        assert killed, vm.serial
+        assert count(vm, KILL_LINE) == kills + 1, vm.serial
+        mark = vm.serial.index("ev=holo_kill reason=mode")
+        wait_line(vm, "deitrix: data tape rc=-43")
+        ended = vm.serial.index("deitrix: data tape rc=-43")
+        lines_after = TAPES_LINE.findall(vm.serial[ended:])
+        deadline = time.monotonic() + TIMEOUT
+        while not lines_after:
+            assert time.monotonic() < deadline, vm.serial[mark:]
+            time.sleep(0.05)
+            lines_after = TAPES_LINE.findall(vm.serial[ended:])
+        assert lines_after[-1][3] == "Tape ended by the mode selector.", vm.serial[mark:]
+        script(vm, "state")
+        time.sleep(0.3)
+        assert "deitrix: tab=" not in vm.serial[ended:], vm.serial[mark:]
+        rom_running(vm)
+        no_exception(vm)

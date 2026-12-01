@@ -214,6 +214,8 @@ static const char *result_text(int32_t rc, int kind)
         return "Tape not found.";
     case DX_ENODEV:
         return "Tape pulled while running.";
+    case DX_ECANCELED:
+        return "Tape ended by the mode selector.";
     default:
         return "The tape could not start.";
     }
