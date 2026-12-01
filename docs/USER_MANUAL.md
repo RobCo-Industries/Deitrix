@@ -356,7 +356,8 @@ Each change shows a notice in the footer for 3 seconds, on any tab. The keys kee
 
 | Notice | Meaning |
 |---|---|
-| `Tape slot: card loaded.` | A card went in and its tapes are listed |
+| `Tape loaded. 3 items.` | A card went in and its items are listed. The count leaves out the items that have no row. |
+| `Tape loaded. No items.` | A card went in with nothing TAPES lists |
 | `Tape slot: card removed.` | The card came out |
 | `Tape slot: card unreadable.` | The card cannot be used. Its tapes are not listed until you pull it. |
 

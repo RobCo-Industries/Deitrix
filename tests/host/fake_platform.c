@@ -974,6 +974,25 @@ uint8_t *fake_add_item(const char *file, int kind, const char *title, int slot, 
     return b;
 }
 
+void fake_item_seal(uint8_t *item)
+{
+    uint32_t size = (uint32_t)item[0x34] | (uint32_t)item[0x35] << 8 |
+                    (uint32_t)item[0x36] << 16 | (uint32_t)item[0x37] << 24;
+
+    put32(item + 0x3C, 0);
+    put32(item + 0x3C, crc32(item, size));
+}
+
+uint8_t *fake_add_label(const char *title, const char *ini)
+{
+    uint32_t n = (uint32_t)strlen(ini);
+    uint8_t *b = fake_add_item("TAPE.HTP", DX_HOLO_LABEL, title, 1, 0, 0, n);
+
+    memcpy(b + 0x140, ini, n);
+    fake_item_seal(b);
+    return b;
+}
+
 int32_t dx_plat_holo_open(const char *file)
 {
     char path[FAKE_PATH_MAX];

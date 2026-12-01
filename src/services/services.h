@@ -12,6 +12,7 @@
 #include "model/items.h"
 #include "model/radio.h"
 #include "model/saves.h"
+#include "model/tape.h"
 #include "services/sfx_table.h"
 #include "ui/notice.h"
 
@@ -407,8 +408,11 @@ void dx_hum_resume(uint32_t now_ms);
 
 /* ---- Tape slot ---------------------------------------------------------- */
 
-/* The footer notices of the slot changes. */
-#define DX_TAPES_IN  "Tape slot: card loaded."
+/* The footer notices of the slot changes. DX_TAPES_IN is a tape that
+ * went in with no item this ROM lists, or with a listing that failed.
+ * With items the notice reads "Tape loaded. 1 item." or
+ * "Tape loaded. <n> items.". */
+#define DX_TAPES_IN  "Tape loaded. No items."
 #define DX_TAPES_OUT "Tape slot: card removed."
 #define DX_TAPES_BAD "Tape slot: card unreadable."
 
@@ -435,5 +439,14 @@ void dx_tapes_hide(void);
 
 /* Back to the state before init, for the host tests. */
 void dx_tapes_reset(void);
+
+/* The title of the label of the tape in the slot, or NULL: no tape, no
+ * label, or a label with no title. */
+const char *dx_tapes_heading(void);
+/* The label of the tape in the slot when the ROM read it and it holds
+ * version = 1, else NULL. */
+const dx_tape_label_t *dx_tapes_label(void);
+/* Counts the tapes that went in. TAPES moves its selection when it moved. */
+uint32_t dx_tapes_inserts(void);
 
 #endif

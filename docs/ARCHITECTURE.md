@@ -468,8 +468,16 @@ With the slot on, each `tick` calls `holo_eject_event`, as the ABI's ROM loop as
 | Bit | Notice |
 |---|---|
 | `REMOVED` | "Tape slot: card removed." |
-| `INSERTED` | "Tape slot: card loaded." |
+| `INSERTED` | "Tape loaded. 1 item." or "Tape loaded. <n> items.", with the count of the visible items of the tape. "Tape loaded. No items." for a tape with none, or when the listing failed. |
 | `BAD` | "Tape slot: card unreadable." |
+
+When a tape goes in, the service reads it once. It lists the items with `holo_enumerate` and counts the visible items of the tape: every kind but program data and the label. It looks for the label: the row `TAPE.HTP` of kind 5 on the tape. A label on the boot card is no label, and the service opens the file only when the listing holds it on the tape, so `holo_open`, which looks on the tape first, opens that file. The service reads the first `0x140` bytes and checks the data block: kind 5, format 0, and a payload of 1 to 2048 bytes inside the file. A file of at most 2368 bytes is read whole and its CRC checked. A larger file is read through its data block with no CRC check. The payload then parses as INI text, with `version = 1` before any section. The file is closed on every path. The title of the label is the heading of the tape. A label that cannot be read, fails a check, does not parse or has another `version` keeps its title and nothing else. A pull or a bad card forgets the tape. `src/model/tape.c` holds the rules, and the service logs:
+
+```text
+deitrix: tape in items=<n> label=<none|ok|title> start=<FILE|->
+```
+
+`title` means the label gives its title and its keys are not used. `start` names the item the rules give, or `-` for none. The service starts nothing.
 
 Several bits in one mask lose their order, so a removal queues first, then what the slot holds now. `src/ui/notice.c` holds the queue: up to 4 notices, each shown for 3 s, `DX_NOTICE_MS`. A full queue drops the oldest notice that waits. The same text twice in a row queues once. The service wakes when the notice shown ends and asks for a redraw then. Each change of the notice logs `deitrix: notice <text>`, or `-` when none shows.
 

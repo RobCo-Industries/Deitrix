@@ -950,7 +950,7 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     CHECK_STR(last_log(), "deitrix: data tapes sel=2 top=0 count=3 | ");
     CHECK_INT(app.tab, DATA_TAB);
     /* The notice takes the footer, in fg; the hint is gone meanwhile. */
-    t = fake_find_text(DX_TAPES_IN);
+    t = fake_find_text("Tape loaded. 1 item.");
     CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 220);
     CHECK(fake_find_text("TURN: move  PUSH: run tape") == NULL);
     draw_body();
@@ -960,12 +960,12 @@ TEST(slot_insert_and_pull_while_tapes_shows)
     /* It does not take a key: UP moves the selection to A. */
     key(DX_UI_UP);
     CHECK_STR(last_log(), "deitrix: data tapes sel=1 top=0 count=3 | ");
-    CHECK(fake_find_text(DX_TAPES_IN) != NULL);
+    CHECK(fake_find_text("Tape loaded. 1 item.") != NULL);
     /* It goes after DX_NOTICE_MS and the hint comes back. */
     fake.ticks += DX_NOTICE_MS;
     fake_clear_draws();
     dx_app_step(&app);
-    CHECK(fake_find_text(DX_TAPES_IN) == NULL);
+    CHECK(fake_find_text("Tape loaded. 1 item.") == NULL);
     CHECK(fake_find_text("TURN: move  PUSH: run tape") != NULL);
     /* S selected, then pulled: the row stays, now on A. */
     key(DX_UI_UP);

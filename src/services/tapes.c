@@ -5,6 +5,10 @@
  * ticks it after every event, a PIP_EV_TAPE included, and TAPES asks
  * after each launch. Each change counts a generation the TAPES list
  * watches, and queues a notice for the footer.
+ *
+ * It also holds the tape in the slot, read when it went in: the count
+ * of its visible items, the title of its label for the heading, and the
+ * label itself when it reads and holds version = 1.
  */
 #include "services/services.h"
 
@@ -12,9 +16,24 @@
 #include "model/util.h"
 #include "platform/platform.h"
 
+#define LABEL_FILE_MAX (DX_TAPE_HEAD + DX_TAPE_LABEL_MAX) /* the largest label a tool of today builds */
+
 static int slot;           /* the kernel reports a slot */
 static uint32_t gen;       /* changes seen */
 static dx_notice_q_t notices;
+
+/* The tape in the slot, read when it went in. */
+static struct {
+    int in;                              /* a tape is in and its listing was read */
+    int items;                           /* its visible items */
+    char heading[DX_HOLO_TITLE_MAX + 1]; /* the label's title, "" for none */
+    int label_ok;                        /* `label` holds a label with version = 1 */
+    dx_tape_label_t label;
+} tape;
+static uint32_t inserts;
+static dx_holo_t rows[DX_HOLO_MAX];      /* the listing at the last insert */
+static uint8_t file_buf[LABEL_FILE_MAX];
+static char loaded[32];                  /* "Tape loaded. <n> items." */
 
 int dx_tapes_slot(void)
 {
@@ -55,6 +74,122 @@ static void log_notice(const char *text)
     dx_plat_log(line);
 }
 
+/* Reads until n bytes came, the file ended or a call failed. Returns
+ * the bytes read. */
+static uint32_t read_all(int32_t fd, uint8_t *buf, uint32_t n)
+{
+    uint32_t got = 0;
+
+    while (got < n) {
+        int32_t r = dx_plat_file_read(fd, buf + got, n - got);
+
+        if (r <= 0) {
+            break;
+        }
+        got += (uint32_t)r;
+    }
+    return got;
+}
+
+/* Opens the label of the tape, checks it and parses it into tape.label.
+ * A file of at most LABEL_FILE_MAX bytes is read whole and its CRC
+ * checked. A larger one is read through its data block alone. 1 only
+ * when the payload parses and holds version = 1. */
+static int read_label(void)
+{
+    uint32_t offset, size, file_size;
+    int ok = 0;
+    int32_t fd = dx_plat_holo_open(DX_TAPE_LABEL_FILE);
+
+    if (fd < 0) {
+        return 0;
+    }
+    if (read_all(fd, file_buf, DX_TAPE_HEAD) == DX_TAPE_HEAD &&
+        dx_tape_label_head(file_buf, &offset, &size, &file_size)) {
+        if (file_size <= LABEL_FILE_MAX) {
+            uint32_t rest = file_size - DX_TAPE_HEAD;
+
+            ok = read_all(fd, file_buf + DX_TAPE_HEAD, rest) == rest &&
+                 dx_tape_crc_ok(file_buf, file_size) &&
+                 dx_tape_label_parse(&tape.label, (const char *)file_buf + offset, size);
+        } else {
+            ok = dx_plat_file_seek(fd, offset) == 0 && read_all(fd, file_buf, size) == size &&
+                 dx_tape_label_parse(&tape.label, (const char *)file_buf, size);
+        }
+    }
+    dx_plat_file_close(fd);
+    return ok;
+}
+
+/* The notice of a tape that went in, with the count of its items. */
+static const char *loaded_text(int items)
+{
+    dx_sb_t sb;
+
+    if (items <= 0) {
+        return DX_TAPES_IN;
+    }
+    dx_sb_init(&sb, loaded, sizeof(loaded));
+    dx_sb_str(&sb, "Tape loaded. ");
+    dx_sb_int(&sb, items);
+    dx_sb_str(&sb, items == 1 ? " item." : " items.");
+    return loaded;
+}
+
+static void tape_out(void)
+{
+    dx_mem_set(&tape, 0, sizeof(tape));
+}
+
+static void log_tape_in(int32_t n, const char *label, const char *start)
+{
+    char line[80];
+    dx_sb_t sb;
+
+    dx_sb_init(&sb, line, sizeof(line));
+    dx_sb_str(&sb, "deitrix: tape in items=");
+    dx_sb_int(&sb, n);
+    dx_sb_str(&sb, " label=");
+    dx_sb_str(&sb, label);
+    dx_sb_str(&sb, " start=");
+    dx_sb_str(&sb, start);
+    dx_sb_char(&sb, '\n');
+    dx_plat_log(line);
+}
+
+/* A tape went in: lists it, reads its label, queues the notice and
+ * logs which item the rule gives. Nothing starts here. */
+static void tape_in(void)
+{
+    int32_t n;
+    int label_row, start;
+    const char *label = "none";
+
+    tape_out();
+    inserts++;
+    n = dx_plat_holo_list(rows, DX_HOLO_MAX);
+    if (n < 0) {
+        log_tape_in(n, label, "-");
+        dx_notice_push(&notices, DX_TAPES_IN);
+        return;
+    }
+    tape.in = 1;
+    tape.items = dx_tape_count(rows, (int)n);
+    label_row = dx_tape_label_row(rows, (int)n);
+    if (label_row >= 0) {
+        dx_str_cut(tape.heading, sizeof(tape.heading), rows[label_row].title,
+                   dx_str_len(rows[label_row].title));
+        tape.label_ok = read_label();
+        if (!tape.label_ok) {
+            dx_mem_set(&tape.label, 0, sizeof(tape.label));
+        }
+        label = tape.label_ok ? "ok" : "title";
+    }
+    start = dx_tape_start(rows, (int)n, tape.label_ok ? &tape.label : NULL);
+    dx_notice_push(&notices, loaded_text(tape.items));
+    log_tape_in(tape.items, label, start >= 0 ? rows[start].file : "-");
+}
+
 /* Several changes between two calls lose their order: a removal goes
  * first, then what the slot holds now. */
 static void take(uint32_t bits)
@@ -65,14 +200,31 @@ static void take(uint32_t bits)
     gen++;
     log_bits(bits);
     if (bits & DX_HOLO_EV_REMOVED) {
+        tape_out();
         dx_notice_push(&notices, DX_TAPES_OUT);
     }
     if (bits & DX_HOLO_EV_INSERTED) {
-        dx_notice_push(&notices, DX_TAPES_IN);
+        tape_in();
     }
     if (bits & DX_HOLO_EV_BAD) {
+        tape_out();
         dx_notice_push(&notices, DX_TAPES_BAD);
     }
+}
+
+const char *dx_tapes_heading(void)
+{
+    return tape.in && tape.heading[0] != '\0' ? tape.heading : NULL;
+}
+
+const dx_tape_label_t *dx_tapes_label(void)
+{
+    return tape.label_ok ? &tape.label : NULL;
+}
+
+uint32_t dx_tapes_inserts(void)
+{
+    return inserts;
 }
 
 /* Moves the notice queue on: 1 when the footer changed. */
@@ -109,6 +261,8 @@ void dx_tapes_reset(void)
     slot = 0;
     gen = 0;
     dx_notice_init(&notices);
+    tape_out();
+    inserts = 0;
 }
 
 static void init(uint32_t now_ms)

@@ -40,7 +40,7 @@ BITS = serial_line(r"deitrix: tape slot bits=(\d+)")
 NOTICE = serial_line(r"deitrix: notice (.*?)")
 LIST = serial_line(r"deitrix: tapes list n=(-?\d+)((?: \S+)*)")
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
-IN, OUT, BAD = "Tape slot: card loaded.", "Tape slot: card removed.", \
+IN, OUT, BAD = "Tape loaded. 1 item.", "Tape slot: card removed.", \
     "Tape slot: card unreadable."
 
 
