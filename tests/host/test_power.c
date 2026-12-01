@@ -13,6 +13,7 @@
 #include "screens/inv_screen.h"
 #include "screens/radio_screen.h"
 #include "screens/screens.h"
+#include "services/sfx_table.h"
 #include "services/services.h"
 #include "ui/frame.h"
 
@@ -952,6 +953,7 @@ TEST(the_light_in_the_tape_wait_reaches_the_shell)
 TEST(the_wheel_in_the_tape_wait_reaches_the_shell)
 {
     dx_app_t app;
+    int i;
 
     boot_tape(&app);
     fake_wheel(-3);
@@ -959,6 +961,13 @@ TEST(the_wheel_in_the_tape_wait_reaches_the_shell)
     CHECK_INT(fake.launch_count, 1);
     CHECK_INT(dx_content_settings()->volume, 65);
     CHECK_INT(dx_volume_shown(), 65);
+    /* No tone after the tape: tape_stop is the last sound. */
+    for (i = fake.audio_count - 1; i >= 0 && fake.audio[i].op != FAKE_AU_SAMPLE &&
+                                   fake.audio[i].op != FAKE_AU_TONE; i--) {
+    }
+    CHECK(i >= 0);
+    CHECK_INT(fake.audio[i].op, FAKE_AU_SAMPLE);
+    CHECK_INT(fake.audio[i].n, DX_SFX_TAPE_STOP_LEN);
 }
 
 TEST(the_mode_in_the_tape_wait_reaches_the_shell)
@@ -1064,6 +1073,65 @@ TEST(a_power_off_then_a_mode_in_the_tape_wait)
     check_wake_is_active(&app);
     ten_steps(&app);
     CHECK_INT(app.drawn_tab, MAP);
+}
+
+TEST(twelve_wheel_events_then_a_power_off_in_the_tape_wait)
+{
+    dx_app_t app;
+    int i;
+
+    boot_tape(&app);
+    dx_settings_set_tab(dx_content_settings(), INV); /* a change to write */
+    for (i = 0; i < 12; i++) {
+        fake_wheel(-1);
+    }
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 0);
+    CHECK_INT(app.asleep, 1);
+    CHECK(strstr(fake.log, "deitrix: power off\n") != NULL);
+    CHECK(fake_find_save(DX_SETTINGS_NAME) != NULL);
+    CHECK_INT(dx_autosave_marked(), 0);
+    CHECK_INT(dx_content_settings()->volume, fake.volume);
+}
+
+TEST(twelve_mode_events_then_a_light_in_the_tape_wait)
+{
+    dx_app_t app;
+    int i;
+
+    boot_tape(&app);
+    for (i = 0; i < 11; i++) {
+        fake_mode(i % 2 ? STAT : INV);
+    }
+    fake_mode(MAP);
+    fake_light();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.tab, MAP);
+    CHECK_INT(app.light, 1);
+    check_wake_is_active(&app);
+}
+
+TEST(off_then_on_in_the_tape_wait_starts_the_tape)
+{
+    dx_app_t app;
+
+    /* Two clicks: the screen is on, so the tape plays. */
+    boot_tape(&app);
+    fake_power();
+    fake_power();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.asleep, 0);
+    CHECK(strstr(fake.log, "deitrix: power off\n") == NULL);
+    /* Light on then off: no light. */
+    boot_tape(&app);
+    fake_light();
+    fake_light();
+    route(&app, DX_UI_SELECT);
+    CHECK_INT(fake.launch_count, 1);
+    CHECK_INT(app.light, 0);
 }
 
 TEST(a_mode_in_the_light_in_the_tape_wait)

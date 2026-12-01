@@ -142,6 +142,10 @@ extern const dx_service_t dx_service_volume;
  * now_ms in both cases. */
 void dx_volume_note(int hint, uint32_t now_ms);
 
+/* dx_volume_note with no tone, for a wheel event the wait before a tape
+ * kept: the tone would come after the tape, long after the turn. */
+void dx_volume_note_quiet(int hint, uint32_t now_ms);
+
 /* While the indicator shows, the live master, or the settings' copy when
  * it cannot be read; else -1. */
 int dx_volume_shown(void);
@@ -232,23 +236,29 @@ int dx_sfx_play(int id);
  * and fewer than DX_SFX_DRAIN_ROUNDS rounds ran. */
 int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds);
 
-/* The most events the wait keeps for the shell. */
-#define DX_SFX_KEPT_MAX 8
+/* The events the wait keeps for the shell: one per kind, the screen,
+ * the master and the mode. */
+#define DX_SFX_KEPT_MAX 3
 
-/* 1 for an event the wait keeps: a system event or a mode change. Each
- * changes the ROM's state, and Pip-OS empties the queue at a tape's
+/* The most events the wait reads from the queue after it ends. */
+#define DX_SFX_TAIL_MAX 64u
+
+/* 1 for an event the wait keeps: a screen, master or mode event. Each
+ * is a state of the ROM, and Pip-OS empties the queue at a tape's
  * start, so the ROM would never see it again. */
 int dx_sfx_keeps(const dx_event_t *ev);
 
 /* Waits while dx_sfx_wait_more says so, through dx_plat_wait as the main
- * loop does, so the kernel keeps its services running. It keeps each
- * event dx_sfx_keeps takes for dx_sfx_kept and drops the others, keys
- * and dials, as the tape's start would. Returns 1 when it ended on a
- * screen off: the tape must not start. It also ends, and returns 0, when
- * it holds DX_SFX_KEPT_MAX events. */
+ * loop does, so the kernel keeps its services running. Of each kind
+ * dx_sfx_keeps takes it keeps the newest event for dx_sfx_kept, and it
+ * drops keys and dials, as the tape's start would. A screen off ends the
+ * wait at once. Then it reads the rest of the queue with no wait, at most
+ * DX_SFX_TAIL_MAX events. Returns 1 when the newest screen state is off:
+ * the tape must not start. */
 int dx_sfx_drain(int played);
 
-/* 1 with the oldest event the last wait kept, 0 when none is left. */
+/* 1 with the next event the last wait kept, 0 when none is left. The
+ * kinds come in the order they last arrived. */
 int dx_sfx_kept(dx_event_t *ev);
 
 /* ---- The hum ------------------------------------------------------------ */

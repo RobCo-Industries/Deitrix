@@ -173,14 +173,67 @@ int dx_sfx_wait_more(int played, int busy, uint32_t waited_ms, unsigned rounds)
 /* One wait at most this long: a short step keeps the end close. */
 #define DRAIN_STEP_MS 10u
 
-/* The events the wait kept for the shell, oldest first. */
+/* The kinds the wait keeps. Each is a state, so only the newest event of
+ * a kind matters. */
+enum { KEPT_SCREEN, KEPT_MASTER, KEPT_MODE };
+_Static_assert(KEPT_MODE + 1 == DX_SFX_KEPT_MAX, "one slot per kind");
+
+/* The newest event of each kind, and the kinds in the order they last
+ * came, oldest first. */
 static dx_event_t kept[DX_SFX_KEPT_MAX];
+static int kept_order[DX_SFX_KEPT_MAX];
 static int kept_count;
 static int kept_next;
 
+/* The kind of an event the wait keeps, or -1. */
+static int kept_kind(const dx_event_t *ev)
+{
+    if (ev->type == DX_EV_MODE) {
+        return KEPT_MODE;
+    }
+    if (ev->type != DX_EV_SYSTEM) {
+        return -1;
+    }
+    return ev->code == DX_SYSEV_SCREEN ? KEPT_SCREEN
+         : ev->code == DX_SYSEV_MASTER ? KEPT_MASTER : -1;
+}
+
 int dx_sfx_keeps(const dx_event_t *ev)
 {
-    return ev->type == DX_EV_SYSTEM || ev->type == DX_EV_MODE;
+    return kept_kind(ev) >= 0;
+}
+
+/* Keeps ev in place of the last of its kind, and moves its kind last. */
+static void keep(const dx_event_t *ev)
+{
+    int kind = kept_kind(ev);
+    int i;
+    int j = 0;
+
+    if (kind < 0) {
+        return; /* keys and dials drop, as the tape's start would */
+    }
+    for (i = 0; i < kept_count; i++) {
+        if (kept_order[i] != kind) {
+            kept_order[j++] = kept_order[i];
+        }
+    }
+    kept_order[j] = kind;
+    kept_count = j + 1;
+    kept[kind] = *ev;
+}
+
+/* 1 when the newest screen state kept is off. */
+static int kept_off(void)
+{
+    int i;
+
+    for (i = 0; i < kept_count; i++) {
+        if (kept_order[i] == KEPT_SCREEN) {
+            return kept[KEPT_SCREEN].value == DX_SCREEN_OFF;
+        }
+    }
+    return 0;
 }
 
 int dx_sfx_drain(int played)
@@ -188,26 +241,29 @@ int dx_sfx_drain(int played)
     uint32_t start = dx_plat_ticks();
     uint32_t waited = 0;
     unsigned n;
+    dx_event_t ev;
 
     kept_count = 0;
     kept_next = 0;
     for (n = 0; dx_sfx_wait_more(played, dx_plat_audio_status(), waited, n); n++) {
         uint32_t left = DX_SFX_DRAIN_MS - waited;
-        dx_event_t ev;
 
-        if (dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS) && dx_sfx_keeps(&ev)) {
-            kept[kept_count++] = ev;
-            if (ev.type == DX_EV_SYSTEM && ev.code == DX_SYSEV_SCREEN &&
-                ev.value == DX_SCREEN_OFF) {
-                return 1; /* power off: no tape behind a black screen */
-            }
-            if (kept_count == DX_SFX_KEPT_MAX) {
-                return 0; /* full: the wait ends, the sound is cut */
-            }
-        }
+        if (dx_plat_wait(&ev, left < DRAIN_STEP_MS ? left : DRAIN_STEP_MS)) {
+            keep(&ev);
+            if (kept_off()) {
+                break; /* power off: the wait ends at once */
+            }        }
         waited = dx_ticks_since(start, dx_plat_ticks());
     }
-    return 0;
+    /* Read what the queue still holds, with no wait, so the tape's start
+     * clears no state. The kernel's queue holds 32 events: the cap only
+     * stops a stream that never ends. */
+    if (played) {
+        for (n = 0; n < DX_SFX_TAIL_MAX && dx_plat_wait(&ev, 0); n++) {
+            keep(&ev);
+        }
+    }
+    return kept_off();
 }
 
 int dx_sfx_kept(dx_event_t *ev)
@@ -217,7 +273,7 @@ int dx_sfx_kept(dx_event_t *ev)
         kept_next = 0;
         return 0;
     }
-    *ev = kept[kept_next++];
+    *ev = kept[kept_order[kept_next++]];
     return 1;
 }
 

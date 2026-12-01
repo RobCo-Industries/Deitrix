@@ -54,7 +54,7 @@ static int live(void)
     return level >= 0 ? (int)level : (int)dx_content_settings()->volume;
 }
 
-void dx_volume_note(int hint, uint32_t now_ms)
+static void note(int hint, uint32_t now_ms, int sound)
 {
     dx_settings_t *set = dx_content_settings();
     int32_t read = dx_plat_master();
@@ -66,11 +66,23 @@ void dx_volume_note(int hint, uint32_t now_ms)
         dx_autosave_note_levels();
     }
     /* At a limit the event repeats the level it knew: deny. */
-    dx_ui_sound(hint != before ? DX_SND_MOVE : DX_SND_DENY);
+    if (sound) {
+        dx_ui_sound(hint != before ? DX_SND_MOVE : DX_SND_DENY);
+    }
     known = hint;
     known_copy = (int)set->volume;
     up = 1;
     end_ms = dx_ticks_add(now_ms, DX_VOLUME_SHOW_MS);
+}
+
+void dx_volume_note(int hint, uint32_t now_ms)
+{
+    note(hint, now_ms, 1);
+}
+
+void dx_volume_note_quiet(int hint, uint32_t now_ms)
+{
+    note(hint, now_ms, 0);
 }
 
 void dx_volume_hide(void)

@@ -538,7 +538,8 @@ static void sleep_step(dx_app_t *app)
 }
 
 /* The events the wait before a tape kept, in order, each as the main
- * loop would take it now. */
+ * loop would take it now. A master event shows the bar with no tone: the
+ * turn ended before the tape. */
 static void take_kept(dx_app_t *app)
 {
     dx_event_t ev;
@@ -546,6 +547,12 @@ static void take_kept(dx_app_t *app)
     while (dx_sfx_kept(&ev)) {
         if (app->asleep) {
             sleep_event(app, &ev);
+        } else if (ev.type == DX_EV_SYSTEM && ev.code == DX_SYSEV_MASTER) {
+            if (ev.value >= 0 && ev.value <= 100) {
+                dx_volume_note_quiet((int)ev.value, dx_plat_ticks());
+                app->dirty = 1;
+                wake_services(app);
+            }
         } else {
             dx_app_input(app, &ev);
         }
