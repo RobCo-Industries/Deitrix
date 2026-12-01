@@ -186,8 +186,8 @@ void dx_plat_audio_stop(void);
 int dx_plat_audio_status(void);
 /* Sets the level, 0 to 100. Returns the previous one, or -1. */
 int32_t dx_plat_volume(uint32_t level);
-/* Reads the master level, 0 to 100, and sets nothing. A negative value
- * before ABI 1.6, where only dx_plat_volume reaches the level. */
+/* Reads the master level, 0 to 100, and sets nothing. A negative kernel
+ * code when the read fails. */
 int32_t dx_plat_master(void);
 
 /*
@@ -196,7 +196,7 @@ int32_t dx_plat_master(void);
  * dx_plat_level_set sets one and returns the level before.
  * dx_plat_levels_store writes the master and the four levels to the
  * boot card and returns 0. Each returns a negative kernel code on an
- * error, and DX_ENOSYS before ABI 1.6, where it calls nothing.
+ * error.
  */
 int32_t dx_plat_level(uint32_t which);
 int32_t dx_plat_level_set(uint32_t which, uint32_t level);
@@ -207,8 +207,7 @@ int32_t dx_plat_levels_store(void);
 #define DX_RATE_HI 37500u
 /* Sets the rate of the plays that start after it: DX_RATE_LO or
  * DX_RATE_HI. A play keeps the rate it started with. Returns the rate
- * before, or a negative error: DX_EINVAL for another rate. Call it only
- * on ABI 1.5 or later: an older Pip-OS has no such call. */
+ * before, or a negative error: DX_EINVAL for another rate. */
 int32_t dx_plat_sample_rate(uint32_t hz);
 
 /* ---- System information, for the STAT tab ---------------------------------- */
@@ -221,14 +220,8 @@ typedef struct dx_sysinfo {
     uint32_t mem_total;     /* RAM in bytes */
     uint32_t heap_size;     /* the ROM's heap region in bytes */
     uint32_t stack_size;    /* the ROM's stack in bytes */
-    uint32_t hw_flags;      /* DX_HW_*: 0 before ABI 1.3, where Pip-OS has none */
+    uint32_t hw_flags;      /* DX_HW_*: what this device has */
 } dx_sysinfo_t;
-
-/* ABI versions the ROM checks for, (major << 16) | minor. */
-#define DX_ABI_1_3 0x00010003u /* hw_flags in sys_info */
-#define DX_ABI_1_4 0x00010004u /* the holotape slot */
-#define DX_ABI_1_5 0x00010005u /* sample_rate, DX_HW_AUDIO_MID */
-#define DX_ABI_1_6 0x00010006u /* sound kinds and levels */
 
 /* hw_flags bits, as PIP_HW_* in Pip-OS's ABI. */
 #define DX_HW_RTC   (1u << 0)

@@ -53,20 +53,15 @@ _Static_assert(DX_SOUND_RADIO == PIP_SND_RADIO && DX_SOUND_SFX == PIP_SND_SFX &&
                "sound kinds");
 _Static_assert(DX_LEVEL_MASTER == PIP_LEVEL_MASTER, "master level");
 
-/* 1 when Pip-OS has ABI 1.6 or later, so sound_kind and sound_level
- * exist. Set once in pip_main. */
-static int has_levels;
-
 /*
  * Sets the kind of the next play and returns the kind before, or a
- * negative value when nothing was set: before ABI 1.6, or when the call
- * failed. A play keeps the kind it started with, so kind_back() can set
+ * negative value when the call failed. A play keeps the kind it started with, so kind_back() can set
  * the old kind right after the start. A failed kind call never stops the
  * sound: the sound then plays as the kind in force.
  */
 static int32_t kind_set(uint32_t kind)
 {
-    return has_levels ? pip_sound_kind(kind) : -1;
+    return pip_sound_kind(kind);
 }
 
 static void kind_back(int32_t prev)
@@ -297,22 +292,22 @@ int32_t dx_plat_volume(uint32_t level)
 
 int32_t dx_plat_master(void)
 {
-    return has_levels ? pip_sound_level(PIP_LEVEL_MASTER, PIP_LEVEL_ASK) : -1;
+    return pip_sound_level(PIP_LEVEL_MASTER, PIP_LEVEL_ASK);
 }
 
 int32_t dx_plat_level(uint32_t which)
 {
-    return has_levels ? pip_sound_level(which, PIP_LEVEL_ASK) : DX_ENOSYS;
+    return pip_sound_level(which, PIP_LEVEL_ASK);
 }
 
 int32_t dx_plat_level_set(uint32_t which, uint32_t level)
 {
-    return has_levels ? pip_sound_level(which, level) : DX_ENOSYS;
+    return pip_sound_level(which, level);
 }
 
 int32_t dx_plat_levels_store(void)
 {
-    return has_levels ? pip_sound_store() : DX_ENOSYS;
+    return pip_sound_store();
 }
 
 int32_t dx_plat_sample_rate(uint32_t hz)
@@ -345,8 +340,7 @@ int dx_plat_sysinfo(dx_sysinfo_t *out)
     out->mem_total = si.mem_size;
     out->heap_size = mi.heap_size;
     out->stack_size = mi.stack_size;
-    /* Before ABI 1.3 the field was reserved: 0 says nothing there. */
-    out->hw_flags = si.abi_version >= DX_ABI_1_3 ? si.hw_flags : 0;
+    out->hw_flags = si.hw_flags;
     return 0;
 }
 
@@ -551,7 +545,7 @@ int pip_main(const pipos_startup_t *startup)
 {
     pip_sys_info_t si;
 
-    has_levels = startup->abi_version >= DX_ABI_1_6;
+    (void)startup;
     hw_flags = pip_sys_info(&si) == 0 ? si.hw_flags : 0;
     dx_main();
 }

@@ -109,30 +109,23 @@ static uint32_t tick(uint32_t now)
     return dx_service_tapes.tick(now, &flags);
 }
 
-static void start(uint32_t abi, uint32_t hw)
+static void start(uint32_t hw)
 {
     fake_reset();
-    fake.sysinfo.abi_version = abi;
     fake.sysinfo.hw_flags = hw;
     dx_service_tapes.init(0);
 }
 
 TEST(tapes_no_slot_does_nothing)
 {
-    /* No slot flag; a 1.3 kernel with the bit set by mistake; a 1.2
-     * kernel; a sys_info that fails. */
-    static const uint32_t cases[][2] = {
-        { DX_ABI_1_4, DX_HW_RTC | DX_HW_AUDIO },
-        { DX_ABI_1_3, DX_HW_TAPE },
-        { 0x00010002, DX_HW_TAPE },
-    };
+    /* No slot flag; a sys_info that fails. */
     size_t i;
 
-    for (i = 0; i < sizeof(cases) / sizeof(cases[0]) + 1; i++) {
-        if (i < sizeof(cases) / sizeof(cases[0])) {
-            start(cases[i][0], cases[i][1]);
+    for (i = 0; i < 2; i++) {
+        if (i == 0) {
+            start(DX_HW_RTC | DX_HW_AUDIO);
         } else {
-            start(DX_ABI_1_4, DX_HW_TAPE);
+            start(DX_HW_TAPE);
             fake.sysinfo_fail = 1;
             dx_service_tapes.init(0);
         }
@@ -161,7 +154,7 @@ TEST(tapes_each_event_has_its_notice)
     size_t i;
 
     for (i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
-        start(DX_ABI_1_4, DX_HW_TAPE);
+        start(DX_HW_TAPE);
         CHECK_INT(dx_tapes_slot(), 1);
         CHECK(strstr(fake.log, "deitrix: tape slot on\n") != NULL);
         /* Nothing yet: no wake, no frame. */
@@ -186,7 +179,7 @@ TEST(tapes_each_event_has_its_notice)
 
 TEST(tapes_several_bits_removal_first)
 {
-    start(DX_ABI_1_4, DX_HW_TAPE);
+    start(DX_HW_TAPE);
     fake.holo_events = DX_HOLO_EV_INSERTED | DX_HOLO_EV_REMOVED | DX_HOLO_EV_BAD;
     tick(0);
     CHECK_INT(dx_tapes_gen(), 1);
@@ -201,7 +194,7 @@ TEST(tapes_several_bits_removal_first)
 
 TEST(tapes_poll_after_a_launch)
 {
-    start(DX_ABI_1_4, DX_HW_TAPE);
+    start(DX_HW_TAPE);
     fake.holo_events = DX_HOLO_EV_REMOVED;
     CHECK_INT(dx_tapes_poll(50), DX_HOLO_EV_REMOVED);
     CHECK_INT(dx_tapes_gen(), 1);

@@ -18,34 +18,29 @@
 
 #define FLAGS_OK (DX_HW_AUDIO | DX_HW_AUDIO_MID)
 
-/* A kernel that lets the weep play: ABI 1.5, audio resting mid. */
+/* A kernel that lets the weep play: audio resting mid. */
 static void setup(void)
 {
     fake_reset();
     dx_ui_sound_enable(1);
     dx_ui_sound_block(0);
     dx_radio_stop();
-    fake.sysinfo.abi_version = DX_ABI_1_5;
     fake.sysinfo.hw_flags = FLAGS_OK | DX_HW_RTC;
 }
 
 TEST(weep_allowed_every_case)
 {
     /* Every input on: it plays. */
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_5, FLAGS_OK), 1);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, 0x00010006u, FLAGS_OK | DX_HW_TAPE), 1);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, 0x00020000u, FLAGS_OK), 1);
+    CHECK_INT(dx_sfx_weep_allowed(1, 0, FLAGS_OK), 1);
+    CHECK_INT(dx_sfx_weep_allowed(1, 0, FLAGS_OK | DX_HW_TAPE), 1);
     /* Each one off on its own: silent. */
-    CHECK_INT(dx_sfx_weep_allowed(0, 0, DX_ABI_1_5, FLAGS_OK), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 1, DX_ABI_1_5, FLAGS_OK), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_4, FLAGS_OK), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_3, FLAGS_OK), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, 0, FLAGS_OK), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_5, DX_HW_AUDIO), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_5, DX_HW_AUDIO_MID), 0);
-    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_ABI_1_5, 0), 0);
+    CHECK_INT(dx_sfx_weep_allowed(0, 0, FLAGS_OK), 0);
+    CHECK_INT(dx_sfx_weep_allowed(1, 1, FLAGS_OK), 0);
+    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_HW_AUDIO), 0);
+    CHECK_INT(dx_sfx_weep_allowed(1, 0, DX_HW_AUDIO_MID), 0);
+    CHECK_INT(dx_sfx_weep_allowed(1, 0, 0), 0);
     /* Every input off. */
-    CHECK_INT(dx_sfx_weep_allowed(0, 1, 0, 0), 0);
+    CHECK_INT(dx_sfx_weep_allowed(0, 1, 0), 0);
 }
 
 TEST(weep_sets_the_rate_plays_and_restores)
@@ -92,11 +87,6 @@ TEST(weep_silent_cases)
     CHECK_INT(dx_sfx_weep(), 0);
     CHECK_INT(fake.audio_count, 0);
     dx_ui_sound_enable(1);
-    /* An older kernel. */
-    setup();
-    fake.sysinfo.abi_version = DX_ABI_1_4;
-    CHECK_INT(dx_sfx_weep(), 0);
-    CHECK_INT(fake.audio_count, 0);
     /* No audio driver. */
     setup();
     fake.sysinfo.hw_flags = DX_HW_AUDIO_MID;
@@ -243,9 +233,6 @@ TEST(sfx_play_silent_cases)
     CHECK_INT(dx_sfx_play(-1), 0);
     CHECK_INT(dx_sfx_play(DX_SFX_COUNT), 0);
     CHECK_INT(fake.audio_count, 0);
-    setup();
-    fake.sysinfo.abi_version = DX_ABI_1_4;
-    CHECK_INT(dx_sfx_play(DX_SFX_ID_SCROLL), 0);
     setup();
     fake.sysinfo.hw_flags = DX_HW_AUDIO;
     CHECK_INT(dx_sfx_play(DX_SFX_ID_SCROLL), 0);

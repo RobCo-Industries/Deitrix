@@ -131,7 +131,8 @@ TEST(saves_at_start)
     dx_content_load_saves(70);
     CHECK_STR(fake.log, "deitrix: load DEITRIX.SAV missing tab=0 volume=70 sound=1 station=0\n"
                         "deitrix: load INV.SAV missing\n");
-    CHECK_EQ(fake.volume, 70);
+    /* The kernel's master can be read: it stays. */
+    CHECK_EQ(fake.volume, 100);
     /* Saves written before: they apply on top of the content. */
     dx_settings_defaults(&s, 0);
     s.last_tab = 3;
@@ -149,20 +150,20 @@ TEST(saves_at_start)
     fake_put_save("INV", inv, (uint32_t)n);
     dx_content_load();
     fake.log[0] = '\0';
+    fake.level_rc = DX_EIO;
     dx_content_load_saves(70);
+    fake.level_rc = 0;
     CHECK_STR(fake.log, "deitrix: load DEITRIX.SAV ok tab=3 volume=25 sound=0 station=4\n"
                         "deitrix: load INV.SAV ok records=14\n");
     CHECK_EQ(dx_content_settings()->last_tab, 3);
     CHECK_EQ(dx_content_items()->items[1].count, 7);
-    /* The master cannot be read on this kernel: the save sets it. */
+    /* The master read failed: the save sets it. */
     CHECK_EQ(fake.volume, 25);
     /* With a master to read, the kernel's level stays. */
-    fake.sysinfo.abi_version = DX_ABI_1_6;
     fake.volume = 70;
     dx_content_load_saves(70);
     CHECK_EQ(fake.volume, 70);
     CHECK_EQ(dx_content_settings()->volume, 25);
-    fake.sysinfo.abi_version = 0;
     /* UI sounds are off as the save says. */
     dx_ui_sound(DX_SND_MOVE);
     CHECK_EQ(fake.tone_count, 0);

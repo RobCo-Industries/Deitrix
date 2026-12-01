@@ -623,7 +623,6 @@ TEST(a_read_error_stops_the_item)
 TEST(ui_sounds_wait_while_an_item_plays)
 {
     setup();
-    fake.sysinfo.abi_version = DX_ABI_1_5;
     fake.sysinfo.hw_flags = DX_HW_AUDIO | DX_HW_AUDIO_MID;
     dx_ui_sound_enable(DX_UI_SOUND_FULL);
     add_v(0);
