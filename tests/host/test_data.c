@@ -137,7 +137,7 @@ TEST(notes_none)
     /* PAGE_PREV at the first sub-tab lands on the last: SETTINGS. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
 }
 
 TEST(notes_folder_error)
@@ -189,7 +189,7 @@ TEST(notes_one_open_and_back)
     /* PAGE_PREV closes the note and pages back to SETTINGS; PAGE_NEXT shows the list. */
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
     key(DX_UI_PAGE_NEXT);
     CHECK_STR(last_log(), "deitrix: data notes sel=0 top=0 count=1");
     /* So does Back. */
@@ -354,6 +354,8 @@ TEST(notes_body_draw_list)
 static void boot_settings(uint32_t abi)
 {
     fake_reset();
+    /* The settings of this program start as zero bytes. */
+    dx_content_settings()->tape_autorun = 1;
     fake.sysinfo.abi_version = abi;
     boot();
     key(DX_UI_PAGE_PREV);
@@ -362,7 +364,7 @@ static void boot_settings(uint32_t abi)
 TEST(settings_list)
 {
     boot_settings(DX_ABI_1_6);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
     draw_body();
     CHECK(strstr(fake.draws, "text 4 23 \"NOTES\" dim none s1\n"
                              "text 60 23 \"TAPES\" dim none s1\n"
@@ -373,11 +375,10 @@ TEST(settings_list)
                              "rect 0 48 320 16 fg fill\n"
                              "text 12 48 \"Audio\" bg fg s1\n") != NULL);
     CHECK(body_inside());
-    CHECK_STR(hint(), "PUSH: open");
-    /* Turns and the long push do nothing. */
+    CHECK_STR(hint(), "TURN: move  PUSH: open");
+    /* A turn back and the long push do nothing on row 0. */
     fake.log[0] = '\0';
     key(DX_UI_UP);
-    key(DX_UI_DOWN);
     key(DX_UI_BACK);
     CHECK_STR(fake.log, "");
     /* A push opens the page; a further detent leaves it as it is. */
@@ -389,13 +390,53 @@ TEST(settings_list)
     CHECK_INT(app.tab, DATA_TAB);
     /* No level calls: the row is the same and the push opens the page. */
     boot_settings(0);
-    CHECK_STR(hint(), "PUSH: open");
+    CHECK_STR(hint(), "TURN: move  PUSH: open");
     draw_body();
     CHECK(strstr(fake.draws, "rect 0 48 320 16 fg fill\ntext 12 48 \"Audio\" bg fg s1\n") != NULL);
     CHECK(strstr(fake.draws, " dim fill") == NULL);
     key(DX_UI_SELECT);
     CHECK(dx_data_audio_is_open());
     CHECK_INT(fake.level_calls, 0);
+}
+
+TEST(settings_tape_autorun_row)
+{
+    uint32_t changes;
+
+    boot_settings(DX_ABI_1_6);
+    key(DX_UI_DOWN);
+    CHECK_STR(last_log(), "deitrix: data settings sel=1 count=2");
+    CHECK_STR(hint(), "TURN: move  PUSH: change");
+    draw_body();
+    CHECK(strstr(fake.draws, "text 12 48 \"Audio\" fg none s1\n"
+                             "rect 0 64 320 16 fg fill\n"
+                             "text 300 64 \"On\" bg fg s1\n"
+                             "text 12 64 \"Tape autorun\" bg fg s1\n") != NULL);
+    CHECK(body_inside());
+    /* A push steps the setting and counts a change. */
+    changes = dx_content_settings()->changes;
+    fake.log[0] = '\0';
+    key(DX_UI_SELECT);
+    CHECK(strstr(fake.log, "deitrix: settings autorun=off\n") != NULL);
+    CHECK_INT(dx_content_settings()->tape_autorun, 0);
+    CHECK_INT(dx_content_settings()->changes, changes + 1);
+    CHECK(!dx_data_audio_is_open());
+    draw_body();
+    CHECK(strstr(fake.draws, "text 292 64 \"Off\" bg fg s1\n") != NULL);
+    /* A further detent of the push changes nothing. */
+    key_ev(DX_UI_SELECT, 1);
+    CHECK_INT(dx_content_settings()->tape_autorun, 0);
+    CHECK_INT(dx_content_settings()->changes, changes + 1);
+    fake.log[0] = '\0';
+    key(DX_UI_SELECT);
+    CHECK(strstr(fake.log, "deitrix: settings autorun=on\n") != NULL);
+    CHECK_INT(dx_content_settings()->tape_autorun, 1);
+    CHECK(!dx_data_audio_is_open());
+    /* A step down on the last row does nothing. */
+    fake.log[0] = '\0';
+    key(DX_UI_DOWN);
+    CHECK_STR(fake.log, "");
+    CHECK_STR(hint(), "TURN: move  PUSH: change");
 }
 
 /* ---- TAPES -------------------------------------------------------------- */
@@ -1314,7 +1355,7 @@ TEST(clock_none)
     /* PAGE_NEXT from CLOCK lands on SETTINGS. */
     key(DX_UI_PAGE_NEXT);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
 }
 
 TEST(setter_starts_from_the_clock_or_2026)
@@ -1615,7 +1656,7 @@ TEST(wheel_closes_the_setter_and_pages)
     key(DX_UI_PAGE_NEXT);
     CHECK(!dx_data_clock_nested());
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
     CHECK_INT(fake.set_time_count, 0);
     key(DX_UI_PAGE_PREV);
     CHECK_STR(last_log(), "deitrix: data clock none | ");
@@ -1806,7 +1847,7 @@ TEST(wheel_closes_the_note_and_pages)
     CHECK_STR(last_log(), "deitrix: data note B.TXT top=0 lines=1");
     key(DX_UI_PAGE_PREV);
     CHECK_INT(app.tab, DATA_TAB);
-    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=1");
+    CHECK_STR(last_log(), "deitrix: data settings sel=0 count=2");
 }
 
 /* A turn of two back from a note pages twice: SETTINGS, then CLOCK. */

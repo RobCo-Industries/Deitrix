@@ -99,6 +99,7 @@ void dx_settings_defaults(dx_settings_t *s, uint8_t volume)
     s->volume = volume > DX_VOLUME_MAX ? DX_VOLUME_MAX : volume;
     s->ui_sound = 1;
     s->last_station = 0;
+    s->tape_autorun = 1;
 }
 
 static int set(dx_settings_t *s, uint8_t *field, int v, int max)
@@ -131,6 +132,11 @@ int dx_settings_set_station(dx_settings_t *s, int number)
     return set(s, &s->last_station, number, 6);
 }
 
+int dx_settings_set_tape_autorun(dx_settings_t *s, int on)
+{
+    return set(s, &s->tape_autorun, on, 1);
+}
+
 void dx_settings_encode(const dx_settings_t *s, uint8_t out[DX_SETTINGS_SIZE])
 {
     uint8_t *r = out + DX_SAVE_HEADER;
@@ -139,7 +145,9 @@ void dx_settings_encode(const dx_settings_t *s, uint8_t out[DX_SETTINGS_SIZE])
     r[1] = s->volume;
     r[2] = s->ui_sound;
     r[3] = s->last_station;
-    put32(r + 4, 0);
+    /* 1 means off, so the 0 that an older Deitrix wrote reads as on. */
+    r[4] = s->tape_autorun ? 0 : 1;
+    r[5] = r[6] = r[7] = 0;
     header(out, "DXST", 1, DX_SETTINGS_SIZE - DX_SAVE_HEADER);
 }
 
@@ -166,6 +174,9 @@ int dx_settings_decode(dx_settings_t *s, const uint8_t *buf, int32_t n, uint8_t 
     }
     if (r[3] <= 6) {
         s->last_station = r[3];
+    }
+    if (r[4] <= 1) {
+        s->tape_autorun = r[4] == 0;
     }
     return DX_SAVE_OK;
 }

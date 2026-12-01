@@ -162,7 +162,8 @@ The footer names the controls that do something in the current state. Every hint
 | DATA | CLOCK | `PUSH: set time` |
 | DATA | Setter, on the year, month, day or hour | `TURN: set  PUSH: next  HOLD: back` |
 | DATA | Setter, on the minute | `TURN: set  PUSH: store  HOLD: back` |
-| DATA | SETTINGS, Pip-OS 1.6 or later | `PUSH: open` |
+| DATA | SETTINGS, on `Audio` | `TURN: move  PUSH: open` |
+| DATA | SETTINGS, on `Tape autorun` | `TURN: move  PUSH: change` |
 | DATA | Audio page, on a row | `TURN: move  PUSH: adjust  HOLD: back` |
 | DATA | Audio page, adjusting | `TURN: level  PUSH: done` |
 | DATA | Audio page, UI sounds | `TURN: move  PUSH: change  HOLD: back` |
@@ -459,7 +460,7 @@ Pip-OS owns the master: the volume wheel moves it, and the ROM never sets it for
 
 ### The tape slot
 
-`src/services/tapes.c` follows the holotape slot of ABI 1.4. At start it reads `sys_info`. The slot is on only when `abi_version` is at least 1.4 and `hw_flags` has `PIP_HW_TAPE`. Before 1.3 that field was reserved, so the version check comes first. It logs `deitrix: tape slot on` or `off`. With the slot off the service never calls `holo_eject_event`, shows no notice and no slot mark, and its `tick` returns 0.
+`src/services/tapes.c` follows the holotape slot of ABI 1.4. At start it reads `sys_info`. The slot is on only when `abi_version` is at least 1.4 and `hw_flags` has `PIP_HW_TAPE`. Before 1.3 that field was reserved, so the version check comes first. It logs `deitrix: tape slot on` or `off`, then `deitrix: tape autorun on` or `off` from the `Tape autorun` setting. With the slot off the service never calls `holo_eject_event`, shows no notice and no slot mark, and its `tick` returns 0.
 
 With the slot on, each `tick` calls `holo_eject_event`, as the ABI's ROM loop asks. The shell ticks every service after each routed event and after each `PIP_EV_TAPE`. The event is only a hint: Pip-OS empties the queue around a launch, so TAPES also calls `dx_tapes_poll()` after each `holo_launch` returns. A non-zero mask logs `deitrix: tape slot bits=<n>`, counts a generation that TAPES watches, and queues footer notices:
 
@@ -600,7 +601,7 @@ deitrix: data set_time 1769929200 rc=0
 
 The CLOCK page logs once a second while the time runs.
 
-SETTINGS is a list with one row, `Audio`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=0 count=1`. A fresh SELECT opens the audio page, on every kernel.
+SETTINGS is a list with two rows, `Audio` and `Tape autorun`, at the NOTES list's place. Each frame of it logs `deitrix: data settings sel=<n> count=2`. A fresh SELECT on `Audio` opens the audio page, on every kernel. A fresh SELECT on `Tape autorun` steps it between `On` and `Off`, counts a change for `DEITRIX.SAV` and logs `deitrix: settings autorun=on` or `off`.
 
 **The audio page.** `src/screens/data_audio.c` is a nested level of SETTINGS. It has six rows: `Volume`, `Radio tunes`, `Effects`, `Recordings`, `Games` and `UI sounds`. When `sys_info` reports ABI 1.6 or later, the open reads the four levels with `dx_plat_level`. Before 1.6, or when a read fails, the page shows `Volume` and `UI sounds` only. It starts on `Volume`. It draws under the sub-tab row as an open note does: `AUDIO` at x 12, a faint rule at 22, the rows from 28. The five gauge rows are drawn by the page's own `gauge_row()`, with the gauge widget. `UI sounds` shows its label and the value's word at the right. 8 px under the rows a dim line says what the selected row covers. Deitrix keeps no copy of the levels outside the open page: Pip-OS holds them.
 

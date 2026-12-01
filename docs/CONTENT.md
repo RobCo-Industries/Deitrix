@@ -361,7 +361,8 @@ The settings. `magic` is `DXST`. `count` is 1: one 8-byte record. Total size 20 
 | 13 | 1 | `volume` | 0 to 100, the level for `volume` | The level Pip-OS had at ROM start |
 | 14 | 1 | `ui_sound` | 0 off, 1 on, 2 full. A Deitrix before full reads 2 as out of range and keeps its default. | 1 |
 | 15 | 1 | `last_station` | 1 to 6, the station number, or 0 for none. The RADIO tab starts from it. The radio does not play at start. | 0 |
-| 16 | 4 | `reserved` | 0 | 0 |
+| 16 | 1 | `tape_autorun_off` | 0: a tape that goes in starts its start item by itself. 1: it does not. A Deitrix before this field wrote 0 here, so its save reads as on. | 0 |
+| 17 | 3 | `reserved` | 0 | 0 |
 
 ### INV.SAV
 

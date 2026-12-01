@@ -46,6 +46,51 @@ TEST(settings_layout)
     CHECK_STR(h, "44585354010001002f196cf60437000200000000");
 }
 
+/* The same state with the tape autorun off: 1 in the first reserved byte. */
+TEST(settings_layout_autorun_off)
+{
+    dx_settings_t s;
+    uint8_t b[DX_SETTINGS_SIZE];
+    char h[2 * DX_SETTINGS_SIZE + 1];
+
+    dx_settings_defaults(&s, 70);
+    s.last_tab = 4;
+    s.volume = 55;
+    s.ui_sound = 0;
+    s.last_station = 2;
+    s.tape_autorun = 0;
+    dx_settings_encode(&s, b);
+    hex(b, sizeof(b), h);
+    CHECK_STR(h, "44585354010001004a7ed04e0437000201000000");
+}
+
+/* A save of a Deitrix before the setting holds 0 there: it reads as on. */
+TEST(an_old_save_reads_with_the_autorun_on)
+{
+    static const uint8_t old[DX_SETTINGS_SIZE] = {
+        0x44, 0x58, 0x53, 0x54, 0x01, 0x00, 0x01, 0x00, 0x2f, 0x19,
+        0x6c, 0xf6, 0x04, 0x37, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t off[DX_SETTINGS_SIZE] = {
+        0x44, 0x58, 0x53, 0x54, 0x01, 0x00, 0x01, 0x00, 0x4a, 0x7e,
+        0xd0, 0x4e, 0x04, 0x37, 0x00, 0x02, 0x01, 0x00, 0x00, 0x00,
+    };
+    dx_settings_t s;
+
+    CHECK_EQ(dx_settings_decode(&s, old, sizeof(old), 70), DX_SAVE_OK);
+    CHECK_EQ(s.tape_autorun, 1);
+    CHECK_EQ(s.last_tab, 4);
+    CHECK_EQ(s.volume, 55);
+    CHECK_EQ(s.ui_sound, 0);
+    CHECK_EQ(s.last_station, 2);
+    CHECK_EQ(dx_settings_decode(&s, off, sizeof(off), 70), DX_SAVE_OK);
+    CHECK_EQ(s.tape_autorun, 0);
+    CHECK_EQ(s.last_tab, 4);
+    CHECK_EQ(s.volume, 55);
+    CHECK_EQ(s.ui_sound, 0);
+    CHECK_EQ(s.last_station, 2);
+}
+
 TEST(inv_layout)
 {
     static uint8_t b[DX_INV_SAVE_MAX];
@@ -91,10 +136,11 @@ TEST(settings_round_trip)
         a.volume = (uint8_t)(rnd() % 101);
         a.ui_sound = (uint8_t)(rnd() % 2);
         a.last_station = (uint8_t)(rnd() % 7);
+        a.tape_autorun = (uint8_t)(rnd() % 2);
         dx_settings_encode(&a, buf);
         CHECK_EQ(dx_settings_decode(&b, buf, sizeof(buf), 33), DX_SAVE_OK);
         CHECK(a.last_tab == b.last_tab && a.volume == b.volume && a.ui_sound == b.ui_sound &&
-              a.last_station == b.last_station);
+              a.last_station == b.last_station && a.tape_autorun == b.tape_autorun);
     }
 }
 
@@ -187,7 +233,8 @@ TEST(settings_corruption)
             bad[i] ^= (uint8_t)(1u << bit);
             st = dx_settings_decode(&b, bad, sizeof(bad), 50);
             CHECK(st != DX_SAVE_OK);
-            CHECK(b.last_tab == 0 && b.volume == 50 && b.ui_sound == 1 && b.last_station == 0);
+            CHECK(b.last_tab == 0 && b.volume == 50 && b.ui_sound == 1 && b.last_station == 0 &&
+                  b.tape_autorun == 1);
         }
     }
     /* Each size other than 20 is refused. */
@@ -212,7 +259,8 @@ TEST(settings_fields_out_of_range)
     buf[12] = 5;   /* tab */
     buf[14] = 4;   /* ui_sound */
     buf[15] = 7;   /* station */
-    buf[16] = 9;   /* reserved: ignored */
+    buf[16] = 9;   /* tape autorun */
+    buf[17] = 9;   /* reserved: ignored */
     crc = dx_crc32(buf + 12, 8);
     buf[8] = (uint8_t)crc;
     buf[9] = (uint8_t)(crc >> 8);
@@ -223,6 +271,7 @@ TEST(settings_fields_out_of_range)
     CHECK_EQ(b.volume, 7);
     CHECK_EQ(b.ui_sound, 1);
     CHECK_EQ(b.last_station, 0);
+    CHECK_EQ(b.tape_autorun, 1);
     buf[13] = 101;
     crc = dx_crc32(buf + 12, 8);
     buf[8] = (uint8_t)crc;
@@ -337,6 +386,9 @@ TEST(setters)
     CHECK_EQ(dx_settings_set_ui_sound(&s, 0), 1);
     CHECK_EQ(dx_settings_set_station(&s, 7), 0);
     CHECK_EQ(dx_settings_set_station(&s, 6), 1);
-    CHECK_EQ(s.changes, 4);
+    CHECK_EQ(dx_settings_set_tape_autorun(&s, 2), 0);
+    CHECK_EQ(dx_settings_set_tape_autorun(&s, 1), 0);
+    CHECK_EQ(dx_settings_set_tape_autorun(&s, 0), 1);
+    CHECK_EQ(s.changes, 5);
     CHECK_STR(dx_save_reason(DX_SAVE_BAD_CRC), "ignored: bad crc");
 }

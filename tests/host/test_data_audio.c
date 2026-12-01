@@ -21,7 +21,7 @@
 #define DENY_HZ   180
 #define MOVE_HZ   1400
 
-#define HINT_SETTINGS "PUSH: open"
+#define HINT_SETTINGS "TURN: move  PUSH: open"
 #define HINT_ROW      "TURN: move  PUSH: adjust  HOLD: back"
 #define HINT_ADJUST   "TURN: level  PUSH: done"
 #define HINT_SOUND    "TURN: move  PUSH: change  HOLD: back"

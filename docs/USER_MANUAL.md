@@ -399,7 +399,7 @@ The year runs from 2000 to 2099. The setter starts from the current time, or fro
 
 ### SETTINGS
 
-SETTINGS is a list with one row, `Audio`. PUSH on it opens the [audio page](#sound-levels), on every Pip-OS.
+SETTINGS is a list with two rows. PUSH on `Audio` opens the [audio page](#sound-levels), on every Pip-OS. PUSH on `Tape autorun` steps it between `On` and `Off`, and the card keeps it. It starts `On`.
 
 ![SETTINGS](../tests/golden/data_settings.png)
 

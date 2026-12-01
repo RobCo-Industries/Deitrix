@@ -35,10 +35,11 @@ typedef struct dx_settings {
     uint8_t volume;       /* 0 to 100 */
     uint8_t ui_sound;     /* 0 off, 1 on, 2 full, 3 full + hum */
     uint8_t last_station; /* 1 to 6, or 0 for none */
+    uint8_t tape_autorun; /* 1: a tape that goes in starts its start item. 0: it does not */
     uint32_t changes;     /* counts changes, for the saves */
 } dx_settings_t;
 
-/* The defaults: tab 0, `volume`, UI sound on, no station. */
+/* The defaults: tab 0, `volume`, UI sound on, no station, tape autorun on. */
 void dx_settings_defaults(dx_settings_t *s, uint8_t volume);
 
 /* Setters: 1 when the value changed, and then they count a change. A
@@ -47,6 +48,7 @@ int dx_settings_set_tab(dx_settings_t *s, int tab);
 int dx_settings_set_volume(dx_settings_t *s, int volume);
 int dx_settings_set_ui_sound(dx_settings_t *s, int level);
 int dx_settings_set_station(dx_settings_t *s, int number);
+int dx_settings_set_tape_autorun(dx_settings_t *s, int on);
 
 /* Writes the 20 bytes of DEITRIX.SAV. */
 void dx_settings_encode(const dx_settings_t *s, uint8_t out[DX_SETTINGS_SIZE]);

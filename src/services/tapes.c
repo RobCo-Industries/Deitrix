@@ -8,6 +8,7 @@
  */
 #include "services/services.h"
 
+#include "content.h"
 #include "model/util.h"
 #include "platform/platform.h"
 
@@ -121,6 +122,8 @@ static void init(uint32_t now_ms)
     slot = dx_plat_sysinfo(&si) == 0 && si.abi_version >= DX_ABI_1_4 &&
            (si.hw_flags & DX_HW_TAPE) != 0;
     dx_plat_log(slot ? "deitrix: tape slot on\n" : "deitrix: tape slot off\n");
+    dx_plat_log(dx_content_settings()->tape_autorun ? "deitrix: tape autorun on\n"
+                                                    : "deitrix: tape autorun off\n");
 }
 
 static uint32_t tick(uint32_t now_ms, unsigned *flags)
