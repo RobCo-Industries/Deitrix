@@ -77,7 +77,7 @@ The device has a mode selector with five positions, a list knob that you turn an
 | List knob, a long push | Goes back one level from a nested view. It never changes the tab. | `HOLD` |
 | Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. On the audio page it closes the page and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
 | Radio tuner | On RADIO, moves to the previous or the next station and tunes it, one station per detent. On any other tab it does nothing and the low tone plays. Culvert uses it too. | `TUNER` |
-| Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. The audio page shows the new level at its next frame. | None |
+| Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. A bar in the footer shows the level for 1.5 s after the last detent, and Deitrix keeps the level on the card. | None |
 | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. | None |
 | Power button | A short press: Pip-OS turns the screen off, and back on. Deitrix runs on. Held 3 s, or `[input] power_hold_ms`: Pip-OS halts. | None |
 
@@ -85,7 +85,7 @@ A nested view is a page you open from a list: an item's detail, an open note, a 
 
 The rest of this manual names each control by the word the screen shows: TURN for the list knob's turn, WHEEL for the submenu wheel, PUSH for the push and HOLD for the long push.
 
-Pip-OS handles the volume wheel, the flashlight button and the power button itself. Deitrix gets an event for each and does nothing with it. The audio page reads the volume from Pip-OS, so it shows a wheel turn at its next frame. Every control still works while the screen is white or off.
+Pip-OS handles the volume wheel, the flashlight button and the power button itself. For a turn of the volume wheel, Deitrix shows a `VOLUME` bar in place of the footer hint for 1.5 s after the last detent. The controls still work as the hidden hint says. A turn plays the high tone, and the low tone at 0 or 100, where the level stays. The audio page follows the turn at once. While a holotape runs the tape gets the turn, and Deitrix reads the new volume when the tape ends, with no bar. Deitrix gets an event for each button too and does nothing with it. Every control still works while the screen is white or off.
 
 On a board, the four encoders sit on GPIO: the list knob with its push, the submenu wheel, the tuner and the volume wheel. The mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
@@ -389,7 +389,7 @@ A step applies at once, to the sound that plays too. With UI sounds on and the r
 
 A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50 for games. A long tune at full level is far louder than the short interface sounds, so it starts lower. A level you set stays. A card whose levels were stored before keeps its stored numbers after an update. To get the built-in values back, remove `/PIPBOY/PIPOS.SET` from the card, or set the four levels by hand.
 
-Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
+Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. At power-on the volume Pip-OS starts at wins over the one in `DEITRIX.SAV`. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
 
 An older Pip-OS has no sound levels: the page shows `Volume` and `UI sounds` only.
 
@@ -525,11 +525,11 @@ Deitrix saves two files in `/PIPBOY/SAVE/` on the card:
 | `DEITRIX.SAV` | The last tab, the volume, UI sounds off, on, full or full with the hum, and the last station |
 | `INV.SAV` | The count and the mark of every item |
 
-On a Pip-OS with sound levels, Pip-OS also writes `/PIPBOY/PIPOS.SET` when Deitrix asks. It holds the volume and the four [sound levels](#sound-levels), and Pip-OS reads it at the next power-on. Deitrix asks after a change of the volume or of a level. It also asks once at power-on when the volume in `DEITRIX.SAV` differs from the one Pip-OS started at.
+On a Pip-OS with sound levels, Pip-OS also writes `/PIPBOY/PIPOS.SET` when Deitrix asks. It holds the volume and the four [sound levels](#sound-levels), and Pip-OS reads it at the next power-on. Deitrix asks after a change of the volume or of a level, a turn of the volume wheel included. At power-on the volume Pip-OS starts at wins: when `DEITRIX.SAV` holds another one, Deitrix takes the one of Pip-OS and writes both files once.
 
 You never save by hand. Deitrix writes a file 2 seconds after the last change, and at most 10 seconds after the first one. It writes only when a value changed. Before a holotape runs, it writes at once.
 
-A turn of the volume wheel is not a change, so Deitrix saves nothing for it. A press of the power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS. Deitrix writes nothing then, so a change that is not on the card yet is lost.
+A turn of the volume wheel is a change: both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A press of the power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS. Deitrix writes nothing then, so a change that is not on the card yet is lost.
 
 When the card cannot be written, Deitrix tries again 5 seconds later, up to 3 times, then waits for the next change. This holds for `PIPOS.SET` too, on a missing, locked or full card. Your changes stay on screen and in force but are not on the card, and the header shows the [unsaved mark](#the-unsaved-mark). They are lost at power-off. On TAPES, starting a tape then shows `Save failed. Push again runs it.`.
 
