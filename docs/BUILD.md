@@ -140,6 +140,14 @@ Deitrix's Makefile lists the tapes in `TAPES` and passes them to Pip-OS as `TAPE
 
 To put a tape on a card by hand, copy its `.HTP` file to the card's `/PIPBOY/HOLO/` folder.
 
+To make an audio item by hand, wrap a raw sound with RobCo-Core's tool:
+
+```sh
+python3 external/pip-os/external/robco-core/tools/rimg.py data SOUND.U8 -o VOICE.HTP --kind audio --name VOICE --title "Field recording"
+```
+
+Add `--rate 37500` for the higher rate, and `--loop` for an item that starts again at its end. The input is raw unsigned 8-bit mono at that rate, 8000 Hz without `--rate`. The tool converts nothing. One minute is 480000 bytes at 8000 Hz and 2250000 bytes at 37500 Hz. Copy the item to `/PIPBOY/HOLO/` on the card, or to the root of a tape.
+
 ## Put it on a real card
 
 This follows Pip-OS's [A real card](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/BUILD.md#a-real-card). These steps, with the Mac commands below, produced a card that booted Deitrix on a Pi Zero W 1.1 on 2026-11-24. No other board and no other host has been tried. See [TESTING.md](TESTING.md#real-hardware).

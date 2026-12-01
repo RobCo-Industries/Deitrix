@@ -78,7 +78,7 @@ The device has a mode selector with five positions, a list knob that you turn an
 | Submenu wheel | Moves to the previous or the next sub-tab. After the last comes the first, and before the first the last. On a tab with one page it does nothing and the low tone plays. In an item's detail it closes the detail and changes the category. In an open note it closes the note and changes the sub-tab. In the clock setter it closes the setter without storing and changes the sub-tab. On the audio page it closes the page and changes the sub-tab. In a place's detail it closes the detail and shows the other map. | `WHEEL` |
 | Radio tuner | On RADIO, moves to the previous or the next station and tunes it, one station per detent. On any other tab it does nothing and the low tone plays. Culvert uses it too. | `TUNER` |
 | Volume wheel | Pip-OS moves the master volume by 5 per detent, on every tab and while a holotape runs. A bar in the footer shows the level for 1.5 s after the last detent, and Deitrix keeps the level on the card. | None |
-| Flashlight button | Pip-OS turns the whole screen white, and back on. In the light the list knob, its push, the submenu wheel and the tuner do nothing. | None |
+| Flashlight button | Pip-OS turns the whole screen white, and back on. In the light the list knob, its push, the submenu wheel and the tuner do nothing. The radio and a recording play on. | None |
 | Power button | A short press: Pip-OS turns the screen off, and back on. Off, Deitrix sleeps: see [Standby](#standby). Held 3 s, or `[input] power_hold_ms`: Pip-OS halts. | None |
 
 A nested view is a page you open from a list: an item's detail, an open note, a place's detail, the clock setter, the audio page. From inside any of them, the submenu wheel closes the view and changes the sub-tab: the category in INV, the sub-tab in DATA, the map in MAP. The clock setter closes without storing. With one sub-tab the wheel does nothing, the view stays and the low tone plays. Only the long push goes back one level.
@@ -87,7 +87,7 @@ The rest of this manual names each control by the word the screen shows: TURN fo
 
 Pip-OS handles the volume wheel, the flashlight button and the power button itself. For a turn of the volume wheel, Deitrix shows a `VOLUME` bar in place of the footer hint for 1.5 s after the last detent. The controls still work as the hidden hint says. A turn plays the high tone, and the low tone at 0 or 100, where the level stays. The bar always shows the volume in force: a step of the `Volume` row on the audio page moves it too. The audio page follows the turn at once. While a holotape runs the tape gets the turn, and Deitrix reads the new volume when the tape ends. No bar comes up then, and a bar still shown takes the new volume. Deitrix gets an event for each button too.
 
-While the screen is white, Deitrix drops a turn of the list knob, its push, its long push, a turn of the submenu wheel and a turn of the tuner. They change nothing and play no sound, and the long push does not end the light. The mode selector still changes the tab, and its sound plays. The volume wheel, its bar and its tone work as always. The radio plays on, and the clock, the autosave and the tape slot run on. Deitrix keeps drawing the tab underneath, so the right picture shows at once when the light ends. Two controls end the light: the flashlight button, which turns the screen back on, and a short press of the power button, which turns it off. The light has no time limit.
+While the screen is white, Deitrix drops a turn of the list knob, its push, its long push, a turn of the submenu wheel and a turn of the tuner. They change nothing and play no sound, and the long push does not end the light. The mode selector still changes the tab, and its sound plays. The volume wheel, its bar and its tone work as always. The radio and a recording play on, and the clock, the autosave and the tape slot run on. Deitrix keeps drawing the tab underneath, so the right picture shows at once when the light ends. Two controls end the light: the flashlight button, which turns the screen back on, and a short press of the power button, which turns it off. The light has no time limit.
 
 A holotape gets the flashlight button's event while it runs, and Deitrix does not. If the light is still on when the tape ends, Deitrix takes the screen as on, and the list controls work in the light. One press of the flashlight button ends the light then.
 
@@ -95,9 +95,9 @@ On a board, the four encoders sit on GPIO: the list knob with its push, the subm
 
 ### Standby
 
-A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, writes every save that waits, and hides the volume bar and any tape notice. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
+A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, pauses a recording that plays and keeps its place, writes every save that waits, and hides the volume bar and any tape notice. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
 
-The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. Every change not yet on the card, such as one that failed at power-off or a volume turn made just before, is written at once, before the first frame. The first frame shows the [unsaved mark](#the-unsaved-mark) only when a change is still not on the card. This holds after a standby of any length.
+The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. A paused recording stays paused: a push on it on TAPES resumes it where it stopped. Every change not yet on the card, such as one that failed at power-off or a volume turn made just before, is written at once, before the first frame. The first frame shows the [unsaved mark](#the-unsaved-mark) only when a change is still not on the card. This holds after a standby of any length.
 
 The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A detent at the end of the range changes nothing and does not delay the write.
 
@@ -269,12 +269,13 @@ TAPES lists the items of the card, in `/PIPBOY/HOLO/`, with the extension `.HTP`
 
 ![TAPES with a game, a recording, a text and an unknown kind](../tests/golden/data_tapes_kinds.png)
 
-This Deitrix plays no recording and shows no text: only a game or a tool runs. The kinds ran in QEMU and on the host, not on a board.
+A game or a tool runs, and a recording plays: see [Recordings](#recordings). This Deitrix shows no text. The kinds ran in QEMU and on the host, not on a board.
 
 | Key | What it does |
 |---|---|
 | TURN | Move the selection |
-| PUSH | Runs a game or a tool. On a recording, a text or a `?` item it starts nothing and says `This item needs a newer system.` |
+| PUSH | Runs a game or a tool. Plays, pauses or resumes a recording. On a text or a `?` item it starts nothing and says `This item needs a newer system.` |
+| HOLD | Stops the recording that plays or is paused, when it is the selected row. It goes back to its start. |
 
 A tape takes the whole screen while it runs. When it ends, Deitrix comes back on TAPES. When you turn the mode selector while a tape runs, Pip-OS ends a tape that still runs one second later, and Deitrix shows the selector's tab.
 
@@ -282,7 +283,7 @@ When you push the list knob, Deitrix does this:
 
 ```mermaid
 flowchart TD
-    A[PUSH on an item] --> B{A program?}
+    A[PUSH on an item that is no recording] --> B{A program?}
     B -- no --> C["This item needs a newer system."]
     B -- yes --> D[Write every change not on the card yet]
     D -- write failed --> E["Save failed. Push again runs it."]
@@ -304,7 +305,9 @@ After a tape, one line under the list says how it ended:
 |---|---|
 | `Tape ended, status N.` | The tape ended by itself. N is the number it returned, and the tape decides what it means. Culvert always returns 0. |
 | `Tape was stopped by the system.` | The tape crashed and Pip-OS stopped it |
-| `This item needs a newer system.` | The item is no program, and this Deitrix has no player for it. Nothing started. |
+| `This item needs a newer system.` | The item is a text or a kind this Deitrix does not know, or a recording in a format it does not know. Nothing started. |
+| `The item could not be read.` | A recording could not be opened or read, or its file is wrong. It stopped, or did not start. |
+| `Tape pulled while playing.` | You pulled the slot card while one of its recordings played. The sound stopped. |
 | `Not a holotape.` | The file failed Pip-OS's checks |
 | `Card error.` | The card failed while Pip-OS read the tape |
 | `Tape not found.` | The file is no longer on the card |
@@ -318,6 +321,24 @@ The line goes away when you move the selection or leave TAPES.
 |---|---|
 | `No holotapes on the card.` | `/PIPBOY/HOLO/` holds no item that TAPES shows |
 | `The holotapes could not be read.` | Pip-OS could not list the tapes |
+
+#### Recordings
+
+A recording is an item of the `AUDIO` kind. PUSH on it plays it. PUSH on the recording that plays pauses it, and PUSH again resumes it where it stopped. HOLD on it, playing or paused, stops it and takes it back to its start. On another row HOLD does nothing.
+
+![TAPES while a recording plays](../tests/golden/data_tapes_playing.png)
+
+The row of the current recording reads `PLAYING` or `PAUSED` in place of `AUDIO`, wherever the selection is. The line under the list says `Playing 02:14 of 05:30` while it plays, and `Paused 02:14` while it is paused. It counts once a second. A result line of the selected row takes its place until the selection moves.
+
+| Row | Key | Footer |
+|---|---|---|
+| A recording that does not play | PUSH plays it | `TURN: move  PUSH: play` |
+| The recording that plays | PUSH pauses it, HOLD stops it | `PUSH: pause  HOLD: stop` |
+| The paused recording | PUSH resumes it, HOLD stops it | `PUSH: resume  HOLD: stop` |
+
+A recording plays on every tab, and in the light. The radio and a recording never play together: a recording stops the station, and a station pauses the recording. A second recording pauses the first. Each of the last 16 recordings keeps its place until power-off, so a push plays it on from there. Standby pauses a recording, and so does running a program: it stays paused after the program. A recording that ends goes back to its start, and the next one does not start by itself. The mode selector ends a game, never a recording. The tuner does nothing on TAPES, and the low tone plays. A recording plays at the `Recordings` level of the [audio page](#sound-levels).
+
+The player ran in QEMU and on the host, with the slot card served from memory. Nothing ran on a board, and nobody heard it.
 
 #### The tape slot
 
@@ -342,6 +363,8 @@ Each change shows a notice in the footer for 3 seconds, on any tab. The keys kee
 A card can take a moment to load. Until the notice shows, its tapes are not in the list.
 
 If you pull the card while one of its tapes runs, Pip-OS stops the tape. Deitrix comes back on TAPES with `Tape pulled while running.`, and the tape is gone from the list.
+
+If you pull the card while one of its recordings plays, the sound stops at once, and TAPES shows `Tape pulled while playing.`. On another tab the footer notice tells it. A recording of the boot card plays on. Put the same card back in, and a push on the recording goes on where it stopped. A recording of the slot card reads `SLOT PLAYING` or `SLOT PAUSED`.
 
 Nobody has tried a slot on real hardware yet. The tests use a slot that Pip-OS fakes in memory.
 
@@ -391,7 +414,7 @@ The volume sets every sound. Four sound levels set each kind of sound under it. 
 | `Volume` | Every sound of the device |
 | `Radio tunes` | Stations that play a tune |
 | `Effects` | Key tones, the tables of `Full`, the hum, the tape sounds, the tuner and the sounds of the boot |
-| `Recordings` | Recorded stations, and tapes that play a recording |
+| `Recordings` | Recorded stations, and recordings on TAPES |
 | `Games` | Holotape games such as Culvert |
 | `UI sounds` | `Off`, `On`, `Full` or `Full + hum` |
 
@@ -518,7 +541,7 @@ RADIO plays music. It lists the stations and says what plays. It has no sub-tabs
 | Part | What it shows |
 |---|---|
 | Stations | One row per station. The one that plays shows `ON AIR`. A dim station has a missing or broken file. |
-| Now playing | `Playing` and the station's name, then `tune` or `recording`. When nothing plays, `Radio off.`. |
+| Now playing | `Playing` and the station's name, then `tune` or `recording`. While a recording of TAPES plays, `Playing tape` and its title, and no station shows `ON AIR`. When nothing plays, `Radio off.`. |
 
 TURN moves one cursor through the stations. It stops at the first and the last station, and the low tone plays. The selected row is inverse.
 
@@ -526,8 +549,8 @@ The tuner moves the same cursor, one station per detent, and tunes that station 
 
 | Row | Key | What it does |
 |---|---|---|
-| A station | PUSH | Starts it. On the station that plays, stops it and turns the radio off. |
-| A station | TUNER | Moves to the previous or the next station and tunes it |
+| A station | PUSH | Starts it, and pauses a recording that plays. On the station that plays, stops it and turns the radio off. |
+| A station | TUNER | Moves to the previous or the next station and tunes it, and pauses a recording that plays |
 | A station | WHEEL | Does nothing, and the low tone plays |
 
 The radio keeps playing on the other tabs. At power-on it does not start: the cursor waits on the last station you played. Running a holotape stops it. The volume and UI sounds are set on the [audio page](#sound-levels), DATA, SETTINGS, and saved on the card.
@@ -609,7 +632,9 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `Save failed. Push again runs it.` | The card cannot be written | Check the card. A second push runs the tape without the save. |
 | `Tape was stopped by the system.` | The tape crashed | Report it to the tape's author |
 | `Not a holotape.` | The file is damaged or not a holotape | Copy the tape again |
-| `This item needs a newer system.` | The item is a recording, a text or a kind this Deitrix does not know, and it has no player for it | Nothing to do: only a game or a tool runs |
+| `This item needs a newer system.` | The item is a text or a kind this Deitrix does not know, or a recording in a format it does not know | Nothing to do: a game or a tool runs, and a recording in a known format plays |
+| `The item could not be read.` | The recording is damaged, or the card failed | Copy the item again. Check the card. |
+| `Tape pulled while playing.` | You pulled the slot card while its recording played | Put the card back and push on the recording: it goes on where it stopped |
 | Culvert starts at level 1 again | Its save `CULVERT.SAV` was missing or damaged | Nothing to fix. The next solved level writes a new save. |
 | `No map on the card.` | `MAP.INI` is missing, broken or holds no valid map | Read the line under it. Run `tools/check_content.py`. |
 | `No stations on the card.` | `RADIO.INI` is missing or broken | Read the line under it. Run `tools/check_content.py`. |
