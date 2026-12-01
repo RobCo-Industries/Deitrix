@@ -44,7 +44,7 @@ This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on 
 | Left, Right | Submenu wheel | The previous or the next sub-page. After the last comes the first. On a tab with one page it does nothing. In an item's detail, an open note, the clock setter and a place's detail it closes the view and changes the sub-page. With one sub-page it does nothing and the view stays. |
 | `[`, `]` | Radio tuner | Tunes the radio on RADIO |
 | `-`, `=` | Volume wheel | Pip-OS moves the master volume by 5 per detent. Deitrix shows the level in the footer for 1.5 s and keeps it. |
-| `l` | Flashlight button | Pip-OS turns the screen white, and back on. Deitrix runs on. |
+| `l` | Flashlight button | Pip-OS turns the screen white, and back on. In the light Deitrix drops the list knob, its push, the submenu wheel and the tuner. |
 | `p` | Power button, a short press | Pip-OS turns the screen off, and back on. Deitrix runs on. |
 | `P` | Power button, held | Pip-OS halts. Deitrix writes nothing first, so a change not yet on the card is lost. |
 | Ctrl-A, then x | | Quits QEMU |
