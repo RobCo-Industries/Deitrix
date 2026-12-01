@@ -13,6 +13,7 @@
 #include "screens/radio_screen.h"
 #include "screens/screens.h"
 #include "services/services.h"
+#include "ui/frame.h"
 
 #define CHECK_INT(a, b) CHECK_EQ((int64_t)(a), (int64_t)(b))
 
@@ -774,4 +775,133 @@ TEST(the_hum_comes_back_after_13_days)
     dx_app_step(&app);
     STEP_FOR(&app, wake, 1000, dx_hum_running());
     CHECK_INT(dx_hum_running(), 1);
+}
+
+/* ---- Saves around the standby -------------------------------------------
+ * Asleep, a wheel change is written by the autosave's own rules: 2 s
+ * after the last change, at the latest 10 s after the first. */
+
+/* Steps every 100 ms for `ms`, a wheel detent down at each whole
+ * `every` ms from the start. The tick of the first levels store, or 0. */
+static uint32_t wheel_asleep(dx_app_t *app, uint32_t ms, uint32_t every)
+{
+    uint32_t t0 = fake.ticks;
+    uint32_t stored = 0;
+    uint32_t t;
+
+    for (t = 0; t <= ms; t += 100) {
+        fake.ticks = dx_ticks_add(t0, t);
+        if (t % every == 0) {
+            fake_wheel(-1);
+        }
+        dx_app_step(app);
+        if (stored == 0 && fake.store_count > 0) {
+            stored = fake.ticks;
+        }
+    }
+    return stored;
+}
+
+TEST(a_wheel_asleep_is_written_10_s_after_the_first_change)
+{
+    dx_app_t app;
+    uint32_t t0;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    t0 = fake.ticks;
+    CHECK_INT(wheel_asleep(&app, 15000, 1000), dx_ticks_add(t0, DX_SAVE_MAX_MS));
+}
+
+TEST(a_wheel_at_its_limit_asleep_moves_no_write)
+{
+    dx_app_t app;
+    uint32_t t0;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    fake.volume = 5;
+    sleep_now(&app);
+    t0 = fake.ticks;
+    /* 5 to 0, then events at 0 that change nothing, every 500 ms. */
+    CHECK_INT(wheel_asleep(&app, 6000, 500), dx_ticks_add(t0, DX_SAVE_QUIET_MS));
+    CHECK_INT(fake.store_count, 1);
+}
+
+TEST(a_turn_just_before_the_wake_keeps_its_time)
+{
+    dx_app_t app;
+    uint32_t turn;
+    int i;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    sleep_now(&app);
+    turn = fake.ticks;
+    fake_wheel(-1);
+    dx_app_step(&app);
+    fake.ticks = dx_ticks_add(turn, 1900);
+    fake.log[0] = '\0';
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(app.asleep, 0);
+    for (i = 0; i < 40 && fake.store_count == 0; i++) {
+        fake.ticks = dx_ticks_add(fake.ticks, 100);
+        dx_app_step(&app);
+    }
+    CHECK_INT(fake.store_count, 1);
+    CHECK(dx_ticks_since(turn, fake.ticks) <= DX_SAVE_QUIET_MS);
+    /* The wake writes it before its frame. */
+    {
+        const char *save = strstr(fake.log, "deitrix: save PIPOS.SET ok\n");
+        const char *on = strstr(fake.log, "deitrix: power on\n");
+
+        CHECK(save != NULL && on != NULL && save < on);
+    }
+}
+
+/* The header's "!" at its place, or NULL. */
+static const fake_text_t *mark_drawn(void)
+{
+    const fake_text_t *t = fake_find_text("!");
+
+    return t != NULL && t->x == DX_MARK_X ? t : NULL;
+}
+
+TEST(a_flush_that_worked_leaves_no_mark_on_the_wake_frame)
+{
+    dx_app_t app;
+    int i;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 100000;
+    for (i = 0; i < 400 && !dx_autosave_marked(); i++) {
+        wait_step(&app);
+    }
+    CHECK_INT(dx_autosave_marked(), 1);
+    fake.save_fail = 0;
+    off(&app);
+    CHECK(fake_find_save(DX_INV_NAME) != NULL);
+    fake.ticks += 500;
+    fake_clear_draws();
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 1);
+    CHECK(mark_drawn() == NULL);
+}
+
+TEST(a_failed_flush_shows_the_mark_on_the_wake_frame)
+{
+    dx_app_t app;
+
+    boot(&app, INV, DX_UI_SOUND_ON);
+    count_knife(&app);
+    fake.save_fail = 100000;
+    off(&app);
+    CHECK_INT(dx_autosave_marked(), 0);
+    fake.ticks += 500;
+    fake_clear_draws();
+    fake_power();
+    dx_app_step(&app);
+    CHECK_INT(fake.presents, 1);
+    CHECK(mark_drawn() != NULL);
 }

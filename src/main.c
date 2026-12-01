@@ -76,7 +76,6 @@ int dx_app_init(dx_app_t *app, const dx_screen_t *const *screens, int count)
     app->light = 0;
     app->asleep = 0;
     app->store_wait = 0;
-    app->store_at = 0;
     dx_latch_init(&app->latch);
     enter(app);
     return 0;
@@ -339,7 +338,6 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 static void standby(dx_app_t *app)
 {
     app->asleep = 1;
-    app->store_wait = 0;
     dx_radio_stop();
     dx_hum_halt();
     /* A station in the tuning state leaves its tuner sound to play. */
@@ -360,16 +358,17 @@ static void wake(dx_app_t *app)
     uint32_t ticks;
     int valid;
 
-    /* A wheel turn that waits is counted: the autosave writes it. */
     app->asleep = 0;
     app->store_wait = 0;
+    ticks = dx_plat_ticks();
+    /* A wheel turn that waits goes to the card now, before the frame, and
+     * the mark follows. The tick counter may have wrapped in standby: the
+     * deadlines kept from before it start again from the wake. */
+    dx_autosave_resume(ticks);
     dx_volume_sync();
     follow_mode(app, DX_MODE_NONE);
     ticks = dx_plat_ticks();
     app->ctx.now_ms = ticks;
-    /* The tick counter may have wrapped in standby: the deadlines kept
-     * from before it start again from the wake. */
-    dx_autosave_resume(ticks);
     dx_hum_resume(ticks);
     wake_services(app);
     s = active(app);
@@ -488,8 +487,8 @@ static uint32_t wait_time(const dx_app_t *app)
 }
 
 /* One step of standby: no tick and no frame. The wait ends at an event,
- * at the end of a wheel turn's quiet time, or after DX_UPTIME_SAMPLE_MS,
- * so the uptime sees every wrap of the tick counter. */
+ * at the autosave's next run while a wheel turn waits, or after
+ * DX_UPTIME_SAMPLE_MS, so the uptime sees every wrap of the tick counter. */
 static void sleep_step(dx_app_t *app)
 {
     uint32_t ticks = dx_plat_ticks();
@@ -499,12 +498,11 @@ static void sleep_step(dx_app_t *app)
 
     dx_uptime_s(ticks, NULL);
     if (app->store_wait) {
-        t = until(ticks, dx_ticks_add(app->store_at, DX_SAVE_QUIET_MS));
-        if (t == 0) {
-            /* One write pair per turn: no service ticks to do it. */
-            dx_autosave_flush(ticks);
-            app->store_wait = 0;
-        } else if (t < timeout) {
+        /* The autosave's own rules: no service ticks to run them. */
+        uint32_t next = dx_autosave_poll(ticks);
+
+        app->store_wait = next != 0;
+        if (next != 0 && (t = until(ticks, next)) < timeout) {
             timeout = t;
         }
     }
@@ -515,10 +513,11 @@ static void sleep_step(dx_app_t *app)
         return; /* dropped: the mode and the slot are read at the wake */
     }
     if (ev.code == DX_SYSEV_MASTER && ev.value >= 0 && ev.value <= 100) {
-        /* Pip-OS moved the master: keep it, show and play nothing. */
-        dx_volume_sync();
-        app->store_wait = 1;
-        app->store_at = dx_plat_ticks();
+        /* Pip-OS moved the master: keep it, show and play nothing. An
+         * event that changes nothing starts and moves no write. */
+        if (dx_volume_sync()) {
+            app->store_wait = dx_autosave_poll(dx_plat_ticks()) != 0;
+        }
     } else if (ev.code == DX_SYSEV_SCREEN) {
         screen_state(app, ev.value);
     }

@@ -52,7 +52,6 @@ typedef struct dx_app {
     int light;                         /* 1 while the screen is in the light */
     int asleep;                        /* 1 in standby: the screen is off */
     int store_wait;                    /* asleep: a wheel turn waits to be stored */
-    uint32_t store_at;                 /* the tick of its last wheel event */
 } dx_app_t;
 
 /* The notice of a start where the mode selector gave no position. */
@@ -99,12 +98,13 @@ void dx_start_tab(dx_app_t *app);
  * one event, the next minute change or the earliest wake time, and
  * passes the event to dx_app_input.
  * Asleep it ticks and draws nothing. It waits for one event, or for the
- * end of DX_SAVE_QUIET_MS after the last wheel event while a turn waits
- * to be stored, and never longer than DX_UPTIME_SAMPLE_MS. Each step
- * samples the uptime. Once the quiet time passed it writes the saves
- * with dx_autosave_flush. A master event runs dx_volume_sync and starts
- * the quiet time again. DX_SCREEN_ON wakes the ROM. Every other event is
- * dropped.
+ * next run dx_autosave_poll asks for while a wheel turn waits to be
+ * stored, and never longer than DX_UPTIME_SAMPLE_MS. Each step samples
+ * the uptime. The autosave writes by its own rules: DX_SAVE_QUIET_MS
+ * after the last change, at the latest DX_SAVE_MAX_MS after the first. A
+ * master event runs dx_volume_sync, and a change goes to
+ * dx_autosave_poll; an event that changes nothing moves no write.
+ * DX_SCREEN_ON wakes the ROM. Every other event is dropped.
  */
 void dx_app_step(dx_app_t *app);
 
@@ -121,7 +121,9 @@ void dx_app_step(dx_app_t *app);
  * value that changes nothing or is out of range does nothing. Every
  * other system event does nothing. Asleep it drops every event:
  * dx_app_step takes them then.
- * The wake reads the master with dx_volume_sync, shows the tab of the
+ * The wake first writes every change not on the card with
+ * dx_autosave_resume, so the unsaved mark of its frame is true, then
+ * reads the master with dx_volume_sync, shows the tab of the
  * mode selector with no sound, wakes every service and the screen's
  * tick, draws the frame, and logs "deitrix: power on" after its present.
  * A tab change logs its tab line before that. */

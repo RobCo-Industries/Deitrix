@@ -97,9 +97,9 @@ On a board, the four encoders sit on GPIO: the list knob with its push, the subm
 
 A short press of the power button turns the screen off, and Deitrix sleeps. It stops the radio and every sound, writes every save that waits, and hides the volume bar and any tape notice. Then it takes no control until the screen comes on again. The list knob, its push, the submenu wheel, the tuner, the mode selector and the tape slot do nothing while it sleeps. Deitrix keeps the tab, the open view, every selection, the last station and the settings.
 
-The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. A save that failed at power-off is tried again at once, and the header shows the [unsaved mark](#the-unsaved-mark) while it still fails. This holds after a standby of any length.
+The next short press turns the screen on. The flashlight button turns it white first, and Deitrix sleeps on behind the white; its next press turns the screen on. At the wake Deitrix shows the view it left, such as an item's detail or an open note. When the mode selector moved while it slept, it shows that tab. The radio stays off, and no sound plays. Every change not yet on the card, such as one that failed at power-off or a volume turn made just before, is written at once, before the first frame. The first frame shows the [unsaved mark](#the-unsaved-mark) only when a change is still not on the card. This holds after a standby of any length.
 
-The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent.
+The volume wheel still works while Deitrix sleeps. Pip-OS moves the volume, Deitrix shows no bar and plays no tone, and both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A detent at the end of the range changes nothing and does not delay the write.
 
 A holotape gets the power button's event while it runs, and Deitrix does not. If the screen is still off when the tape ends, Deitrix runs behind the dark screen until the next press of the power button.
 
@@ -545,7 +545,7 @@ On a Pip-OS with sound levels, Pip-OS also writes `/PIPBOY/PIPOS.SET` when Deitr
 
 You never save by hand. Deitrix writes a file 2 seconds after the last change, and at most 10 seconds after the first one. It writes only when a value changed. Before a holotape runs, it writes at once.
 
-A turn of the volume wheel is a change: both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A short press of the power button writes every change at once, before the screen goes dark. A press held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no warning: see [Standby](#standby) for what that can lose.
+A turn of the volume wheel is a change: both files hold the new volume 2 seconds after the last detent, and at most 10 seconds after the first one. A short press of the power button writes every change at once, before the screen goes dark. The wake writes every change that still waits, before the screen shows. A press held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no warning: see [Standby](#standby) for what that can lose.
 
 When the card cannot be written, Deitrix tries again 5 seconds later, up to 3 times, then waits for the next change. This holds for `PIPOS.SET` too, on a missing, locked or full card. Your changes stay on screen and in force but are not on the card, and the header shows the [unsaved mark](#the-unsaved-mark). They are lost at power-off. On TAPES, starting a tape then shows `Save failed. Push again runs it.`.
 

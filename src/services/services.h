@@ -104,10 +104,19 @@ int dx_autosave_unsaved(void);
  * logs "deitrix: unsaved mark on" or "off", and asks for a redraw. */
 int dx_autosave_marked(void);
 
-/* The wake after standby. A save not on the card is due at the next
- * tick, even one the retries gave up on, and the unsaved mark counts as
- * late: the write at power-off failed. No deadline from before the
- * standby is kept, since the tick counter may have wrapped since. */
+/* One run of the service's write rules with no tick, for standby: it
+ * counts the changes made since, and writes once DX_SAVE_QUIET_MS passed
+ * after the last one or DX_SAVE_MAX_MS after the first. Returns the
+ * next time it wants to run, or 0 for none. */
+uint32_t dx_autosave_poll(uint32_t now_ms);
+
+/* The wake after standby. Call it before the wake reads the master. It
+ * writes at once every change not on the card, a change that waits from
+ * standby too, so no write waits longer for the wake. The unsaved mark
+ * then shows exactly when a change is still off the card. A save that
+ * stays off the card is due again at the next tick. No deadline from
+ * before the standby is kept, since the tick counter may have wrapped
+ * since. */
 void dx_autosave_resume(uint32_t now_ms);
 
 /* ---- Volume ------------------------------------------------------------ */
