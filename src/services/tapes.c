@@ -1,9 +1,8 @@
 /*
- * The tape slot service, ABI 1.4. At start it reads hw_flags: with no
- * slot, or on a Pip-OS before 1.4, it does nothing at all. With a slot
- * it asks holo_eject_event for the changes on each tick. The shell
- * ticks it after every event, a PIP_EV_TAPE included, and TAPES asks
- * after each launch. Each change counts a generation the TAPES list
+ * The tape slot service. At start it reads hw_flags: with no slot, it
+ * does nothing at all. With a slot it asks holo_eject_event for the
+ * changes on each tick. The shell ticks it after every event, a
+ * PIP_EV_TAPE included, and TAPES asks after each launch. Each change counts a generation the TAPES list
  * watches, and queues a notice for the footer.
  *
  * It also holds the tape in the slot, read when it went in: the count

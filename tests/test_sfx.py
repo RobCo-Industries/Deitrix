@@ -2,7 +2,7 @@
 
 QEMU has no sound device, so the test reads the audio trace. A table
 plays as one "op=pcm rate=37500" line with the length and CRC-32 that
-src/services/sfx_table.h gives. Full needs ABI 1.5 and an output that
+src/services/sfx_table.h gives. Full needs an output that
 rests at its midpoint: Pip-OS sets PIP_HW_AUDIO_MID only with [audio]
 system_sound on. Without it the UI sounds row of DATA's audio page
 offers only Off and On, and a saved Full plays the tones.

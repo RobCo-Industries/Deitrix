@@ -1,8 +1,8 @@
 /*
  * The autosave service: it watches the change counters of the settings
  * and the items, and writes a save once the changes stop for
- * DX_SAVE_QUIET_MS, or DX_SAVE_MAX_MS after the first one. From ABI
- * 1.6 it also stores the device's sound levels by the same rules, with
+ * DX_SAVE_QUIET_MS, or DX_SAVE_MAX_MS after the first one. It also
+ * stores the device's sound levels by the same rules, with
  * dx_plat_levels_store, once dx_autosave_note_levels counted a change.
  */
 #include "services/services.h"

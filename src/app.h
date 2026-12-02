@@ -143,8 +143,8 @@ void dx_app_input(dx_app_t *app, const dx_event_t *ev);
 void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev);
 
 /* The master level Pip-OS has at start, 0 to 100, or a negative value
- * when it cannot be read. From ABI 1.6 it reads the level and sets
- * nothing. Before, it reads it with dx_plat_volume(100). */
+ * when it cannot be read. It reads the level and sets nothing. When the
+ * read fails, it reads it with dx_plat_volume(100). */
 int32_t dx_start_volume(void);
 
 /* The master Pip-OS started at, from dx_start_volume, wins over the one

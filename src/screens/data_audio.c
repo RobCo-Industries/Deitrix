@@ -1,8 +1,7 @@
 /*
  * The audio page of DATA's SETTINGS. A push on the Audio row opens it.
- * Its rows: Volume, the master; one gauge for each kind of sound, from
- * ABI 1.6; UI sounds. Without the level calls, or when a read fails at
- * the open, it shows Volume and UI sounds only.
+ * Its rows: Volume, the master; one gauge for each kind of sound; UI
+ * sounds. When a read fails at the open, it shows Volume and UI sounds only.
  *
  * Pip-OS holds the levels: the page reads them when it opens, and each
  * step sets one at once with dx_plat_level_set. Pip-OS also owns the
@@ -47,7 +46,7 @@ static const struct {
     { 0, "sound", "UI sounds", "Tones and sounds of the controls" },
 };
 
-/* The rows shown without the level calls. */
+/* The rows shown when the levels cannot be read. */
 static const int short_rows[] = { ROW_VOLUME, ROW_SOUND };
 
 #define NOTE_ADJUST "Turn to set the level. Push when done."

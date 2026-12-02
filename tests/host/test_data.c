@@ -877,7 +877,7 @@ TEST(tapes_scroll_32)
     CHECK(body_inside());
 }
 
-/* ---- TAPES with a slot, ABI 1.4 -------------------------------------------- */
+/* ---- TAPES with a slot -------------------------------------------------- */
 
 static const dx_service_t *const slot_services[] = { &dx_service_radio, &dx_service_autosave,
                                                      &dx_service_tapes };

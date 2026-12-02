@@ -383,7 +383,7 @@ int32_t dx_plat_holo_list(dx_holo_t *out, uint32_t max)
         }
         h->file[DX_NAME83_SIZE - 1] = '\0';
         h->kind = info[i].subtype;
-        /* 0 before ABI 1.4, where the field was reserved. */
+        /* The item came from the tape slot. */
         h->slot = (info[i].flags & PIP_HOLO_SLOT) != 0;
         for (j = 0; j < DX_HOLO_TITLE_MAX; j++) {
             h->title[j] = info[i].title[j];

@@ -344,7 +344,7 @@ The player ran in QEMU and on the host, with the slot card served from memory. N
 
 #### The tape slot
 
-Some Pip-Boys have a holotape slot: a second card that goes in and out while Deitrix runs. Pip-OS turns it on with `[holotape] slot = on` in `PIPOS.CFG`. Deitrix uses it only when Pip-OS reports a slot. With no slot, or on a Pip-OS older than ABI 1.4, nothing on the screen mentions one.
+Some Pip-Boys have a holotape slot: a second card that goes in and out while Deitrix runs. Pip-OS turns it on with `[holotape] slot = on` in `PIPOS.CFG`. Deitrix uses it only when Pip-OS reports a slot. With no slot, nothing on the screen mentions one.
 
 Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come first in TAPES, and their kind reads `SLOT GAME`, `SLOT UTIL`, `SLOT AUDIO`, `SLOT TEXT` or `SLOT ?`. When a slot tape has the same file name as a tape on the boot card, TAPES shows only the slot tape. Pull the card and the boot card's tape comes back.
 
@@ -450,7 +450,7 @@ A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50
 
 Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. At power-on the volume Pip-OS starts at wins over the one in `DEITRIX.SAV`. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
 
-An older Pip-OS has no sound levels: the page shows `Volume` and `UI sounds` only.
+When Pip-OS cannot read the levels, the page shows `Volume` and `UI sounds` only.
 
 ## Playing Culvert
 

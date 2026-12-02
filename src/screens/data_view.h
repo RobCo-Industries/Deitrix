@@ -55,8 +55,8 @@ void dx_data_settings_draw(const dx_ctx_t *ctx, dx_rect_t r);
 const char *dx_data_settings_hint(void);
 
 /*
- * The audio page: the master volume, one gauge for each kind of sound
- * from ABI 1.6, and UI sounds. Pip-OS holds the levels and the master:
+ * The audio page: the master volume, one gauge for each kind of sound,
+ * and UI sounds. Pip-OS holds the levels and the master:
  * the page reads the levels when it opens and the master for each frame
  * and step, and each step sets one at once. A push on a gauge row starts
  * adjusting it; the list knob then steps its level. A push on UI sounds
@@ -72,8 +72,8 @@ const char *dx_data_settings_hint(void);
 #define DX_DATA_AUDIO_LEVELS   4
 #define DX_DATA_AUDIO_NOTE_DY  132 /* the selected row's line, 8 px under the rows */
 
-/* 1 when the kernel has the level calls, else 0. Without them the page
- * shows Volume and UI sounds only. */
+/* 1 when sys_info answers, else 0. Without it the page shows Volume and
+ * UI sounds only. */
 int dx_data_audio_there(void);
 /* 1 while the page is open. */
 int dx_data_audio_is_open(void);

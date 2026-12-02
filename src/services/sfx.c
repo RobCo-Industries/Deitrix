@@ -2,7 +2,7 @@
  * Sound effects that are samples, not UI tones. The weep is a 140 ms
  * chirp at 37500 Hz from src/services/weep_table.c. The other sounds
  * come from src/services/sfx_table.c, at the same rate. Each needs
- * sample_rate, new in ABI 1.5, and an output that rests at its
+ * the sample rate call and an output that rests at its
  * midpoint, or the play would thump at both ends. On "Full + hum" a
  * service keeps the hum going under the other sounds.
  */

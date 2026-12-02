@@ -2,9 +2,9 @@
 
 QEMU has no sound device, so the test reads the audio trace. The weep
 is one "op=pcm rate=37500 len=5250" line with the CRC-32 of
-src/services/weep_table.c. It needs ABI 1.5 and an output that rests at
-its midpoint: Pip-OS sets PIP_HW_AUDIO_MID only with [audio]
-system_sound on. So the stock card, with the sound off, plays no weep
+src/services/weep_table.c. It needs an output that rests at its
+midpoint: Pip-OS sets PIP_HW_AUDIO_MID only with [audio] system_sound
+on. So the stock card, with the sound off, plays no weep
 and keeps its goldens.
 """
 
