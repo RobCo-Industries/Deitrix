@@ -17,24 +17,27 @@ void dx_notice_clear(dx_notice_q_t *q)
 static void drop(dx_notice_q_t *q, int i)
 {
     for (; i + 1 < q->count; i++) {
-        q->text[i] = q->text[i + 1];
+        dx_mem_copy(q->text[i], q->text[i + 1], DX_NOTICE_LEN);
     }
     q->count--;
 }
 
 void dx_notice_push(dx_notice_q_t *q, const char *text)
 {
+    char cut[DX_NOTICE_LEN];
+
     if (text == NULL) {
         return;
     }
-    if (q->count > 0 && q->text[q->count - 1] == text) {
+    dx_str_cut(cut, DX_NOTICE_LEN, text, dx_str_len(text));
+    if (q->count > 0 && dx_str_eq(q->text[q->count - 1], cut)) {
         return;
     }
     if (q->count == DX_NOTICE_MAX) {
         /* The one shown keeps its time: drop the oldest that waits. */
         drop(q, q->started ? 1 : 0);
     }
-    q->text[q->count++] = text;
+    dx_mem_copy(q->text[q->count++], cut, DX_NOTICE_LEN);
 }
 
 int dx_notice_tick(dx_notice_q_t *q, uint32_t now_ms)

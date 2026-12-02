@@ -680,6 +680,64 @@ TEST(the_same_tape_starts_again)
     dx_voice_stop();
 }
 
+/* Two recordings start inside the time of one notice: the first notice
+ * keeps its own title while it shows. */
+TEST(each_playing_notice_keeps_its_title)
+{
+    dx_app_t app;
+
+    boot(&app, MAP, DX_UI_SOUND_ON);
+    audio_tape("ONE.HTP", "First song");
+    tape_in(&app, DX_HOLO_EV_INSERTED);
+    CHECK_STR(dx_tapes_notice(), "Playing First song");
+    fake_tape_pull();
+    audio_tape("TWO.HTP", "Second song");
+    fake_tape_insert();
+    fake_push(DX_EV_TAPE, 0, 0);
+    steps(&app, 2);
+    CHECK(logged("deitrix: item play TWO.HTP"));
+    CHECK_STR(dx_tapes_notice(), "Playing First song");
+    redraw(&app);
+    CHECK(footer("Playing First song"));
+    /* The removal shows in between. */
+    fake.ticks += DX_NOTICE_MS;
+    steps(&app, 2);
+    CHECK_STR(dx_tapes_notice(), DX_TAPES_OUT);
+    fake.ticks += DX_NOTICE_MS;
+    steps(&app, 2);
+    CHECK_STR(dx_tapes_notice(), "Playing Second song");
+    dx_voice_stop();
+}
+
+/* Two programs end inside the time of one notice: the first result
+ * stays as it was while it shows. */
+TEST(each_result_notice_keeps_its_status)
+{
+    dx_app_t app;
+
+    boot(&app, STAT, DX_UI_SOUND_ON);
+    fake.launch_rc = 1;
+    fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "S");
+    tape_in(&app, DX_HOLO_EV_INSERTED);
+    CHECK_STR(dx_tapes_notice(), "Tape ended, status 1.");
+    fake_tape_pull();
+    fake.launch_rc = 2;
+    fake_add_slot_holo("T.HTP", DX_HOLO_GAME, "T");
+    fake_tape_insert();
+    fake_push(DX_EV_TAPE, 0, 0);
+    steps(&app, 2);
+    CHECK_INT(fake.launch_count, 2);
+    CHECK_STR(dx_tapes_notice(), "Tape ended, status 1.");
+    /* The removal shows in between. */
+    fake.ticks += DX_NOTICE_MS;
+    steps(&app, 2);
+    CHECK_STR(dx_tapes_notice(), DX_TAPES_OUT);
+    fake.ticks += DX_NOTICE_MS;
+    steps(&app, 2);
+    CHECK_STR(dx_tapes_notice(), "Tape ended, status 2.");
+    dx_voice_stop();
+}
+
 TEST(zz_no_leaks)
 {
     fake_reset();

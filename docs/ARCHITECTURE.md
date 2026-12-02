@@ -510,7 +510,7 @@ flowchart TD
     S -- text --> X["Notice: the item needs a newer system"]
 ```
 
-Several bits in one mask lose their order, so a removal queues first, then what the slot holds now. `src/ui/notice.c` holds the queue: up to 4 notices, each shown for 3 s, `DX_NOTICE_MS`. A full queue drops the oldest notice that waits. The same text twice in a row queues once. The service wakes when the notice shown ends and asks for a redraw then. Each change of the notice logs `deitrix: notice <text>`, or `-` when none shows.
+Several bits in one mask lose their order, so a removal queues first, then what the slot holds now. `src/ui/notice.c` holds the queue: up to 4 notices, each shown for 3 s, `DX_NOTICE_MS`. The queue keeps a copy of each text, at most 39 characters, so a caller may write its buffer again at once. A full queue drops the oldest notice that waits. The same text twice in a row queues once. The service wakes when the notice shown ends and asks for a redraw then. Each change of the notice logs `deitrix: notice <text>`, or `-` when none shows.
 
 The footer draws a notice in the normal colour between two small squares, in place of the dim hint. It is not a dialog: it never takes a key, and the keys work as the hidden hint says.
 

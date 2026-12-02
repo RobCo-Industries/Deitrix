@@ -10,9 +10,10 @@
 
 #define DX_NOTICE_MAX 4    /* notices that wait, the one shown included */
 #define DX_NOTICE_MS  3000 /* how long one shows */
+#define DX_NOTICE_LEN 40   /* bytes a notice keeps, its NUL included */
 
 typedef struct dx_notice_q {
-    const char *text[DX_NOTICE_MAX]; /* static strings, oldest first */
+    char text[DX_NOTICE_MAX][DX_NOTICE_LEN]; /* copies, oldest first */
     int count;
     int started;    /* the first one shows since `since` */
     uint32_t since;
@@ -20,9 +21,11 @@ typedef struct dx_notice_q {
 
 void dx_notice_init(dx_notice_q_t *q);
 
-/* Adds text at the end. A full queue drops the oldest notice that does
- * not show yet, so the newest news always gets its turn. The same text
- * as the last one waiting is not added twice. */
+/* Adds a copy of text at the end, so the caller may write its buffer
+ * again at once. A text of DX_NOTICE_LEN bytes or more keeps its first
+ * DX_NOTICE_LEN - 1. A full queue drops the oldest notice that does not
+ * show yet, so the newest news always gets its turn. The same text as
+ * the last one waiting is not added twice. */
 void dx_notice_push(dx_notice_q_t *q, const char *text);
 
 /* Drops the notices that showed for DX_NOTICE_MS by now_ms and starts

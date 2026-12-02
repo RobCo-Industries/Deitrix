@@ -52,9 +52,7 @@ static int slept;                  /* the screen went off: the next report comes
 static char focus[DX_NAME83_SIZE];
 static char playing[40];           /* "Playing <title>" */
 static char ended[32];             /* the result line of a program that started by itself */
-/* "Tape loaded. <n> items.", one text per count: the notice queue keeps
- * the pointer, so a text never changes once it is queued. */
-static char loaded[DX_HOLO_MAX + 1][32];
+static char loaded[32];            /* "Tape loaded. <n> items." */
 
 int dx_tapes_slot(void)
 {
@@ -153,11 +151,11 @@ static const char *loaded_text(int items)
     if (items > DX_HOLO_MAX) {
         items = DX_HOLO_MAX;
     }
-    dx_sb_init(&sb, loaded[items], sizeof(loaded[items]));
+    dx_sb_init(&sb, loaded, sizeof(loaded));
     dx_sb_str(&sb, "Tape loaded. ");
     dx_sb_int(&sb, items);
     dx_sb_str(&sb, items == 1 ? " item." : " items.");
-    return loaded[items];
+    return loaded;
 }
 
 /* One line with a file name. */
