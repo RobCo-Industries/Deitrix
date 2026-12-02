@@ -3,14 +3,14 @@ format = 1
 [project]
 name = "CULVERT"
 title = "Culvert"
-version = "1.0.0"
+version = "0.1.0"
 kind = "holotape"
 subtype = "game"
 icon = "icon.pbm"
 
 [target]
 platform = "pipos"
-abi = "2.0"
+abi = "1.0"
 
 [build]
 backend = "robco"

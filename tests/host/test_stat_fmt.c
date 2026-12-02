@@ -53,12 +53,12 @@ TEST(device_text)
     char b[DX_STAT_TEXT_SIZE];
 
     CHECK_STR(dx_stat_rom_version(), "0.1.0");
-    dx_stat_version3(0x00070100u, b);
-    CHECK_STR(b, "7.1.0");
+    dx_stat_version3(0x00000100u, b);
+    CHECK_STR(b, "0.1.0");
     dx_stat_version3(0xffffffffu, b);
     CHECK_STR(b, "65535.255.255");
-    dx_stat_version2(0x00010002u, b);
-    CHECK_STR(b, "1.2");
+    dx_stat_version2(0x00010000u, b);
+    CHECK_STR(b, "1.0");
     dx_stat_version2(0xffffffffu, b);
     CHECK_STR(b, "65535.65535");
     dx_stat_soc(0x2835u, b);

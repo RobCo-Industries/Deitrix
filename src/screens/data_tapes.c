@@ -10,7 +10,7 @@
  * a launch, one result line shows under the list until the selection
  * moves or the sub-tab is left.
  *
- * With a tape slot, ABI 1.4, the list follows the slot: the tape
+ * With a tape slot, the list follows the slot: the tape
  * service counts each change, and the list reads the holotapes again
  * when the count moved, on the next frame. After a pull the selection
  * stays on the same file, or on the same row when the file left. When a

@@ -1,4 +1,4 @@
-"""The holotape slot of ABI 1.4 in QEMU, with Pip-OS's test backend.
+"""The holotape slot in QEMU, with Pip-OS's test backend.
 
 QEMU has no SD card on SPI0. `make holotest-kernel` builds Pip-OS with
 -DPIPOS_HOLO_TEST, which serves slot cards from guest RAM: each card

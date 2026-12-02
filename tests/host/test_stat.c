@@ -77,8 +77,8 @@ static dx_app_t app;
 static void boot(const char *profile)
 {
     fake_reset();
-    fake.sysinfo.abi_version = 0x00010002u;
-    fake.sysinfo.kernel_version = 0x00070100u;
+    fake.sysinfo.abi_version = 0x00010000u;
+    fake.sysinfo.kernel_version = 0x00000100u;
     fake.sysinfo.soc = 0x2836u;
     fake.sysinfo.mem_total = 1006632960u;
     if (profile != NULL) {
@@ -246,7 +246,7 @@ TEST(about_full_profile)
     key(DX_UI_PAGE_NEXT);
     fake.log[0] = '\0';
     key(DX_UI_PAGE_NEXT);
-    CHECK_STR(fake.log, "deitrix: stat about Deitrix=0.1.0 | Pip-OS=7.1.0 | ABI=1.2 | "
+    CHECK_STR(fake.log, "deitrix: stat about Deitrix=0.1.0 | Pip-OS=0.1.0 | ABI=1.0 | "
                         "SoC=BCM2836 | RAM=960 MiB | Uptime=1d 01:01:01 | Time=no clock\n");
     CHECK_STR(hint(), "WHEEL: page");
     draw_body();

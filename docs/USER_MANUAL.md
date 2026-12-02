@@ -27,12 +27,12 @@ The pictures on this page are the test screenshots of one emulated board. The te
 
 ## What you need
 
-- A device that runs Pip-OS. Pip-OS's [user manual](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/USER_MANUAL.md) lists the boards and the parts.
+- A device that runs Pip-OS. Pip-OS's [user manual](https://github.com/RobCo-Industries/Pip-OS/blob/a390ec51e5a7c76101c78771758f36c62922aeb7/docs/USER_MANUAL.md) lists the boards and the parts.
 - An SD card built for Deitrix. [BUILD.md](BUILD.md) explains how to build one.
 
 ## Turning it on
 
-Pip-OS starts first and prints its boot lines. Among them, `1 HOLOTAPE FOUND` counts the holotapes on the card, and `LOAD ROM(1): DEITRIX 0.1.0` says Deitrix passed Pip-OS's checks. Pip-OS's manual explains [every boot line](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/USER_MANUAL.md#what-you-see-at-boot).
+Pip-OS starts first and prints its boot lines. Among them, `1 HOLOTAPE FOUND` counts the holotapes on the card, and `LOAD ROM(1): DEITRIX 0.1.0` says Deitrix passed Pip-OS's checks. Pip-OS's manual explains [every boot line](https://github.com/RobCo-Industries/Pip-OS/blob/a390ec51e5a7c76101c78771758f36c62922aeb7/docs/USER_MANUAL.md#what-you-see-at-boot).
 
 Deitrix then reads its content and its saves from the card and opens the tab at the mode selector's position. Without a position it opens the tab you used last, or STAT the first time. The radio does not start by itself.
 
@@ -344,7 +344,7 @@ The player ran in QEMU and on the host, with the slot card served from memory. N
 
 #### The tape slot
 
-Some Pip-Boys have a holotape slot: a second card that goes in and out while Deitrix runs. Pip-OS turns it on with `[holotape] slot = on` in `PIPOS.CFG`. Deitrix uses it only when Pip-OS reports a slot. With no slot, or on a Pip-OS older than ABI 1.4, nothing on the screen mentions one.
+Some Pip-Boys have a holotape slot: a second card that goes in and out while Deitrix runs. Pip-OS turns it on with `[holotape] slot = on` in `PIPOS.CFG`. Deitrix uses it only when Pip-OS reports a slot. With no slot, nothing on the screen mentions one.
 
 Put tapes in the root folder of the slot card, as `NAME.HTP`. Slot tapes come first in TAPES, and their kind reads `SLOT GAME`, `SLOT UTIL`, `SLOT AUDIO`, `SLOT TEXT` or `SLOT ?`. When a slot tape has the same file name as a tape on the boot card, TAPES shows only the slot tape. Pull the card and the boot card's tape comes back.
 
@@ -450,7 +450,7 @@ A device starts at 30 for radio tunes, 100 for effects, 80 for recordings and 50
 
 Pip-OS keeps the levels and the volume. The `Volume` row always shows the volume in force, also after a turn of the volume wheel, and a step starts from it. At power-on the volume Pip-OS starts at wins over the one in `DEITRIX.SAV`. Deitrix asks Pip-OS to store the levels on the card with the volume, as for a save, and keeps the volume and UI sounds in `DEITRIX.SAV`.
 
-An older Pip-OS has no sound levels: the page shows `Volume` and `UI sounds` only.
+When Pip-OS cannot read the levels, the page shows `Volume` and `UI sounds` only.
 
 ## Playing Culvert
 
@@ -631,7 +631,7 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `ROM(1) NOT LOADED: ...` at boot | Pip-OS could not load Deitrix | See Pip-OS's [boot table](https://github.com/RobCo-Industries/Pip-OS/blob/7b34d7739ae266ccf546488753504738d44ee279/docs/USER_MANUAL.md#what-you-see-at-boot) |
+| `ROM(1) NOT LOADED: ...` at boot | Pip-OS could not load Deitrix | See Pip-OS's [boot table](https://github.com/RobCo-Industries/Pip-OS/blob/a390ec51e5a7c76101c78771758f36c62922aeb7/docs/USER_MANUAL.md#what-you-see-at-boot) |
 | `!` left of the clock stays | Changes cannot reach the card | Check that the card is in place, not full and not locked. Make a change to try again. Do not power off. |
 | Changes are lost after power-off | The card could not be written, or power went off within 10 seconds of a change | Check the card. Wait until no `!` shows and 10 seconds have passed. |
 | `--:--` in the header | The device has no time | Set it on DATA, CLOCK. Fit a clock chip to keep it. |

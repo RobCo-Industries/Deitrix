@@ -56,9 +56,9 @@ The sample content of the card: `PIPBOY/DATA/` with the profile, items, notes, m
 
 `platform.h` declares `dx_gfx_t`, a table of drawing functions: `clear`, `line`, `rect`, `text`, `polyline`, `arc`, `blit1`, `clip` and `present`. Each call takes its own colour, so no drawing state carries over between calls. `platform.c` maps each one to the Pip-OS call that does it: it sets the colour with `set_color`, then draws. `blit1` fills a background rectangle first when one is given, because `blit_1bpp` draws set bits only. Arguments outside the kernel's limits draw nothing. `DX_COLOR_NONE` is a transparent text background.
 
-Every platform call that starts a sound takes its kind first: `DX_SOUND_RADIO`, `DX_SOUND_SFX`, `DX_SOUND_RECORDINGS` or `DX_SOUND_GAMES`, the values of Pip-OS's `PIP_SND_*`. These are `dx_plat_tone`, `dx_plat_play_seq`, `dx_plat_sample` and `dx_plat_sample_queue`. So no sound starts without a kind. `pip_main()` reads `abi_version` once. On 1.6 or later each of the four calls sets the kind with `sound_kind`, starts the sound, and sets the kind before back when the first call returned 0 or more. A play keeps the kind it started with, so the kind in force is sfx again whenever a platform call returns. No code above `platform.c` holds a kind. On an older Pip-OS the calls only start the sound. A failed kind call never stops the sound. A queued sample that joins a play keeps that play's kind. `dx_plat_master()` reads the master level with `sound_level` and sets nothing. Before 1.6 it returns a negative value.
+Every platform call that starts a sound takes its kind first: `DX_SOUND_RADIO`, `DX_SOUND_SFX`, `DX_SOUND_RECORDINGS` or `DX_SOUND_GAMES`, the values of Pip-OS's `PIP_SND_*`. These are `dx_plat_tone`, `dx_plat_play_seq`, `dx_plat_sample` and `dx_plat_sample_queue`. So no sound starts without a kind. Each of the four calls sets the kind with `sound_kind`, starts the sound, and sets the kind before back when the first call returned 0 or more. A play keeps the kind it started with, so the kind in force is sfx again whenever a platform call returns. No code above `platform.c` holds a kind. A failed kind call never stops the sound. A queued sample that joins a play keeps that play's kind. `dx_plat_master()` reads the master level with `sound_level` and sets nothing. When the read fails it returns a negative value.
 
-Three calls reach the levels of ABI 1.6. `which` is a kind or `DX_LEVEL_MASTER`, 4, the value of `PIP_LEVEL_MASTER`. `dx_plat_level(which)` reads a level with `sound_level(which, PIP_LEVEL_ASK)`. `dx_plat_level_set(which, level)` sets one and returns the level before. `dx_plat_levels_store()` calls `sound_store`, which writes the master and the four levels to `/PIPBOY/PIPOS.SET`. Each passes the kernel's error code on, such as `DX_EIO` or `DX_ENOSPC`.
+Three calls reach the sound levels. `which` is a kind or `DX_LEVEL_MASTER`, 4, the value of `PIP_LEVEL_MASTER`. `dx_plat_level(which)` reads a level with `sound_level(which, PIP_LEVEL_ASK)`. `dx_plat_level_set(which, level)` sets one and returns the level before. `dx_plat_levels_store()` calls `sound_store`, which writes the master and the four levels to `/PIPBOY/PIPOS.SET`. Each passes the kernel's error code on, such as `DX_EIO` or `DX_ENOSPC`.
 
 The seam passes Pip-OS's events through as they are: `DX_EV_BUTTON`, `DX_EV_DIAL`, `DX_EV_TAPE`, `DX_EV_MODE` and `DX_EV_SYSTEM`. The one button is `DX_BTN_PUSH`, the push of the list knob. Its values are `DX_PRESS_RELEASE`, `DX_PRESS_DOWN`, `DX_PRESS_LONG` and `DX_PRESS_CLICK`, so a push ends as press, release and click, or as press, long push and release. A dial event's code names one of three dials: `DX_DIAL_LIST` for the list knob, `DX_DIAL_SUB` for the submenu wheel and `DX_DIAL_TUNE` for the tuner. Its value is the signed detent count. The seam passes an unknown type or code through too, and the UI drops it.
 
@@ -100,7 +100,7 @@ A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK`
 
 A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob detent clockwise, `DX_UI_DOWN`, -1 for one back, `DX_UI_UP`, and 0 for any other event. Clockwise is the next row in a list and the larger value in an editor, so an editor never names UP or DOWN.
 
-The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It compares no ABI version: it reads `hw_flags` for what a device may lack.
+The SDK seals the ROM and Culvert for ABI 1.0, the version its headers implement. Pip-OS reports ABI 1.0 and refuses an image built for another major, such as one of an older SDK that says 2.0. STAT's ABOUT page shows `ABI 1.0`. Deitrix calls `holo_eject_event`, `sample_rate`, `sound_kind`, `sound_level` and `read_mode`, as the ABI defines them. It compares no ABI version: it reads `hw_flags` for what a device may lack.
 
 Only RADIO takes the tuner's events. Every other screen ignores them, and the shell plays the deny sound for a fresh one. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The translation drops the type, and the shell takes the volume wheel's event before it: see [The volume service](#the-volume-service). The screen event, code `DX_SYSEV_SCREEN`, carries the new screen state: `DX_SCREEN_OFF`, `DX_SCREEN_ON` or `DX_SCREEN_LIGHT`. The shell takes it as the light's state, never as a toggle: see the routing steps below. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs, and its event, code `DX_SYSEV_MASTER`, carries the new master. It comes at a limit too, with the level unchanged. The buttons turn the screen white, off or on. Pip-OS paints the white itself, and Deitrix draws on in the light. Off puts Deitrix in standby: see [Standby](#standby). The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first. A change made in the last 2 seconds before the halt, so while you hold the button, is lost. With `[input] power_hold_ms` under 2500, a change made just before the press can be lost. While a holotape runs the ROM writes nothing, so a turn of the volume wheel made then is stored only after the tape ends. A card that refuses the write loses the change, as at any other time. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
@@ -114,7 +114,7 @@ The shell sets the tab by position. A mode event never reaches a screen and neve
 
 So when the selector passes two positions before the shell reads the first event, the first event already lands on the last position and the second finds the tab shown.
 
-A `PIP_EV_TAPE` event, new in 1.4, is not a control. The shell does not route it: it only wakes the services, and the tape slot service asks Pip-OS what changed.
+A `PIP_EV_TAPE` event is not a control. The shell does not route it: it only wakes the services, and the tape slot service asks Pip-OS what changed.
 
 The app shell routes each step:
 
@@ -188,7 +188,7 @@ The weep is a short rising chirp under the first frame. The shell calls `dx_sfx_
 
 - UI sounds are off in the settings.
 - The radio plays.
-- `abi_version` is below 1.5, or `sys_info` fails. An older Pip-OS has no `sample_rate`.
+- `sys_info` fails: its `hw_flags` read as 0.
 - `hw_flags` lacks `PIP_HW_AUDIO`: no audio driver.
 - `hw_flags` lacks `PIP_HW_AUDIO_MID`: the output rests low, so a sample would start and end with a thump. Pip-OS sets this bit only with `[audio] system_sound` on, so a stock card plays no weep.
 
@@ -463,7 +463,7 @@ Pip-OS owns the master: the volume wheel moves it, and the ROM never sets it for
 
 ### The tape slot
 
-`src/services/tapes.c` follows the holotape slot of ABI 1.4. At start it reads `sys_info`. The slot is on only when `sys_info` answers and `hw_flags` has `PIP_HW_TAPE`. It logs `deitrix: tape slot on` or `off`, then `deitrix: tape autorun on` or `off` from the `Tape autorun` setting. With the slot off the service never calls `holo_eject_event`, shows no notice and no slot mark, and its `tick` returns 0.
+`src/services/tapes.c` follows the holotape slot. At start it reads `sys_info`. The slot is on only when `sys_info` answers and `hw_flags` has `PIP_HW_TAPE`. It logs `deitrix: tape slot on` or `off`, then `deitrix: tape autorun on` or `off` from the `Tape autorun` setting. With the slot off the service never calls `holo_eject_event`, shows no notice and no slot mark, and its `tick` returns 0.
 
 With the slot on, each `tick` calls `holo_eject_event`, as the ABI's ROM loop asks. The shell ticks every service after each routed event and after each `PIP_EV_TAPE`. The event is only a hint: Pip-OS empties the queue around a launch, so `dx_tapes_run()` also calls `dx_tapes_poll()` after each `holo_launch` returns. A non-zero mask logs `deitrix: tape slot bits=<n>`, counts a generation that TAPES watches, and queues footer notices:
 
@@ -559,7 +559,7 @@ The tab logs one line when a frame shows another view, just before the present. 
 ```
 deitrix: stat shows ATTRS sel=3 top=0
 deitrix: stat shows STATUS
-deitrix: stat about Deitrix=0.1.0 | Pip-OS=8.0.0 | ABI=2.0 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
+deitrix: stat about Deitrix=0.1.0 | Pip-OS=0.1.0 | ABI=1.0 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
 ```
 
 ABOUT logs its line when the page shows and when the uptime's minute changes, not on every frame. A test that needs a newer value leaves the page and comes back. The profile's gauge data is `dx_profile_gauge_t` in `model/profile.h`, apart from the widget's `dx_gauge_t`. `src/screens/stat_draw.c` draws the name and the gauges.

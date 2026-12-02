@@ -10,8 +10,8 @@
 #include <stdint.h>
 
 /* Event types, codes and values, as in Pip-OS's ABI. */
-/* DX_EV_TAPE is new in ABI 1.4: a holotape slot change, value holds
- * DX_HOLO_EV_* bits. An older Pip-OS never sends it. */
+/* DX_EV_TAPE: a holotape slot change, value holds DX_HOLO_EV_* bits.
+ * A device with no slot never sends it. */
 /* DX_EV_MODE: the mode selector took a new position. value holds it,
  * 0 to DX_MODE_POSITIONS - 1, and code is 0. */
 /* DX_EV_SYSTEM: Pip-OS reports what it did for a control. It sends one
@@ -103,9 +103,8 @@ void dx_plat_log(const char *text);
 
 /*
  * The kind of a sound, as PIP_SND_* in Pip-OS's ABI. Every call that
- * starts a sound takes one. From ABI 1.6 Pip-OS plays each kind at its
- * own level. The kind in force is sfx again when the call returns. An
- * older Pip-OS has one level, and the kind changes nothing there.
+ * starts a sound takes one. Pip-OS plays each kind at its own level.
+ * The kind in force is sfx again when the call returns.
  */
 #define DX_SOUND_RADIO      0u
 #define DX_SOUND_SFX        1u
@@ -191,7 +190,7 @@ int32_t dx_plat_volume(uint32_t level);
 int32_t dx_plat_master(void);
 
 /*
- * The five levels of ABI 1.6. `which` is a DX_SOUND_* kind or
+ * The five sound levels. `which` is a DX_SOUND_* kind or
  * DX_LEVEL_MASTER. dx_plat_level reads a level, 0 to 100.
  * dx_plat_level_set sets one and returns the level before.
  * dx_plat_levels_store writes the master and the four levels to the
@@ -226,11 +225,11 @@ typedef struct dx_sysinfo {
 /* hw_flags bits, as PIP_HW_* in Pip-OS's ABI. */
 #define DX_HW_RTC   (1u << 0)
 #define DX_HW_AUDIO (1u << 2)
-#define DX_HW_TAPE  (1u << 3) /* a holotape slot exists, since ABI 1.4 */
-/* The audio output rests at its midpoint, since ABI 1.5. With the bit
+#define DX_HW_TAPE  (1u << 3) /* a holotape slot exists */
+/* The audio output rests at its midpoint. With the bit
  * clear it rests low, and a sample starts and ends with a thump. */
 #define DX_HW_AUDIO_MID (1u << 4)
-/* The control expander answered at boot, since ABI 2.0. */
+/* The control expander answered at boot. */
 #define DX_HW_CONTROLS (1u << 5)
 
 /* Fills *out. 0, or -1 with *out zeroed. */
@@ -305,7 +304,7 @@ int32_t dx_plat_holo_launch(const char *file, const char *args);
  */
 int32_t dx_plat_holo_open(const char *file);
 
-/* holo_eject_event's bits, since ABI 1.4. */
+/* holo_eject_event's bits. */
 #define DX_HOLO_EV_INSERTED (1u << 0) /* a card came in and is mounted */
 #define DX_HOLO_EV_REMOVED  (1u << 1) /* the card left */
 #define DX_HOLO_EV_BAD      (1u << 2) /* the card in the slot cannot be used */
