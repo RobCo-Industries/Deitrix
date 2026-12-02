@@ -31,7 +31,7 @@ Deitrix's own files are under the MIT licence in [LICENSE](../LICENSE), copyrigh
 
 Deitrix draws all normal text through Pip-OS's `text` call. It ships no font of its own. The kernel draws an 8 by 16 font from RobCo-Core, the library inside Pip-OS.
 
-RobCo-Core holds two font tables. Its [FONTS.md](https://github.com/RobCo-Industries/RobCo-Core/blob/cfe925ff13f79bfd5718be1d034ddaa72cc3ca3a/docs/FONTS.md) describes both:
+RobCo-Core holds two font tables. Its [FONTS.md](https://github.com/RobCo-Industries/RobCo-Core/blob/4f07ee622a74135fac3e50aaf2969566469df2fd/docs/FONTS.md) describes both:
 
 | Font | Table | Source | Licence |
 |---|---|---|---|

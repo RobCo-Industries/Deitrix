@@ -100,7 +100,7 @@ A screen that keeps a depth tests `dx_ui_is_back()`. It is true for `DX_UI_BACK`
 
 A screen that edits a value tests `dx_ui_turn()`. It gives 1 for a list knob detent clockwise, `DX_UI_DOWN`, -1 for one back, `DX_UI_UP`, and 0 for any other event. Clockwise is the next row in a list and the larger value in an editor, so an editor never names UP or DOWN.
 
-The SDK seals the ROM and Culvert for ABI 2.0, the version its headers implement. Pip-OS reports ABI 2.0 and refuses a ROM built for 1.x. STAT's ABOUT page shows `ABI 2.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It compares no ABI version: it reads `hw_flags` for what a device may lack.
+The SDK seals the ROM and Culvert for ABI 1.0, the version its headers implement. Pip-OS reports ABI 1.0 and refuses an image built for another major, such as one of an older SDK that says 2.0. STAT's ABOUT page shows `ABI 1.0`. Deitrix calls `holo_eject_event` as 1.4 defines it, `sample_rate`, new in 1.5, `sound_kind` and `sound_level`, new in 1.6, and `read_mode`, new in 2.0. It compares no ABI version: it reads `hw_flags` for what a device may lack.
 
 Only RADIO takes the tuner's events. Every other screen ignores them, and the shell plays the deny sound for a fresh one. Pip-OS handles the volume wheel, the flashlight button and the power button itself, and sends a `DX_EV_SYSTEM` event for each. The translation drops the type, and the shell takes the volume wheel's event before it: see [The volume service](#the-volume-service). The screen event, code `DX_SYSEV_SCREEN`, carries the new screen state: `DX_SCREEN_OFF`, `DX_SCREEN_ON` or `DX_SCREEN_LIGHT`. The shell takes it as the light's state, never as a toggle: see the routing steps below. The volume wheel moves the master by 5 per detent, on every tab and while a holotape runs, and its event, code `DX_SYSEV_MASTER`, carries the new master. It comes at a limit too, with the level unchanged. The buttons turn the screen white, off or on. Pip-OS paints the white itself, and Deitrix draws on in the light. Off puts Deitrix in standby: see [Standby](#standby). The power button held 3 s, or `[input] power_hold_ms`, halts Pip-OS with no event first. A change made in the last 2 seconds before the halt, so while you hold the button, is lost. With `[input] power_hold_ms` under 2500, a change made just before the press can be lost. While a holotape runs the ROM writes nothing, so a turn of the volume wheel made then is stored only after the tape ends. A card that refuses the write loses the change, as at any other time. On a board, the four encoders sit on GPIO and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware.
 
@@ -559,7 +559,7 @@ The tab logs one line when a frame shows another view, just before the present. 
 ```
 deitrix: stat shows ATTRS sel=3 top=0
 deitrix: stat shows STATUS
-deitrix: stat about Deitrix=0.1.0 | Pip-OS=8.0.0 | ABI=2.0 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
+deitrix: stat about Deitrix=0.1.0 | Pip-OS=0.1.0 | ABI=1.0 | SoC=BCM2836 | RAM=960 MiB | Uptime=0d 00:00:12 | Time=no clock
 ```
 
 ABOUT logs its line when the page shows and when the uptime's minute changes, not on every frame. A test that needs a newer value leaves the page and comes back. The profile's gauge data is `dx_profile_gauge_t` in `model/profile.h`, apart from the widget's `dx_gauge_t`. `src/screens/stat_draw.c` draws the name and the gauges.

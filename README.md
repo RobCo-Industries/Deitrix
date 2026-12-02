@@ -49,7 +49,7 @@ This builds the Pip-OS kernel and a card with Deitrix, then boots it in QEMU on 
 | `P` | Power button, held | Pip-OS halts with no warning to Deitrix. A change reaches the card 2 s after it is made, before the built-in 3 s hold ends, so only a change made during the hold is lost. A shorter `[input] power_hold_ms` can lose more. |
 | Ctrl-A, then x | | Quits QEMU |
 
-These are the development keys of Pip-OS. No key repeats. Pip-OS 8.0.0 reports ABI 2.0, and STAT's ABOUT page shows both. On a board, the four encoders sit on GPIO, and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware. QEMU has no control expander, so Deitrix opens the saved tab at start and logs `mode=absent`.
+These are the development keys of Pip-OS. No key repeats. Pip-OS 0.1.0 reports ABI 1.0, and STAT's ABOUT page shows both. On a board, the four encoders sit on GPIO, and the mode selector and the two buttons sit on the control expander. None of it is tried on hardware. QEMU has no control expander, so Deitrix opens the saved tab at start and logs `mode=absent`.
 
 ## Test
 
