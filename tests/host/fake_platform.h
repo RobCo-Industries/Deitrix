@@ -342,6 +342,13 @@ void fake_add_slot_holo(const char *file, int kind, const char *title);
  */
 uint8_t *fake_add_item(const char *file, int kind, const char *title, int slot, uint32_t rate,
                        uint32_t flags, uint32_t size);
+/* Writes the CRC field at 0x3C of an item again, over the file size
+ * the word at 0x34 holds: the sum fake_add_item writes. */
+void fake_item_seal(uint8_t *item);
+/* Adds the label of a tape: TAPE.HTP of kind DX_HOLO_LABEL on the tape,
+ * with `title` and the INI text `ini` as its payload, sealed. Returns
+ * the bytes. */
+uint8_t *fake_add_label(const char *title, const char *ini);
 /* The tape leaves: every open handle of a tape:/ file goes dead, the
  * slot rows leave the listing, and DX_HOLO_EV_REMOVED joins holo_events.
  * It queues no event. */

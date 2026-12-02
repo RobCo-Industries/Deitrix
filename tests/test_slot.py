@@ -18,8 +18,10 @@ Nothing here ran on hardware.
 """
 
 import re
+import struct
 import subprocess
 import time
+import zlib
 
 import pytest
 
@@ -40,7 +42,7 @@ BITS = serial_line(r"deitrix: tape slot bits=(\d+)")
 NOTICE = serial_line(r"deitrix: notice (.*?)")
 LIST = serial_line(r"deitrix: tapes list n=(-?\d+)((?: \S+)*)")
 TAB_LINE = serial_line(r"deitrix: tab=(\w+)")
-IN, OUT, BAD = "Tape slot: card loaded.", "Tape slot: card removed.", \
+IN, OUT, BAD = "Tape loaded. 1 item.", "Tape slot: card removed.", \
     "Tape slot: card unreadable."
 
 
@@ -52,6 +54,18 @@ def slot_on(card, value="on"):
     path = card.parent / "PIPOS.CFG"
     path.write_bytes(cfg + f"\n[holotape]\nslot = {value}\n".encode())
     mtools("mcopy", "-o", "-i", target, str(path), "::PIPBOY/PIPOS.CFG")
+
+
+def autorun_off(card, tmp_path):
+    """Writes a DEITRIX.SAV with Tape autorun off: tab 0, volume 80, UI
+    sounds on, no station."""
+    payload = bytes([0, 80, 1, 0, 1, 0, 0, 0])
+    path = tmp_path / "DEITRIX.SAV"
+    path.write_bytes(b"DXST" + struct.pack("<HHI", 1, 1, zlib.crc32(payload)) + payload)
+    target = card_target(card)
+    subprocess.run(["mmd", "-i", target, "::/PIPBOY/SAVE"],
+                   env=minimal_env(MTOOLS_SKIP_CHECK="1"), capture_output=True)
+    mtools("mcopy", "-o", "-i", target, str(path), "::/PIPBOY/SAVE/DEITRIX.SAV")
 
 
 def slot_card(tmp_path, n, files):
@@ -119,10 +133,11 @@ def boot(kernel, board, card, cards):
 
 def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtools, tapes):
     """A card goes in while TAPES shows: the list follows, the selection
-    stays on its tape, a notice shows; goldens of both. Then the same
-    on another tab."""
+    goes to the first row, a notice shows; goldens of both. Then the
+    same on another tab."""
     add_tapes(card, tapes, ["linetest"])
     slot_on(card)
+    autorun_off(card, tmp_path)
     cards = {0: slot_card(tmp_path, 0, {"FAULT.HTP": tapes["fault"]})}
     with boot(holotest_kernel, board, card, cards) as vm:
         wait_ready(vm)
@@ -132,12 +147,14 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
         before = count(vm, TAPES_LINE)
         insert(vm, 0)
         assert wait_bits(vm, 1) == 1
-        # LINETEST stays selected, now on the second row.
-        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("1", "0", "2", "")
+        # A tape went in: the selection goes to the first row.
+        assert wait_count(vm, TAPES_LINE, before + 1)[-1] == ("0", "0", "2", "")
         assert last_list(vm) == (2, ["FAULT.HTP*", "LINETEST.HTP"])
         wait_notice(vm, IN)
+        assert "deitrix: autorun off FAULT.HTP" in vm.serial, vm.serial
         golden(settled(vm, tmp_path), "data_tapes_slot_notice")
         # A key works while the notice shows.
+        assert key(vm, controls.down, TAPES_LINE) == ("1", "0", "2", "")
         assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
         wait_notice(vm, "-")
         golden(settled(vm, tmp_path), "data_tapes_slot")
@@ -165,6 +182,7 @@ def test_slot_insert_and_pull(board, holotest_kernel, card, tmp_path, need_mtool
         controls.page_next(vm)
         wait_count(vm, TAPES_LINE, before + 1)
         wait_list(vm, ["FAULT.HTP*", "LINETEST.HTP"])
+        assert "deitrix: data launch" not in vm.serial, vm.serial
         rom_running(vm)
         no_exception(vm)
 
@@ -176,6 +194,7 @@ def test_slot_tape_shadows_a_boot_tape(board, holotest_kernel, card, tmp_path, n
     line does not carry over to it. The pull brings the boot card's back."""
     add_tapes(card, tapes, ["linetest"])
     slot_on(card)
+    autorun_off(card, tmp_path)
     cards = {0: slot_card(tmp_path, 0, {"LINETEST.HTP": tapes["fault"]})}
     with boot(holotest_kernel, board, card, cards) as vm:
         wait_ready(vm)
@@ -228,6 +247,7 @@ def test_slot_tape_pulled_while_it_runs(board, holotest_kernel, card, tmp_path, 
     the list loses the tape, the footer says the card left."""
     add_tapes(card, tapes, ["fault"])
     slot_on(card)
+    autorun_off(card, tmp_path)
     cards = {0: slot_card(tmp_path, 0, {"LINETEST.HTP": tapes["linetest"]})}
     with boot(holotest_kernel, board, card, cards) as vm:
         wait_ready(vm)
@@ -235,8 +255,7 @@ def test_slot_tape_pulled_while_it_runs(board, holotest_kernel, card, tmp_path, 
         insert(vm, 0)
         wait_bits(vm, 1)
         wait_list(vm, ["LINETEST.HTP*", "FAULT.HTP"])
-        # FAULT kept the selection: up to the slot tape.
-        assert key(vm, controls.up, TAPES_LINE) == ("0", "0", "2", "")
+        # The tape went in: the selection is on the slot tape already.
         before = count(vm, TAPES_LINE)
         controls.select(vm)
         wait_line(vm, 'linetest: ready args ""')
@@ -269,6 +288,7 @@ def test_slot_slow_attach(board, holotest_kernel, card, tmp_path, need_mtools, t
     keys work; the tape shows once the card is mounted."""
     add_tapes(card, tapes, ["linetest", "fault"])
     slot_on(card)
+    autorun_off(card, tmp_path)
     cards = {0: slot_card(tmp_path, 0, {"SLOW.HTP": tapes["linetest"]})}
     with boot(holotest_kernel, board, card, cards) as vm:
         wait_ready(vm)

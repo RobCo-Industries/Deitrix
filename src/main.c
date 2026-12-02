@@ -335,7 +335,9 @@ void dx_app_route(dx_app_t *app, const dx_ui_event_t *ev)
 /* The screen went off: the ROM stops every sound, writes what waits and
  * sleeps. An audio item pauses and keeps its place. A failed write stays counted: the autosave tries again at the
  * wake. The volume bar and the tape notice end here, since nobody sees
- * them: no deadline of theirs outlives the standby. */
+ * them: no deadline of theirs outlives the standby. dx_tapes_hide() also
+ * drops a program that waits to start by itself, and the first slot
+ * report after the wake starts nothing. */
 static void standby(dx_app_t *app)
 {
     app->asleep = 1;
@@ -554,6 +556,35 @@ static void take_kept(dx_app_t *app)
     }
 }
 
+/* A tape that went in may start an item by itself. An audio item starts
+ * on any tab and in the light. A program needs the screen. Returns 1 when
+ * the step must end: a program ran, or its start sound played, and the
+ * next step reads the clocks again. */
+static int autorun(dx_app_t *app)
+{
+    unsigned r = dx_tapes_autorun(!app->light);
+
+    if (r == 0) {
+        return 0;
+    }
+    app->dirty = 1;
+    wake_services(app);
+    if (r & DX_UI_RESYNC) {
+        /* The selector and the volume wheel may have moved while the
+         * program ran. */
+        follow_mode(app, DX_MODE_NONE);
+        dx_volume_sync();
+    }
+    /* The screen may want its tick again, as after an event. */
+    app->wake_on = active(app)->tick != NULL;
+    app->wake = dx_plat_ticks();
+    if (r & DX_UI_RESYNC) {
+        take_kept(app);
+        return 1;
+    }
+    return 0;
+}
+
 void dx_app_step(dx_app_t *app)
 {
     const dx_screen_t *s = active(app);
@@ -569,6 +600,9 @@ void dx_app_step(dx_app_t *app)
     }
     app->ctx.now_ms = ticks;
     tick_services(app, ticks);
+    if (autorun(app)) {
+        return;
+    }
     if (app->wake_on && dx_ticks_due(ticks, app->wake)) {
         unsigned flags = 0;
         uint32_t next = s->tick(s->st, ticks, &flags);

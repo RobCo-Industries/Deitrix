@@ -1,9 +1,11 @@
 /*
- * SETTINGS, the fourth sub-tab of DATA: a list with one row, Audio. A
- * push on it opens the audio page, data_audio.c, on every kernel.
+ * SETTINGS, the fourth sub-tab of DATA: a list with two rows. A push on
+ * Audio opens the audio page, data_audio.c, on every kernel. A push on
+ * Tape autorun steps it between On and Off.
  */
 #include "screens/data_view.h"
 
+#include "content.h"
 #include "model/util.h"
 #include "ui/frame.h"
 #include "ui/list.h"
@@ -17,20 +19,37 @@ typedef struct settings_state {
 
 static settings_state_t set;
 
-static void audio_row(void *user, int i, dx_row_t *out)
+enum { ROW_AUDIO, ROW_AUTORUN, ROW_COUNT };
+
+static void row(void *user, int i, dx_row_t *out)
 {
     (void)user;
-    (void)i;
-    out->label = "Audio";
-    out->value = NULL;
     out->flags = 0u;
+    if (i == ROW_AUDIO) {
+        out->label = "Audio";
+        out->value = NULL;
+    } else {
+        out->label = "Tape autorun";
+        out->value = dx_content_settings()->tape_autorun ? "On" : "Off";
+    }
+}
+
+/* A push on Tape autorun: the other value, in force at once. */
+static unsigned autorun_step(void)
+{
+    dx_settings_t *st = dx_content_settings();
+
+    dx_settings_set_tape_autorun(st, !st->tape_autorun);
+    dx_plat_log(st->tape_autorun ? "deitrix: settings autorun=on\n"
+                                 : "deitrix: settings autorun=off\n");
+    return DX_UI_HANDLED | DX_UI_DIRTY;
 }
 
 static void setup(void)
 {
     if (!set.ready) {
         set.ready = 1;
-        dx_list_init(&set.list, 1, 1, audio_row, NULL, NULL);
+        dx_list_init(&set.list, ROW_COUNT, ROW_COUNT, row, NULL, NULL);
     }
 }
 
@@ -57,7 +76,7 @@ unsigned dx_data_settings_event(const dx_ui_event_t *ev)
         return dx_data_audio_event(ev);
     }
     if (ev->type == DX_UI_SELECT && !ev->repeat) {
-        return dx_data_audio_open();
+        return set.list.sel == ROW_AUTORUN ? autorun_step() : dx_data_audio_open();
     }
     return dx_list_event(&set.list, ev);
 }
@@ -90,5 +109,6 @@ const char *dx_data_settings_hint(void)
     if (dx_data_audio_is_open()) {
         return dx_data_audio_hint();
     }
-    return "PUSH: open";
+    setup();
+    return set.list.sel == ROW_AUTORUN ? "TURN: move  PUSH: change" : "TURN: move  PUSH: open";
 }

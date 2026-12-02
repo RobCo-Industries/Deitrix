@@ -30,7 +30,7 @@ from test_data import NEWER, TAPES_LINE, add_items, add_tapes, card, tapes, to_t
 from test_data import with_kind
 from test_deitrix import boot_rom, golden, rom_running, wait_ready
 from test_model import wait_line
-from test_slot import OUT, holo, insert, slot_card, slot_on, wait_list, wait_notice
+from test_slot import OUT, autorun_off, holo, insert, slot_card, slot_on, wait_list, wait_notice
 from test_slot import boot as slot_boot
 from test_sound_kinds import STOCK, fields
 from test_stat import settled
@@ -295,6 +295,7 @@ def test_item_standby_and_launch(board, kernel_image, card, tmp_path, need_mtool
 def test_item_pulled_while_it_plays(board, holotest_kernel, card, tmp_path, need_mtools, tapes):
     add_tapes(card, tapes, ["linetest"])
     slot_on(card)
+    autorun_off(card, tmp_path)
     item = tmp_path / "VOICE.HTP"
     item.write_bytes(voice_item(loop=True))
     cards = {0: slot_card(tmp_path, 0, {"VOICE.HTP": item})}
@@ -303,7 +304,7 @@ def test_item_pulled_while_it_plays(board, holotest_kernel, card, tmp_path, need
         assert to_tapes(vm) == ("0", "0", "1", "")
         insert(vm, 0)
         wait_list(vm, ["VOICE.HTP*", "LINETEST.HTP"])
-        assert tapes_key(vm, controls.up, 0)[0] == "0"
+        # The tape went in: the selection is on its item already.
         mark = len(vm.serial)
         controls.select(vm)
         play = wait_item(vm, mark, "play")
@@ -327,8 +328,7 @@ def test_item_pulled_while_it_plays(board, holotest_kernel, card, tmp_path, need
         insert(vm, 0)
         listing = serial_line(re.escape("deitrix: tapes list n=2 VOICE.HTP* LINETEST.HTP"))
         found = wait_for(vm, lambda: listing.search(vm.serial, mark))
-        wait_for(vm, lambda: TAPES_LINE.search(vm.serial, found.end()))
-        assert tapes_key(vm, controls.up, 0)[0] == "0"
+        assert wait_for(vm, lambda: TAPES_LINE.search(vm.serial, found.end()))[1] == "0"
         mark = len(vm.serial)
         controls.select(vm)
         play = wait_item(vm, mark, "play")

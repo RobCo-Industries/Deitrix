@@ -39,6 +39,8 @@ NOTE = serial_line(r"deitrix: data note (\S+) top=(\d+) lines=(\d+)( cut)?")
 TAPES_LINE = serial_line(r"deitrix: data tapes sel=(\d+) top=(\d+) count=(-?\d+) \| (.*?)")
 TAPE_RC = serial_line(r"deitrix: data tape rc=(-?\d+)")
 SETTINGS = serial_line(r"deitrix: data settings sel=(\d+) count=(\d+)")
+AUTORUN = serial_line(r"deitrix: settings autorun=(on|off)")
+SAVED = serial_line(r"deitrix: save DEITRIX.SAV ok")
 AUDIO_LINE = serial_line(r"deitrix: audio (.*?)")
 SHOWN = serial_line(r"deitrix: radio shows (.*?)")
 RADIO_KEY = serial_line(r"deitrix: radio (station=\d+|off)")
@@ -97,7 +99,7 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         assert tabs(vm) == ["DATA"], vm.serial
         # LEFT closes the note and pages to SETTINGS; RIGHT shows the
         # list with the same note selected.
-        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "2"), vm.serial
         assert key(vm, controls.page_next, NOTES) == ("2", "0", "4")
         # RIGHT closes the note and pages to TAPES; LEFT shows the list.
         key(vm, controls.select, NOTE)
@@ -117,7 +119,7 @@ def test_data_notes(board, kernel_image, card, tmp_path, need_mtools):
         assert wait_tabs(vm, 3) == ["DATA", "MAP", "DATA"], vm.serial
         assert wait_count(vm, NOTES, before + 1)[-1] == ("2", "0", "4")
         # LEFT on NOTES wraps to SETTINGS.
-        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "2"), vm.serial
         assert tabs(vm) == ["DATA", "MAP", "DATA"], vm.serial
         no_exception(vm)
 
@@ -277,20 +279,33 @@ def test_data_settings(board, kernel_image, card, tmp_path, need_mtools):
     with boot_rom(kernel_image, board, sd=card) as vm:
         wait_ready(vm)
         to_data(vm)
-        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        assert key(vm, controls.page_prev, SETTINGS) == ("0", "2"), vm.serial
         golden(settled(vm, tmp_path), "data_settings")
-        # A turn each way and the long push do nothing.
-        for k in (controls.up, controls.down, controls.back):
+        # A turn back and the long push do nothing on row 0.
+        for k in (controls.up, controls.back):
             k(vm)
         quiet(vm, SETTINGS)
         assert count(vm, AUDIO_LINE) == 0, vm.serial
         # The push opens the audio page, the long push closes it.
         assert key(vm, controls.select, AUDIO_LINE).startswith("open volume="), vm.serial
         assert key(vm, controls.back, AUDIO_LINE) == "closed", vm.serial
+        # One step down: Tape autorun. Each push steps it.
+        assert key(vm, controls.down, SETTINGS) == ("1", "2"), vm.serial
+        for want in ("off", "on", "off"):
+            assert key(vm, controls.select, AUTORUN) == want, vm.serial
+        # A save from before the pushes may stand in the log: wait for
+        # the next one.
+        saved = count(vm, SAVED)
+        wait_count(vm, SAVED, saved + 1)
         # Forward from SETTINGS is NOTES, back from NOTES is SETTINGS.
         assert key(vm, controls.page_next, NOTES) == ("0", "0", "4")
-        assert key(vm, controls.page_prev, SETTINGS) == ("0", "1"), vm.serial
+        assert key(vm, controls.page_prev, SETTINGS) == ("1", "2"), vm.serial
         assert tabs(vm) == ["DATA"], vm.serial
+        no_exception(vm)
+        assert "deitrix: tape autorun on" in vm.serial, vm.serial
+    # The card keeps the setting.
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_line(vm, "deitrix: tape autorun off")
         no_exception(vm)
 
 
@@ -312,7 +327,7 @@ def test_data_clock_without_rtc(board, kernel_image, card, tmp_path, need_mtools
         assert key(vm, controls.select, SETTER) == ("1", "2026-01-01 00:00", "")
         assert key(vm, controls.more, SETTER) == ("1", "2026-02-01 00:00", "")
         # The wheel closes the setter without storing and pages.
-        assert key(vm, controls.page_next, SETTINGS) == ("0", "1"), vm.serial
+        assert key(vm, controls.page_next, SETTINGS) == ("0", "2"), vm.serial
         assert "data set_time" not in vm.serial, vm.serial
         assert key(vm, controls.page_prev, CLOCK) == ("none", "")
 

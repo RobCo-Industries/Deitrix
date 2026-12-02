@@ -45,7 +45,8 @@ uint32_t dx_data_clock_tick(uint32_t now_ms, unsigned *flags);
 void dx_data_clock_draw(const dx_ctx_t *ctx, dx_rect_t r);
 const char *dx_data_clock_hint(void);
 
-/* SETTINGS: a list with one row, Audio, that opens the audio page. */
+/* SETTINGS: a list with two rows: Audio, that opens the audio page, and
+ * Tape autorun, that a push steps between On and Off. */
 void dx_data_settings_reset(void);
 void dx_data_settings_leave(void); /* closes the audio page */
 int dx_data_settings_nested(void); /* 1 while the audio page is open */

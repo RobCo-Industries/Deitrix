@@ -72,8 +72,8 @@ def kernel_image(request):
 @pytest.fixture(scope="session")
 def holotest_kernel(request):
     """Pip-OS with its RAM card backend in the holotape slot, from make
-    holotest-kernel. Only tests/test_slot.py and tests/test_tape_audio.py
-    boot it."""
+    holotest-kernel. Only tests/test_slot.py, tests/test_tape_audio.py and
+    tests/test_tape_autorun.py boot it."""
     return _built(request, "holotest", "pipos.img")
 
 

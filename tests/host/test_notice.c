@@ -34,12 +34,12 @@ TEST(notice_shows_in_order_for_its_time)
     /* Nothing shows before the first tick. */
     CHECK(dx_notice_current(&q) == NULL);
     CHECK_INT(dx_notice_tick(&q, 1000), 1);
-    CHECK(dx_notice_current(&q) == A);
+    CHECK_STR(dx_notice_current(&q), A);
     CHECK_INT(dx_notice_wake(&q), 1000 + DX_NOTICE_MS);
     CHECK_INT(dx_notice_tick(&q, 1000 + DX_NOTICE_MS - 1), 0);
-    CHECK(dx_notice_current(&q) == A);
+    CHECK_STR(dx_notice_current(&q), A);
     CHECK_INT(dx_notice_tick(&q, 1000 + DX_NOTICE_MS), 1);
-    CHECK(dx_notice_current(&q) == B);
+    CHECK_STR(dx_notice_current(&q), B);
     CHECK_INT(dx_notice_wake(&q), 1000 + 2 * DX_NOTICE_MS);
     CHECK_INT(dx_notice_tick(&q, 1000 + 2 * DX_NOTICE_MS + 50), 1);
     CHECK(dx_notice_current(&q) == NULL);
@@ -56,7 +56,7 @@ TEST(notice_across_the_tick_wrap)
     dx_notice_tick(&q, start);
     CHECK_INT(dx_notice_wake(&q), DX_NOTICE_MS - 1001);
     CHECK_INT(dx_notice_tick(&q, 500), 0);
-    CHECK(dx_notice_current(&q) == A);
+    CHECK_STR(dx_notice_current(&q), A);
     CHECK_INT(dx_notice_tick(&q, DX_NOTICE_MS - 1001), 1);
     CHECK(dx_notice_current(&q) == NULL);
 }
@@ -75,8 +75,11 @@ TEST(notice_full_queue_drops_the_oldest_waiting)
     /* A shows: B, the oldest that waits, goes. */
     dx_notice_push(&q, E);
     CHECK_INT(q.count, DX_NOTICE_MAX);
-    CHECK(q.text[0] == A && q.text[1] == C && q.text[2] == D && q.text[3] == E);
-    CHECK(dx_notice_current(&q) == A);
+    CHECK_STR(q.text[0], A);
+    CHECK_STR(q.text[1], C);
+    CHECK_STR(q.text[2], D);
+    CHECK_STR(q.text[3], E);
+    CHECK_STR(dx_notice_current(&q), A);
     /* Nothing shows yet: the oldest goes. */
     dx_notice_clear(&q);
     dx_notice_push(&q, A);
@@ -84,7 +87,8 @@ TEST(notice_full_queue_drops_the_oldest_waiting)
     dx_notice_push(&q, C);
     dx_notice_push(&q, D);
     dx_notice_push(&q, E);
-    CHECK(q.text[0] == B && q.text[3] == E);
+    CHECK_STR(q.text[0], B);
+    CHECK_STR(q.text[3], E);
 }
 
 TEST(notice_same_text_twice_in_a_row_once)
@@ -97,6 +101,40 @@ TEST(notice_same_text_twice_in_a_row_once)
     dx_notice_push(&q, B);
     dx_notice_push(&q, A);
     CHECK_INT(q.count, 3);
+}
+
+TEST(notice_keeps_a_copy)
+{
+    dx_notice_q_t q;
+    char buf[DX_NOTICE_LEN];
+
+    dx_notice_init(&q);
+    memcpy(buf, "first", 6);
+    dx_notice_push(&q, buf);
+    memcpy(buf, "second", 7);
+    dx_notice_push(&q, buf);
+    CHECK_INT(q.count, 2);
+    dx_notice_tick(&q, 0);
+    CHECK_STR(dx_notice_current(&q), "first");
+    /* The same text in the same buffer comes once. */
+    dx_notice_push(&q, buf);
+    CHECK_INT(q.count, 2);
+}
+
+TEST(notice_too_long_is_cut)
+{
+    dx_notice_q_t q;
+    char buf[DX_NOTICE_LEN + 8];
+
+    memset(buf, 'x', sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    dx_notice_init(&q);
+    dx_notice_push(&q, buf);
+    dx_notice_push(&q, buf);
+    CHECK_INT(q.count, 1);
+    dx_notice_tick(&q, 0);
+    CHECK_INT(strlen(dx_notice_current(&q)), DX_NOTICE_LEN - 1);
+    CHECK(strncmp(dx_notice_current(&q), buf, DX_NOTICE_LEN - 1) == 0);
 }
 
 /* ---- The tape slot service ---------------------------------------------- */

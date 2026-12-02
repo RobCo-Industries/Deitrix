@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "fake_platform.h"
+#include "model/tape.h"
 #include "screens/screens.h"
 
 #define CHECK_INT(a, b) CHECK_EQ((int64_t)(a), (int64_t)(b))
@@ -341,6 +342,27 @@ TEST(add_item_builds_a_data_item)
     CHECK_INT(fake.holos[1].slot, 0);
     c = fake_add_item("VOICE.HTP", DX_HOLO_AUDIO, "Field recording", 1, DX_RATE_HI, 1, 24000);
     CHECK_INT(le32(c + 0x3C), crc);
+}
+
+TEST(add_label_builds_a_label)
+{
+    static const char ini[] = "version = 1\n[tape]\nstart = A.HTP\n";
+    uint8_t *b;
+
+    fake_reset();
+    b = fake_add_label("Field journal", ini);
+    CHECK_INT(le32(b + 0x48), DX_HOLO_LABEL);
+    CHECK_INT(le32(b + 0x124), sizeof(ini) - 1);
+    CHECK(memcmp(b + 0x140, ini, sizeof(ini) - 1) == 0);
+    CHECK_INT(fake.holo_count, 1);
+    CHECK_STR(fake.holos[0].file, "TAPE.HTP");
+    CHECK_STR(fake.holos[0].title, "Field journal");
+    CHECK_INT(fake.holos[0].slot, 1);
+    CHECK_INT(dx_tape_crc_ok(b, le32(b + 0x34)), 1);
+    b[0x140] ^= 1;
+    CHECK_INT(dx_tape_crc_ok(b, le32(b + 0x34)), 0);
+    fake_item_seal(b);
+    CHECK_INT(dx_tape_crc_ok(b, le32(b + 0x34)), 1);
 }
 
 TEST(holo_open_looks_on_the_tape_first)

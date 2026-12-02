@@ -160,7 +160,7 @@ def test_audio_page_and_keys(board, kernel_image, card, tmp_path, need_mtools):
         before = count(vm, SETTINGS)
         controls.to_tab(vm, "DATA")
         assert wait_tabs(vm, 3)[-1] == "DATA", vm.serial
-        assert wait_count(vm, SETTINGS, before + 1)[-1] == ("0", "1"), vm.serial
+        assert wait_count(vm, SETTINGS, before + 1)[-1] == ("0", "2"), vm.serial
         # Open again: one wheel detent forward shows NOTES, with no tab line.
         key(vm, controls.select, open_line(levels))
         line_key(vm, controls.page_next, NOTES)

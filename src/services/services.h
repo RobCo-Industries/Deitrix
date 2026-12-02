@@ -12,6 +12,7 @@
 #include "model/items.h"
 #include "model/radio.h"
 #include "model/saves.h"
+#include "model/tape.h"
 #include "services/sfx_table.h"
 #include "ui/notice.h"
 
@@ -406,8 +407,11 @@ void dx_hum_resume(uint32_t now_ms);
 
 /* ---- Tape slot ---------------------------------------------------------- */
 
-/* The footer notices of the slot changes. */
-#define DX_TAPES_IN  "Tape slot: card loaded."
+/* The footer notices of the slot changes. DX_TAPES_IN is a tape that
+ * went in with no item this ROM lists, or with a listing that failed.
+ * With items the notice reads "Tape loaded. 1 item." or
+ * "Tape loaded. <n> items.". */
+#define DX_TAPES_IN  "Tape loaded. No items."
 #define DX_TAPES_OUT "Tape slot: card removed."
 #define DX_TAPES_BAD "Tape slot: card unreadable."
 
@@ -429,10 +433,56 @@ uint32_t dx_tapes_poll(uint32_t now_ms);
 const char *dx_tapes_notice(void);
 
 /* The screen went off: drops every notice, the one shown and the ones
- * that wait, and logs "deitrix: notice -" when one showed. */
+ * that wait, and logs "deitrix: notice -" when one showed. It also drops
+ * a start that waits, and the next report of the slot then counts as
+ * found at the wake. */
 void dx_tapes_hide(void);
 
 /* Back to the state before init, for the host tests. */
 void dx_tapes_reset(void);
+
+/* The title of the label of the tape in the slot, or NULL: no tape, no
+ * label, or a label with no title. */
+const char *dx_tapes_heading(void);
+/* The label of the tape in the slot when the ROM read it and it holds
+ * version = 1, else NULL. */
+const dx_tape_label_t *dx_tapes_label(void);
+/* Counts the tapes that went in. TAPES moves its selection when it moved. */
+uint32_t dx_tapes_inserts(void);
+
+/* How dx_tapes_run ended. */
+enum { DX_RUN_ENDED, DX_RUN_UNSAVED, DX_RUN_HELD };
+
+/*
+ * Runs the program `file` as a push on its row does: writes every save,
+ * stops the radio or pauses the audio item, halts the hum, plays the tape
+ * start sound to its end, launches, plays the tape stop sound and asks
+ * for the slot changes.
+ * DX_RUN_UNSAVED: a save failed and `anyway` is 0. Nothing else happened.
+ * DX_RUN_HELD: a power off came in the start sound. No launch.
+ * DX_RUN_ENDED: *rc holds what dx_plat_holo_launch returned.
+ * *sounded gets DX_UI_SOUNDED when a tape sound played, else 0.
+ */
+int dx_tapes_run(const char *file, int anyway, int32_t *rc, unsigned *sounded);
+
+/* The lines the footer shows for an item that cannot start by itself. */
+#define DX_TAPES_NEWER  "This item needs a newer system."
+#define DX_TAPES_UNREAD "The item could not be read."
+
+/* The file TAPES selects after a tape went in: the item that starts by
+ * itself, or "" for the first row. */
+const char *dx_tapes_focus(void);
+
+/*
+ * The shell calls it on each step, awake, after the services ticked.
+ * `screen` is 1 when the screen shows the ROM's frame: not in the light.
+ * It starts the start item of a tape that went in. An audio item plays at
+ * once, whatever `screen`. A program runs with `screen` 1 and waits with
+ * 0. Returns 0 when nothing happened, DX_UI_DIRTY when the footer or a
+ * page changed, and DX_UI_DIRTY | DX_UI_RESYNC after dx_tapes_run played
+ * the start sound or ran the program: the shell then reads the mode and
+ * the master and takes the events the start sound's wait kept.
+ */
+unsigned dx_tapes_autorun(int screen);
 
 #endif
