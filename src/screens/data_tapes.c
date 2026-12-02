@@ -360,6 +360,7 @@ static unsigned launch(void)
     const dx_holo_t *h = &tapes.holos[tapes.list.sel];
     char file[DX_NAME83_SIZE];
     unsigned sounded = 0;
+    uint32_t inserts;
     int32_t rc = 0;
     int st;
 
@@ -386,11 +387,16 @@ static unsigned launch(void)
          * tapes page again. */
         return DX_UI_HANDLED | DX_UI_DIRTY | sounded;
     }
+    inserts = tapes.inserts;
     read_list();
     /* The line tells how this press ended, so it shows even when the
      * tape left, as "Tape pulled while running.": it goes with the next
-     * change of the selected tape. */
-    tapes.result = dx_tape_result(rc, tapes.status, sizeof(tapes.status));
+     * change of the selected tape. When a tape went in while the program
+     * ran, the selection moved to the new tape, so the line would land
+     * on another item: it is dropped. */
+    if (tapes.inserts == inserts) {
+        tapes.result = dx_tape_result(rc, tapes.status, sizeof(tapes.status));
+    }
     /* The back buffer holds what the tape drew: the frame redraws all. */
     dx_data_log_reset();
     /* The mode selector may have moved while the tape ran. */

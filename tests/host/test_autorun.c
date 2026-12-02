@@ -646,6 +646,42 @@ TEST(a_tape_that_went_in_while_a_program_ran_starts_after_it)
     dx_voice_stop();
 }
 
+/* A tape goes in while a program launched by hand runs: the result of
+ * that program stays off the new tape's row and off its own row. */
+TEST(a_result_stays_with_its_program)
+{
+    dx_app_t app;
+    const dx_ui_event_t select = { DX_UI_SELECT, 0, 0 };
+    const dx_ui_event_t up = { DX_UI_UP, 0, 0 };
+
+    boot(&app, DATA, DX_UI_SOUND_ON);
+    fake_add_holo("BEACON.HTP", DX_HOLO_GAME, "Beacon", NULL);
+    to_tapes(&app);
+    fake_add_slot_holo("S.HTP", DX_HOLO_GAME, "S");
+    fake.launch_rc = 7;
+    fake.launch_events = DX_HOLO_EV_INSERTED;
+    dx_app_route(&app, &select);
+    CHECK_STR(fake.launch_file, "BEACON.HTP");
+    fake.launch_rc = 0;
+    fake.launch_events = 0;
+    steps(&app, 2);
+    CHECK_STR(fake.launch_file, "S.HTP");
+    /* The new tape's row is selected and shows no status of BEACON. */
+    fake.log[0] = '\0';
+    dx_data_log_reset();
+    redraw(&app);
+    CHECK(tapes_line() != NULL && strstr(tapes_line(), "sel=1 ") != NULL);
+    CHECK(tapes_line() != NULL && strstr(tapes_line(), "status 7") == NULL);
+    /* BEACON's row is still listed and shows no stale line either. */
+    dx_app_route(&app, &up);
+    fake.log[0] = '\0';
+    dx_data_log_reset();
+    redraw(&app);
+    CHECK(tapes_line() != NULL && strstr(tapes_line(), "sel=0 ") != NULL);
+    CHECK(tapes_line() != NULL && strstr(tapes_line(), "| \n") != NULL);
+    dx_voice_stop();
+}
+
 TEST(the_same_tape_starts_again)
 {
     dx_app_t app;
