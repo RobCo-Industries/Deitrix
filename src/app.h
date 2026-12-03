@@ -54,6 +54,9 @@ typedef struct dx_app {
 
 /* The notice of a start where the mode selector gave no position. */
 #define DX_MODE_NOTICE "Mode selector gives no position."
+/* The notice of a start with defaults from the kernel's rescue screen.
+ * It wins over DX_MODE_NOTICE. */
+#define DX_DEFAULTS_NOTICE "STARTED WITH DEFAULTS"
 
 
 /*

@@ -28,6 +28,7 @@ enum {
     DX_SAVE_BAD_VERSION,
     DX_SAVE_BAD_SIZE,
     DX_SAVE_BAD_CRC,
+    DX_SAVE_SKIPPED, /* not read: the start with defaults */
 };
 
 typedef struct dx_settings {

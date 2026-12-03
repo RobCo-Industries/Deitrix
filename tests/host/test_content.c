@@ -11,6 +11,7 @@
 #include "content.h"
 #include "expect.h"
 #include "fake_platform.h"
+#include "services/services.h"
 
 #define PCM_SIZE 256000
 
@@ -179,6 +180,105 @@ TEST(saves_at_start)
         dx_content_load_saves(70);
         CHECK(strstr(fake.log, "DEITRIX.SAV ignored: bad size") != NULL);
     }
+}
+
+/* Both saves on the card, far from the defaults. */
+static void card_with_saves(void)
+{
+    uint8_t set[DX_SETTINGS_SIZE];
+    static uint8_t inv[DX_INV_SAVE_MAX];
+    dx_settings_t s;
+    dx_items_t *it;
+    int n;
+
+    sample_card();
+    dx_content_load();
+    dx_settings_defaults(&s, 0);
+    s.last_tab = 3;
+    s.volume = 25;
+    s.ui_sound = 0;
+    s.last_station = 4;
+    dx_settings_encode(&s, set);
+    it = dx_content_items();
+    dx_items_set_count(it, 1, 7);
+    n = dx_inv_encode(it, inv);
+    sample_card();
+    fake_put_save("DEITRIX", set, sizeof(set));
+    fake_put_save("INV", inv, (uint32_t)n);
+    dx_content_load();
+}
+
+TEST(saves_skipped_for_defaults)
+{
+    int count;
+
+    card_with_saves();
+    count = dx_content_items()->items[1].count;
+    fake.start_flags = DX_START_DEFAULTS;
+    fake.save_reads = 0;
+    fake.log[0] = '\0';
+    fake.level_rc = DX_EIO;
+    dx_content_load_saves(70);
+    fake.level_rc = 0;
+    /* No read of either file: the defaults of a card with no save. */
+    CHECK_EQ(fake.save_reads, 0);
+    CHECK_STR(fake.log, "deitrix: load DEITRIX.SAV skipped: defaults tab=0 volume=70 sound=1 "
+                        "station=0\n"
+                        "deitrix: load INV.SAV skipped: defaults\n");
+    CHECK_EQ(dx_content_settings_status(), DX_SAVE_SKIPPED);
+    CHECK_EQ(dx_content_inv_status(), DX_SAVE_SKIPPED);
+    CHECK_EQ(dx_content_settings()->last_tab, 0);
+    CHECK_EQ(dx_content_items()->items[1].count, count);
+    /* The master read failed: the default sets it, as with no save. */
+    CHECK_EQ(fake.volume, 70);
+    /* UI sounds are on, as by default. */
+    dx_ui_sound(DX_SND_MOVE);
+    CHECK(fake.tone_count > 0);
+    /* Nothing was written or deleted. */
+    CHECK_EQ(fake.save_writes, 0);
+    CHECK(fake_find_save("DEITRIX") != NULL);
+    CHECK(fake_find_save("INV") != NULL);
+}
+
+TEST(saves_read_without_the_flag)
+{
+    card_with_saves();
+    fake.start_flags = 0;
+    fake.save_reads = 0;
+    fake.log[0] = '\0';
+    dx_content_load_saves(70);
+    CHECK_EQ(fake.save_reads, 2);
+    CHECK_STR(fake.log, "deitrix: load DEITRIX.SAV ok tab=3 volume=25 sound=0 station=4\n"
+                        "deitrix: load INV.SAV ok records=14\n");
+    CHECK_EQ(dx_content_settings_status(), DX_SAVE_OK);
+    /* A bit the ROM does not know changes nothing. */
+    card_with_saves();
+    fake.start_flags = 0x80000000u;
+    fake.save_reads = 0;
+    dx_content_load_saves(70);
+    CHECK_EQ(fake.save_reads, 2);
+    CHECK_EQ(dx_content_settings()->last_tab, 3);
+}
+
+TEST(a_change_after_defaults_is_saved)
+{
+    dx_settings_t s;
+    const fake_save_t *f;
+
+    card_with_saves();
+    fake.start_flags = DX_START_DEFAULTS;
+    dx_content_load_saves(70);
+    dx_autosave_attach(dx_content_settings(), dx_content_items());
+    CHECK(dx_settings_set_station(dx_content_settings(), 2));
+    dx_autosave_flush(fake.ticks);
+    CHECK(fake.save_writes > 0);
+    f = fake_find_save("DEITRIX");
+    CHECK(f != NULL);
+    CHECK_EQ(dx_settings_decode(&s, f->data, (int32_t)f->size, 70), DX_SAVE_OK);
+    /* The file holds the defaults and the change, not the old values. */
+    CHECK_EQ(s.last_station, 2);
+    CHECK_EQ(s.last_tab, 0);
+    CHECK_EQ(s.ui_sound, 1);
 }
 
 /* ---- The broken trees of tests/tools/test_check_content.py -------------- */

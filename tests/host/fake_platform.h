@@ -207,6 +207,10 @@ typedef struct fake_platform {
      * as on a kernel with no selector: 0 would mean the first tab. */
     int mode;
     int mode_reads;
+    /* The start_flags of sys_info, DX_START_*, and the calls of
+     * dx_plat_save_read. */
+    uint32_t start_flags;
+    int save_reads;
     /* The selector moved while the tape ran: when launch_mode_on is not
      * 0, a launch sets mode to launch_mode. */
     int launch_mode_on;

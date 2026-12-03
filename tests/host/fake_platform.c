@@ -782,6 +782,7 @@ int32_t dx_plat_save_read(const char *name, uint8_t *buf, uint32_t size)
 {
     const fake_save_t *s = fake_find_save(name);
 
+    fake.save_reads++;
     if (s == NULL) {
         return DX_FILE_MISSING;
     }
@@ -1052,6 +1053,11 @@ void fake_tape_insert(void)
 {
     fake.tape_out = 0;
     fake.holo_events |= DX_HOLO_EV_INSERTED;
+}
+
+uint32_t dx_plat_start_flags(void)
+{
+    return fake.start_flags;
 }
 
 int dx_plat_mode(void)

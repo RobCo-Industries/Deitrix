@@ -31,6 +31,7 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
 _Static_assert(DX_ENOMEM == -PIP_ENOMEM, "errors");
 _Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
+_Static_assert(DX_START_DEFAULTS == PIP_START_DEFAULTS, "start_flags");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 /* A held power button halts Pip-OS with no event first. A change made
  * just before the press must reach the card before that. */
@@ -79,9 +80,15 @@ uint32_t dx_plat_fg(void)
     return pip_gfx_info(&gi) == 0 ? gi.fg_default : FALLBACK_FG;
 }
 
-/* The hw_flags of sys_info, read once in pip_main. 0 when the call
- * failed. */
+/* The hw_flags and start_flags of sys_info, read once in pip_main. 0
+ * when the call failed. */
 static uint32_t hw_flags;
+static uint32_t start_flags;
+
+uint32_t dx_plat_start_flags(void)
+{
+    return start_flags;
+}
 
 int dx_plat_mode(void)
 {
@@ -548,6 +555,12 @@ int pip_main(const pipos_startup_t *startup)
     pip_sys_info_t si;
 
     (void)startup;
-    hw_flags = pip_sys_info(&si) == 0 ? si.hw_flags : 0;
+    if (pip_sys_info(&si) == 0) {
+        hw_flags = si.hw_flags;
+        start_flags = si.start_flags;
+    } else {
+        hw_flags = 0;
+        start_flags = 0;
+    }
     dx_main();
 }

@@ -235,6 +235,15 @@ typedef struct dx_sysinfo {
 /* Fills *out. 0, or -1 with *out zeroed. */
 int dx_plat_sysinfo(dx_sysinfo_t *out);
 
+/* start_flags bits, as PIP_START_* in Pip-OS's ABI. DX_START_DEFAULTS:
+ * the user chose "Start with defaults" on the kernel's rescue screen,
+ * so the ROM reads no save file this run. */
+#define DX_START_DEFAULTS (1u << 0)
+
+/* The start_flags of sys_info, read once at start. 0 when the call
+ * failed. */
+uint32_t dx_plat_start_flags(void);
+
 /* ---- Setting the clock ----------------------------------------------------- */
 
 /* Kernel error codes the seam passes on, as -PIP_E*. */
