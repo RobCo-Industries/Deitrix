@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- Pip-OS moves to `c799276`, with RobCo-Core `86b1ec3` inside it. The kernel gains the hang rule, the restart by a long hold of the power button, the line `ev=reset` after `ev=boot` and the rescue screen. The links of the docs and the reusable workflow of CI follow. No test of Deitrix needed a change for the new boot line.
 - Culvert's version is 0.1.0. It was 1.0.0. Its save file does not change.
 - Comments and docs name each part of the kernel, such as the sound levels, the tape slot or the sample rate, and no longer say which ABI version added it. `tests/tools/test_no_abi_checks.py` fails when a source file says so again.
 - Pip-OS moves to `a390ec5`, with RobCo-Core `5ea3890` inside it. The kernel is version 0.1.0 and reports ABI 1.0. Both numbers were higher, 8.0.0 and 2.0, and the calls are the same. The SDK seals the ROM and Culvert for ABI 1.0: `abi_version` is `0x00010000`. Culvert's `Makefile` and `robco.toml` say `1.0`. A ROM or a tape built before this change says major 2, and the new kernel refuses it. Pip-OS tests that refusal in its own repository, for a ROM and for a program. ABOUT shows the new values, so `stat_about_top.png` changes in the rows `Pip-OS` and `ABI`. Earlier entries of this section name the ABI as 1.3 to 2.0 and the kernel as 7.1.0 or 8.0.0. No release holds those numbers.
