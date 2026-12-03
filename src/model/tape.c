@@ -247,6 +247,8 @@ const char *dx_tape_result(int32_t rc, char *status, int cap)
         return "Tape pulled while running.";
     case DX_ECANCELED:
         return "Tape ended by the mode selector.";
+    case DX_ETIMEDOUT:
+        return "Tape stopped: it did not answer.";
     default:
         return "The tape could not start.";
     }

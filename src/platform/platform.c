@@ -31,6 +31,7 @@ _Static_assert(DX_HOLO_EV_INSERTED == PIP_HOLO_EV_INSERTED &&
 _Static_assert(DX_ENODEV == -PIP_ENODEV, "errors");
 _Static_assert(DX_ENOMEM == -PIP_ENOMEM, "errors");
 _Static_assert(DX_ECANCELED == -PIP_ECANCELED, "errors");
+_Static_assert(DX_ETIMEDOUT == -PIP_ETIMEDOUT, "errors");
 _Static_assert(DX_START_DEFAULTS == PIP_START_DEFAULTS, "start_flags");
 _Static_assert(DX_BTN_PUSH == PIP_BTN_PUSH, "buttons");
 /* A held power button halts Pip-OS with no event first. A change made

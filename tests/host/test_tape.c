@@ -367,5 +367,10 @@ TEST(results_have_their_lines)
     CHECK_STR(dx_tape_result(DX_ENODEV, status, sizeof(status)), "Tape pulled while running.");
     CHECK_STR(dx_tape_result(DX_ECANCELED, status, sizeof(status)),
               "Tape ended by the mode selector.");
+    CHECK_STR(dx_tape_result(DX_ETIMEDOUT, status, sizeof(status)),
+              "Tape stopped: it did not answer.");
+    /* It fits where the other lines fit: no longer than the longest. */
+    CHECK(strlen(dx_tape_result(DX_ETIMEDOUT, status, sizeof(status))) <=
+          strlen("Tape ended by the mode selector."));
     CHECK_STR(dx_tape_result(-99, status, sizeof(status)), "The tape could not start.");
 }
