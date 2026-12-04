@@ -1389,6 +1389,8 @@ TEST(start_with_defaults_shows_the_notice)
     CHECK_STR(fake.log, "deitrix: start tab=INV mode=1\n"
                         "deitrix: start defaults\n");
     dx_app_step(&app);
+    /* Sentence case with a period, as the other notices. */
+    CHECK_STR(DX_DEFAULTS_NOTICE, "Started with defaults.");
     t = fake_find_text(DX_DEFAULTS_NOTICE);
     CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 220);
     /* It fits the footer with its two squares. */

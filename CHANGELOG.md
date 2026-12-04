@@ -81,7 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Added
 
-- A start with defaults. Deitrix reads `start_flags` from `sys_info` once at start. With `PIP_START_DEFAULTS`, set by "Start with defaults" on the kernel's rescue screen, it reads neither `DEITRIX.SAV` nor `INV.SAV` and starts from the defaults of a card with no save. It deletes and writes nothing because of the flag. The load lines say `skipped: defaults`, the start logs `deitrix: start defaults`, and the footer shows `STARTED WITH DEFAULTS` until the first event. See `tests/test_rescue_start.py`.
+- A start with defaults. Deitrix reads `start_flags` from `sys_info` once at start. With `PIP_START_DEFAULTS`, set by "Start with defaults" on the kernel's rescue screen, it reads neither `DEITRIX.SAV` nor `INV.SAV` and starts from the defaults of a card with no save. It deletes and writes nothing because of the flag. The load lines say `skipped: defaults`, the start logs `deitrix: start defaults`, and the footer shows `Started with defaults.` until the first event. See `tests/test_rescue_start.py`.
 - A tape that the hang rule ended shows `Tape stopped: it did not answer.`. `holo_launch` returns `DX_ETIMEDOUT`, -42, for it. The test tape `tests/tapes/hang/` spins with no call, and `test_data_tape_hang` checks the line with `hang_ms = 5000`.
 - The user manual tells what to do when the device does not start as it should.
 

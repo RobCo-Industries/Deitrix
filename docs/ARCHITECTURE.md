@@ -382,7 +382,7 @@ The last line comes from the start tab step below, after the loads and before `d
    - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. QEMU has no control expander unless a test adds one, so a cold start there reads absent and logs `mode=absent`.
    - A position at or past the tab count: the ROM opens on the saved last tab. No notice, and the settings do not change.
 
-   It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. With `DX_START_DEFAULTS` it then logs `deitrix: start defaults` and shows the notice `STARTED WITH DEFAULTS` until the first event. That notice wins over the notice of the mode selector. Then the first frame and `deitrix: ready`.
+   It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. With `DX_START_DEFAULTS` it then logs `deitrix: start defaults` and shows the notice `Started with defaults.` until the first event. That notice wins over the notice of the mode selector. Then the first frame and `deitrix: ready`.
 
 ### The hang rule
 
