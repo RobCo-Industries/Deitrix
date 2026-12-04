@@ -23,6 +23,7 @@ The pictures on this page are the test screenshots of one emulated board. The te
 - [Saving](#saving)
 - [The clock](#the-clock)
 - [Your own content](#your-own-content)
+- [When it does not start as it should](#when-it-does-not-start-as-it-should)
 - [Troubleshooting](#troubleshooting)
 
 ## What you need
@@ -627,6 +628,12 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 5. Check the files: put them at `<dir>/PIPBOY/DATA/` and run `python3 tools/check_content.py <dir>`. It prints one line per problem and nothing when all is well.
 6. Build the card again with `make sdimage` or `make bootdir`, or copy the files to the card's `/PIPBOY/DATA/`.
 
+## When it does not start as it should
+
+- **A bad save.** Hold the push of the list knob while you turn the device on. Pip-OS opens its [rescue screen](https://github.com/RobCo-Industries/Pip-OS/blob/c799276057eeb831de22efc1e950a1c6ecf6028f/docs/USER_MANUAL.md#the-rescue-screen). Choose "Start with defaults". Deitrix then reads neither `DEITRIX.SAV` nor `INV.SAV` for that run. It opens as on a new card, and the footer says `STARTED WITH DEFAULTS` until your first input. Deitrix deletes nothing. Your next change is saved as always and replaces the file.
+- **A tape that hangs.** When a tape stops answering for ten seconds, Pip-OS ends it. Deitrix comes back and shows `Tape stopped: it did not answer.`.
+- **A device that does not answer at all.** Hold the power button. After the halt it keeps going and restarts the device.
+
 ## Troubleshooting
 
 | Symptom | Cause | What to do |
@@ -647,6 +654,8 @@ Everything Deitrix shows comes from text files in `/PIPBOY/DATA/` on the card. E
 | `Save failed. Push again runs it.` | The card cannot be written | Check the card. A second push runs the tape without the save. |
 | `Tape was stopped by the system.` | The tape crashed | Report it to the tape's author |
 | `Not a holotape.` | The file is damaged or not a holotape | Copy the tape again |
+| `Tape stopped: it did not answer.` | The tape made no call for ten seconds, so Pip-OS ended it | Report it to the tape's author |
+| `STARTED WITH DEFAULTS` in the footer | The device was started with "Start with defaults" | Nothing to do. Turn it off and on to read the saves again. |
 | `This item needs a newer system.` | The item is a text or a kind this Deitrix does not know, or a recording in a format it does not know | Nothing to do: a game or a tool runs, and a recording in a known format plays |
 | `The item could not be read.` | The recording is damaged, or the card failed | Copy the item again. Check the card. |
 | `Tape pulled while playing.` | You pulled the slot card while its recording played | Put the card back and push on the recording: it goes on where it stopped |

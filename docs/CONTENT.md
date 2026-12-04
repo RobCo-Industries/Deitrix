@@ -351,6 +351,8 @@ The ROM writes two saves with `write_save` and reads them with `read_save`. Both
 
 The CRC-32 is the common one: polynomial 0xEDB88320 reflected, start 0xFFFFFFFF, final XOR 0xFFFFFFFF, as Python's `zlib.crc32`. The CRC of no bytes is 0.
 
+After "Start with defaults" on Pip-OS's rescue screen, `sys_info` sets `PIP_START_DEFAULTS` in `start_flags`. Deitrix then reads neither save and starts from the defaults of a card with no save. It logs `deitrix: load DEITRIX.SAV skipped: defaults` with the default values, and `deitrix: load INV.SAV skipped: defaults`. It deletes and writes nothing because of the flag. The next change is saved as always and replaces the file.
+
 ### DEITRIX.SAV
 
 The settings. `magic` is `DXST`. `count` is 1: one 8-byte record. Total size 20 bytes.
