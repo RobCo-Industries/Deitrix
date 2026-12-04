@@ -1375,6 +1375,49 @@ TEST(start_tab_no_position_shows_the_notice)
     CHECK(fake_find_text(hint) != NULL);
 }
 
+TEST(start_with_defaults_shows_the_notice)
+{
+    dx_app_t app;
+    const fake_text_t *t;
+    const dx_ui_event_t back = { DX_UI_BACK, 0, 0 };
+
+    start_prep(&app, 0);
+    fake.mode = 1;
+    fake.start_flags = DX_START_DEFAULTS;
+    dx_start_tab(&app);
+    CHECK_INT(app.tab, 1);
+    CHECK_STR(fake.log, "deitrix: start tab=INV mode=1\n"
+                        "deitrix: start defaults\n");
+    dx_app_step(&app);
+    /* Sentence case with a period, as the other notices. */
+    CHECK_STR(DX_DEFAULTS_NOTICE, "Started with defaults.");
+    t = fake_find_text(DX_DEFAULTS_NOTICE);
+    CHECK(t != NULL && t->fg == fake.theme.fg && t->y == 220);
+    /* It fits the footer with its two squares. */
+    CHECK(dx_text_width(DX_DEFAULTS_NOTICE, 1) + 2 * 10 <= DX_SCREEN_W);
+    /* The first event ends it, as the other notice. */
+    dx_app_route(&app, &back);
+    fake_clear_draws();
+    dx_app_step(&app);
+    CHECK(app.notice == NULL);
+    CHECK(fake_find_text(DX_DEFAULTS_NOTICE) == NULL);
+
+    /* With no position too, the start with defaults is the one told. */
+    start_prep(&app, 0);
+    fake.mode = DX_MODE_NONE;
+    fake.start_flags = DX_START_DEFAULTS;
+    dx_start_tab(&app);
+    CHECK_STR(app.notice, DX_DEFAULTS_NOTICE);
+
+    /* Without the flag no notice and no line. */
+    start_prep(&app, 0);
+    fake.mode = 1;
+    fake.start_flags = 0;
+    dx_start_tab(&app);
+    CHECK(app.notice == NULL);
+    CHECK_STR(fake.log, "deitrix: start tab=INV mode=1\n");
+}
+
 TEST(start_tab_position_past_the_last_tab)
 {
     dx_app_t app;

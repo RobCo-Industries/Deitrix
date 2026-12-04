@@ -373,7 +373,7 @@ The last line comes from the start tab step below, after the loads and before `d
 
 1. The app shell: the drawing table and the theme, then the screen table check.
 2. The content, as above.
-3. The saves, on top of the content. The volume default is the level Pip-OS had at start. `dx_start_volume()` reads it. It reads the master with `sound_level` and sets nothing. When that read fails it reads the level with `volume(100)`. The UI sound setting applies at once. The saved volume sets the master only when `dx_plat_master()` is negative.
+3. The saves, on top of the content. `pip_main()` reads `hw_flags` and `start_flags` from `sys_info` once, before `dx_main()`, and `dx_plat_start_flags()` gives the second, 0 when the call failed. With `DX_START_DEFAULTS` set, `dx_content_load_saves()` reads no save and decodes both as missing files, so the defaults apply. Both statuses are `DX_SAVE_SKIPPED` and the log says `skipped: defaults`. The volume default is the level Pip-OS had at start. `dx_start_volume()` reads it. It reads the master with `sound_level` and sets nothing. When that read fails it reads the level with `volume(100)`. The UI sound setting applies at once. The saved volume sets the master only when `dx_plat_master()` is negative.
 4. The services: the radio, the hum, the autosave, the uptime, the tape slot and the volume.
 5. The master rule, `dx_start_levels()`. The kernel's master wins. The settings' copy takes the master Pip-OS started at. When that changes the copy, it counts one settings change and one change of the levels, so the autosave writes `DEITRIX.SAV` and `PIPOS.SET` once. Deitrix cannot tell a wheel turn during the boot from an edit of `PIPOS.SET`, so it stores in both cases. It runs after the services, because the autosave's `init` forgets earlier changes.
 6. The start tab, `dx_start_tab()`. It reads the mode once:
@@ -382,7 +382,11 @@ The last line comes from the start tab step below, after the loads and before `d
    - `DX_MODE_ABSENT`: the ROM opens on the saved last tab. No notice, and the settings do not change. QEMU has no control expander unless a test adds one, so a cold start there reads absent and logs `mode=absent`.
    - A position at or past the tab count: the ROM opens on the saved last tab. No notice, and the settings do not change.
 
-   It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. Then the first frame and `deitrix: ready`.
+   It logs `deitrix: start tab=<NAME> mode=<m>`. `<m>` is the position in decimal, also past the last tab, or `none` or `absent`. The start does not count as a tab change. With `DX_START_DEFAULTS` it then logs `deitrix: start defaults` and shows the notice `Started with defaults.` until the first event. That notice wins over the notice of the mode selector. Then the first frame and `deitrix: ready`.
+
+### The hang rule
+
+Pip-OS restarts the device when the ROM makes no progress for `[watchdog] hang_ms`, 10000 ms by default. A system call, its return and the control work inside a blocking call all count as progress. Deitrix never computes for long between two calls: each step of the main loop draws through calls, and when nothing is due it blocks in `wait_event`, where the kernel polls the controls. This holds in every state: standby with the screen off, the light, a long card read, which counts at each block, and a long draw. A tape runs inside `holo_launch`, so the tape itself must make calls. Culvert's pause menu blocks in `wait_event` too. A tape that makes no call for `hang_ms` is ended by the kernel, and `holo_launch` returns `DX_ETIMEDOUT`.
 
 ## Services
 

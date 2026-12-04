@@ -391,4 +391,5 @@ TEST(setters)
     CHECK_EQ(dx_settings_set_tape_autorun(&s, 0), 1);
     CHECK_EQ(s.changes, 5);
     CHECK_STR(dx_save_reason(DX_SAVE_BAD_CRC), "ignored: bad crc");
+    CHECK_STR(dx_save_reason(DX_SAVE_SKIPPED), "skipped: defaults");
 }

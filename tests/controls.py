@@ -17,8 +17,10 @@ arguments can set a position before the ROM reads it.
 
 import time
 
-from pipos_testing import TIMEOUT, click, light as _light, long_push, mode, power as _power, script, turn, volume
+from pipos_testing import (TIMEOUT, click, light as _light, long_push, mode, power as _power, script,
+                           turn, volume, wait_markers)
 from conftest import serial_line
+from harness.pigpio import PiGpio
 from harness.pigpiox import PiGpiox, device_args
 
 TABS = ("STAT", "INV", "DATA", "MAP", "RADIO")
@@ -185,3 +187,30 @@ def to_tab(vm, name, tabs=TABS, timeout=TIMEOUT):
         time.sleep(0.02)
     after = TAB_LINE.findall(vm.serial)
     assert after == before + [name], f"wanted {name}, log has {after}\n{vm.serial}"
+
+
+# The rescue start of Pip-OS: the push of the list knob held on its
+# native pin from power-on opens the kernel's rescue screen. A boot with
+# RESCUE_ARGS drives every native dial line high before the guest
+# starts, and leaves the push low, so QEMU reads it held. The kernel's
+# stuck-line guard needs one dial line high to keep its GPIO input on.
+RESCUE_PUSH_PIN = 16
+RESCUE_DIAL_PINS = (23, 24, 17, 27, 5, 6, 22, 26)
+RESCUE_ARGS = {"qtest": True, "gpio_high": list(RESCUE_DIAL_PINS)}
+
+# The rows of the rescue screen, in order.
+RESCUE_START, RESCUE_DEFAULTS, RESCUE_RESTART = 0, 1, 2
+
+
+def raw_rescue_choose(vm, board, row):
+    """On the rescue screen: lets go of the push held from power-on, waits
+    for the kernel to read the release, moves the mark to `row` and
+    pushes. The screen chooses nothing before that release."""
+    PiGpio(vm, board, names={"dial_push": RESCUE_PUSH_PIN}).release("dial_push")
+    wait_markers(vm, "key", code="dial_push", value="0", src="gpio")
+    if row:
+        turn(vm, row)
+        # The screen has no line for a move: give the kernel's loop a
+        # moment to draw the mark before the push.
+        time.sleep(0.5)
+    click(vm)

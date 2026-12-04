@@ -86,6 +86,8 @@ const char *dx_save_reason(int status)
         return "ignored: bad version";
     case DX_SAVE_BAD_SIZE:
         return "ignored: bad size";
+    case DX_SAVE_SKIPPED:
+        return "skipped: defaults";
     default:
         return "ignored: bad crc";
     }

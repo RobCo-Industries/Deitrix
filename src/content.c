@@ -273,9 +273,17 @@ void dx_content_load_saves(uint8_t volume)
     int32_t n;
     int applied = 0;
     uint32_t changes = settings.changes;
+    /* After "Start with defaults" no save is read: both decode as a
+     * missing file, which gives the defaults. Nothing is deleted, and the
+     * next save replaces the file as always. */
+    int skip = (dx_plat_start_flags() & DX_START_DEFAULTS) != 0;
 
-    n = dx_plat_save_read(DX_SETTINGS_NAME, save_buf, DX_SETTINGS_SIZE + 1);
+    n = skip ? DX_FILE_MISSING
+             : dx_plat_save_read(DX_SETTINGS_NAME, save_buf, DX_SETTINGS_SIZE + 1);
     settings_status = dx_settings_decode(&settings, save_buf, n, volume);
+    if (skip) {
+        settings_status = DX_SAVE_SKIPPED;
+    }
     settings.changes = changes;
     dx_sb_init(&sb, line, sizeof(line));
     dx_sb_str(&sb, "deitrix: load DEITRIX.SAV ");
@@ -287,8 +295,11 @@ void dx_content_load_saves(uint8_t volume)
     log_end(&sb);
 
     changes = items.changes;
-    n = dx_plat_save_read(DX_INV_NAME, save_buf, DX_INV_SAVE_MAX + 1);
+    n = skip ? DX_FILE_MISSING : dx_plat_save_read(DX_INV_NAME, save_buf, DX_INV_SAVE_MAX + 1);
     inv_status = dx_inv_decode(&items, save_buf, n, &applied);
+    if (skip) {
+        inv_status = DX_SAVE_SKIPPED;
+    }
     items.changes = changes;
     dx_sb_init(&sb, line, sizeof(line));
     dx_sb_str(&sb, "deitrix: load INV.SAV ");

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- Pip-OS moves to `c799276`, with RobCo-Core `86b1ec3` inside it. The kernel gains the hang rule, the restart by a long hold of the power button, the line `ev=reset` after `ev=boot` and the rescue screen. The links of the docs and the reusable workflow of CI follow. No test of Deitrix needed a change for the new boot line.
 - Culvert's version is 0.1.0. It was 1.0.0. Its save file does not change.
 - Comments and docs name each part of the kernel, such as the sound levels, the tape slot or the sample rate, and no longer say which ABI version added it. `tests/tools/test_no_abi_checks.py` fails when a source file says so again.
 - Pip-OS moves to `a390ec5`, with RobCo-Core `5ea3890` inside it. The kernel is version 0.1.0 and reports ABI 1.0. Both numbers were higher, 8.0.0 and 2.0, and the calls are the same. The SDK seals the ROM and Culvert for ABI 1.0: `abi_version` is `0x00010000`. Culvert's `Makefile` and `robco.toml` say `1.0`. A ROM or a tape built before this change says major 2, and the new kernel refuses it. Pip-OS tests that refusal in its own repository, for a ROM and for a program. ABOUT shows the new values, so `stat_about_top.png` changes in the rows `Pip-OS` and `ABI`. Earlier entries of this section name the ABI as 1.3 to 2.0 and the kernel as 7.1.0 or 8.0.0. No release holds those numbers.
@@ -79,6 +80,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 - Pip-OS moves to `5f891e7`, with RobCo-Core `79cbd82` inside it. The SDK seals the ROM for ABI 1.3. Pip-OS skips the macOS `._*` side files on the card, so `docs/BUILD.md` no longer asks for `dot_clean`.
 
 ### Added
+
+- A start with defaults. Deitrix reads `start_flags` from `sys_info` once at start. With `PIP_START_DEFAULTS`, set by "Start with defaults" on the kernel's rescue screen, it reads neither `DEITRIX.SAV` nor `INV.SAV` and starts from the defaults of a card with no save. It deletes and writes nothing because of the flag. The load lines say `skipped: defaults`, the start logs `deitrix: start defaults`, and the footer shows `Started with defaults.` until the first event. See `tests/test_rescue_start.py`.
+- A tape that the hang rule ended shows `Tape stopped: it did not answer.`. `holo_launch` returns `DX_ETIMEDOUT`, -42, for it. The test tape `tests/tapes/hang/` spins with no call, and `test_data_tape_hang` checks the line with `hang_ms = 5000`.
+- The user manual tells what to do when the device does not start as it should.
 
 - `make levels-preview` writes seven WAV files from QEMU sessions at set sound levels, to choose the default levels by ear. `tools/mkpcm.py --chunks` cuts the radio tracks into the buffers the preview tool needs.
 - `make sdimage CARD_NOTE=<file>` and `make bootdir` put that file on the card as `PIPBOY/VERSIONS.TXT`.

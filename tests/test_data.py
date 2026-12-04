@@ -32,7 +32,7 @@ import controls
 import rimg  # RobCo-Core's tools are on sys.path through pipos_testing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TAPES = {"linetest": "LINETEST.HTP", "fault": "FAULT.HTP"}
+TAPES = {"linetest": "LINETEST.HTP", "fault": "FAULT.HTP", "hang": "HANG.HTP"}
 
 NOTES = serial_line(r"deitrix: data notes sel=(\d+) top=(\d+) count=(\d+)")
 NOTE = serial_line(r"deitrix: data note (\S+) top=(\d+) lines=(\d+)( cut)?")
@@ -138,7 +138,7 @@ def test_data_no_notes(board, kernel_image, card, tmp_path, need_mtools):
 
 @pytest.fixture(scope="session")
 def tapes():
-    """The two test holotapes of tests/tapes/, built with the Pip-OS SDK
+    """The test holotapes of tests/tapes/, built with the Pip-OS SDK
     into build/tapes/."""
     out = {}
     for name, image in TAPES.items():
@@ -187,6 +187,42 @@ def wait_audio_after(vm, at, want):
                 return m[1], int(m[2])
         assert time.monotonic() < deadline, vm.serial[at:]
         time.sleep(0.05)
+
+
+def set_hang_ms(card, tmp_path, ms):
+    """Adds [watchdog] hang_ms to the card's PIPOS.CFG."""
+    target = card_target(card)
+    cfg = subprocess.run(["mtype", "-i", target, "::PIPBOY/PIPOS.CFG"], check=True,
+                         env=minimal_env(MTOOLS_SKIP_CHECK="1"), capture_output=True).stdout
+    assert b"[watchdog]" not in cfg, cfg
+    path = tmp_path / "PIPOS.CFG"
+    path.write_bytes(cfg + f"\n[watchdog]\nhang_ms = {ms}\n".encode())
+    mtools("mcopy", "-o", "-i", target, str(path), "::PIPBOY/PIPOS.CFG")
+
+
+def test_data_tape_hang(board, kernel_image, card, tmp_path, need_mtools, tapes):
+    """HANG spins with no call. With hang_ms at 5000, the shortest the
+    kernel takes, the hang rule ends the tape, holo_launch returns -42,
+    TAPES shows its line, and the list knob still moves the list."""
+    add_tapes(card, tapes, ["hang", "linetest"])
+    set_hang_ms(card, tmp_path, 5000)
+    with boot_rom(kernel_image, board, sd=card) as vm:
+        wait_ready(vm)
+        assert "hang_ms=5000" in vm.serial, vm.serial
+        sel, top, n, line = to_tapes(vm)
+        assert (sel, line) == ("0", ""), vm.serial
+        before = count(vm, TAPES_LINE)
+        controls.select(vm)
+        wait_line(vm, "hangtest: spin now")
+        got = wait_count(vm, TAPES_LINE, before + 1)[-1]
+        assert got == ("0", top, n, "Tape stopped: it did not answer."), vm.serial
+        assert "ev=holo_kill reason=hang" in vm.serial, vm.serial
+        assert TAPE_RC.findall(vm.serial)[-1] == "-42", vm.serial
+        assert "ev=hang " not in vm.serial, vm.serial
+        # Deitrix goes on: a turn of the list knob moves the list.
+        assert key(vm, controls.down, TAPES_LINE)[0] == "1", vm.serial
+        rom_running(vm)
+        no_exception(vm)
 
 
 def test_data_tapes(board, kernel_image, card, tmp_path, need_mtools, tapes):

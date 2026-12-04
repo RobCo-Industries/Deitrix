@@ -687,6 +687,11 @@ void dx_start_tab(dx_app_t *app)
     }
     dx_sb_char(&sb, '\n');
     dx_plat_log(line);
+    if ((dx_plat_start_flags() & DX_START_DEFAULTS) != 0) {
+        /* The saves were skipped: the user sees it once. */
+        app->notice = DX_DEFAULTS_NOTICE;
+        dx_plat_log("deitrix: start defaults\n");
+    }
 }
 
 void dx_main(void)
