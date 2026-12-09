@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ### Changed
 
+- Pip-OS moves to `fdca6a1`, the commit of Pip-OS 0.1.0, with RobCo-Core `99a7d1a` inside it. The kernel does not change. The links of the docs and the reusable workflow of CI follow.
 - Pip-OS moves to `98926b1`, with RobCo-Core `0d77e86` inside it. The kernel does not change. The new RobCo-Core names the manifest of a Studio project `NAME.robco`. The links of the docs and the reusable workflow of CI follow.
 - Culvert's manifest for RobCo Studio is `holotapes/culvert/CULVERT.robco`, the name the spec now gives it. Its content does not change.
 - Pip-OS moves to `c799276`, with RobCo-Core `86b1ec3` inside it. The kernel gains the hang rule, the restart by a long hold of the power button, the line `ev=reset` after `ev=boot` and the rescue screen. The links of the docs and the reusable workflow of CI follow. No test of Deitrix needed a change for the new boot line.
