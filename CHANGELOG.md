@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dei
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Changed
 
 - Pip-OS moves to `fdca6a1`, the commit of Pip-OS 0.1.0, with RobCo-Core `99a7d1a` inside it. The kernel does not change. The links of the docs and the reusable workflow of CI follow.
